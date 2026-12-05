@@ -352,14 +352,19 @@ class MatchDataSyncIntegrationTest {
             log.info("  ✓ 첫 골: ${firstGoal.player?.name} (${firstGoal.elapsedTime}분, 타입: ${firstGoal.detail})")
         }
 
-        // 교체 이벤트 검증 (assist가 교체 IN 선수)
-        if (substEvents.isNotEmpty()) {
-            val firstSubst = substEvents.first()
-            assertThat(firstSubst.player).isNotNull // OUT 선수
-            log.info(
-                "  ✓ 첫 교체: ${firstSubst.player?.name} OUT → ${firstSubst.assist?.name} IN (${firstSubst.elapsedTime}분)",
-            )
-        }
+        // 교체 이벤트 검증: 저장 시 player = 들어온 선수(IN), assist = 나간 선수(OUT)로 정규화된다
+        // 20' 원본은 player=Mazraoui(선발), assist=Dalot(후보)로 반대 순서이므로 정규화되어 뒤집혀야 한다
+        val firstSubst = substEvents.single { it.elapsedTime == 20 }
+        assertThat(firstSubst.player?.name).isEqualTo("Diogo Dalot")
+        assertThat(firstSubst.assist?.name).isEqualTo("N. Mazraoui")
+        log.info("  ✓ 첫 교체: ${firstSubst.assist?.name} OUT → ${firstSubst.player?.name} IN (${firstSubst.elapsedTime}분)")
+
+        // 46' 원본은 player=Dalot, assist=Mainoo로 라인업 기준 둘 다 후보다.
+        // 20'에 들어온 Dalot이 다시 나가는 연속 교체이므로 시뮬레이션된 필드 상태 기준으로 정규화되어야 한다
+        val secondSubst = substEvents.single { it.elapsedTime == 46 }
+        assertThat(secondSubst.player?.name).isEqualTo("K. Mainoo")
+        assertThat(secondSubst.assist?.name).isEqualTo("Diogo Dalot")
+        log.info("  ✓ 연속 교체: ${secondSubst.assist?.name} OUT → ${secondSubst.player?.name} IN (${secondSubst.elapsedTime}분)")
     }
 
     private fun verifyPlayerStats(fixture: FixtureApiSports) {

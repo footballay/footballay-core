@@ -88,7 +88,7 @@ class FixtureMatchCollectStateReconcilerTest {
 
     @Test
     fun `not played fixture는 기존 state를 NOT_PLAYED로 갱신한다`() {
-        val fixture = saveFixture(uid = "fixture-postponed", statusCode = FixtureStatusCode.PST)
+        val fixture = saveFixture(uid = "fixture-postponed", statusCode = FixtureStatusCode.CANC)
         stateRepository.save(FixtureMatchCollectState(fixture = fixture, matchCollectStatus = MatchCollectStatus.EARLY_SYNCED))
         em.flush()
         em.clear()

@@ -220,7 +220,9 @@ class MatchDataSyncIntegrationTest {
 
         // then - 데이터 일관성 유지
         assertThat(secondMatchPlayerCount).isEqualTo(firstMatchPlayerCount)
+        assertThat(firstEventCount).isEqualTo(expectedEvents().size)
         assertThat(secondEventCount).isEqualTo(firstEventCount)
+        assertEventsMatchResponse(requireNotNull(secondSyncFixture))
         assertThat(listOf(secondSyncFixture?.homeTeam?.teamStatistics?.id, secondSyncFixture?.awayTeam?.teamStatistics?.id))
             .containsExactlyElementsOf(firstStatIds)
         assertThat(secondSyncFixture?.homeTeam?.teamStatistics?.totalShots).isEqualTo(originalHomeShots)
@@ -330,17 +332,10 @@ class MatchDataSyncIntegrationTest {
     }
 
     private fun verifyMatchEvents(fixture: FixtureApiSports) {
-        val events = fixture.events
-
-        // Event 기본 검증
-        assertThat(events).isNotEmpty
-        log.info("  ✓ 총 이벤트: ${events.size}개")
-
-        // Sequence 순서 검증
-        val sequences = events.map { it.sequence }
-        assertThat(sequences).isEqualTo(sequences.sorted())
-        assertThat(sequences.first()).isEqualTo(0)
-        log.info("  ✓ Sequence 순서 정상: 0 ~ ${sequences.last()}")
+        // 응답의 이벤트가 빠짐없이 저장되었는지 검증
+        assertEventsMatchResponse(fixture)
+        val events = fixture.events.sortedBy { it.sequence }
+        log.info("  ✓ 총 이벤트: ${events.size}개, Sequence: 0 ~ ${events.last().sequence}")
 
         // Event 타입별 검증
         val goalEvents = events.filter { it.eventType == "Goal" }
@@ -357,14 +352,19 @@ class MatchDataSyncIntegrationTest {
             log.info("  ✓ 첫 골: ${firstGoal.player?.name} (${firstGoal.elapsedTime}분, 타입: ${firstGoal.detail})")
         }
 
-        // 교체 이벤트 검증 (assist가 교체 IN 선수)
-        if (substEvents.isNotEmpty()) {
-            val firstSubst = substEvents.first()
-            assertThat(firstSubst.player).isNotNull // OUT 선수
-            log.info(
-                "  ✓ 첫 교체: ${firstSubst.player?.name} OUT → ${firstSubst.assist?.name} IN (${firstSubst.elapsedTime}분)",
-            )
-        }
+        // 교체 이벤트 검증: 저장 시 player = 들어온 선수(IN), assist = 나간 선수(OUT)로 정규화된다
+        // 20' 원본은 player=Mazraoui(선발), assist=Dalot(후보)로 반대 순서이므로 정규화되어 뒤집혀야 한다
+        val firstSubst = substEvents.single { it.elapsedTime == 20 }
+        assertThat(firstSubst.player?.name).isEqualTo("Diogo Dalot")
+        assertThat(firstSubst.assist?.name).isEqualTo("N. Mazraoui")
+        log.info("  ✓ 첫 교체: ${firstSubst.assist?.name} OUT → ${firstSubst.player?.name} IN (${firstSubst.elapsedTime}분)")
+
+        // 46' 원본은 player=Dalot, assist=Mainoo로 라인업 기준 둘 다 후보다.
+        // 20'에 들어온 Dalot이 다시 나가는 연속 교체이므로 시뮬레이션된 필드 상태 기준으로 정규화되어야 한다
+        val secondSubst = substEvents.single { it.elapsedTime == 46 }
+        assertThat(secondSubst.player?.name).isEqualTo("K. Mainoo")
+        assertThat(secondSubst.assist?.name).isEqualTo("Diogo Dalot")
+        log.info("  ✓ 연속 교체: ${secondSubst.assist?.name} OUT → ${secondSubst.player?.name} IN (${secondSubst.elapsedTime}분)")
     }
 
     private fun verifyPlayerStats(fixture: FixtureApiSports) {
@@ -400,6 +400,27 @@ class MatchDataSyncIntegrationTest {
             assertThat(statsByPlayerUid[player.matchPlayerUid]?.matchPlayer).isEqualTo(player)
         }
         log.info("  ✓ PlayerStats → MatchPlayer 연관관계 정상")
+    }
+
+    /** mock 응답의 원본 이벤트 목록 (이벤트 17개) */
+    private fun expectedEvents() = mockFetcher.fetchFixtureSingle(TEST_FIXTURE_API_ID).response.single().events
+
+    /**
+     * 저장된 이벤트가 mock 응답의 이벤트와 정확히 같은지 검증합니다.
+     *
+     * 이벤트는 저장 전에 시간 순으로 다시 정렬되므로 순서와 무관하게 `(시간, 추가시간, 타입, 상세)` 목록을 비교하고,
+     * sequence는 0부터 빈틈없이 할당되었는지 따로 확인합니다.
+     */
+    private fun assertEventsMatchResponse(fixture: FixtureApiSports) {
+        val expected = expectedEvents()
+        val savedEvents = fixture.events.sortedBy { it.sequence }
+
+        assertThat(savedEvents).hasSize(expected.size)
+        assertThat(savedEvents.map { it.sequence }).containsExactlyElementsOf(0 until expected.size)
+        assertThat(savedEvents.map { listOf(it.elapsedTime, it.extraTime, it.eventType, it.detail) })
+            .containsExactlyInAnyOrderElementsOf(
+                expected.map { listOf(it.time.elapsed, it.time.extra, it.type, it.detail) },
+            )
     }
 
     private fun statsOfTeam(team: ApiSportsMatchTeam): List<ApiSportsMatchPlayerStatistics> =

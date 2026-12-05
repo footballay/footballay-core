@@ -26,7 +26,7 @@ class FixtureStatusClassifierTest {
                 FixtureStatusCode.FT to FixtureStatusGroup.NORMAL_FINISHED,
                 FixtureStatusCode.AET to FixtureStatusGroup.NORMAL_FINISHED,
                 FixtureStatusCode.PEN to FixtureStatusGroup.NORMAL_FINISHED,
-                FixtureStatusCode.PST to FixtureStatusGroup.NOT_PLAYED,
+                FixtureStatusCode.PST to FixtureStatusGroup.PENDING,
                 FixtureStatusCode.CANC to FixtureStatusGroup.NOT_PLAYED,
                 FixtureStatusCode.ABD to FixtureStatusGroup.NOT_PLAYED,
                 FixtureStatusCode.AWD to FixtureStatusGroup.NOT_PLAYED,
@@ -70,9 +70,8 @@ class FixtureStatusClassifierTest {
     }
 
     @Test
-    fun `PST CANC ABD AWD WO는 not played phase로 판단한다`() {
+    fun `CANC ABD AWD WO는 not played phase로 판단한다`() {
         listOf(
-            FixtureStatusCode.PST,
             FixtureStatusCode.CANC,
             FixtureStatusCode.ABD,
             FixtureStatusCode.AWD,
@@ -82,6 +81,15 @@ class FixtureStatusClassifierTest {
                 .describedAs("status=$status")
                 .isEqualTo(FixtureSyncPhase.NOT_PLAYED)
         }
+    }
+
+    @Test
+    fun `PST는 kickoff이 지나도 pre match phase로 판단해 polling을 유지한다`() {
+        val now = Instant.now()
+        assertThat(classifier.determineSyncPhase(FixtureStatusCode.PST, now.minusSeconds(600), now))
+            .isEqualTo(FixtureSyncPhase.PRE_MATCH)
+        assertThat(classifier.determineSyncPhase(FixtureStatusCode.PST, now.plusSeconds(600), now))
+            .isEqualTo(FixtureSyncPhase.PRE_MATCH)
     }
 
     @Test

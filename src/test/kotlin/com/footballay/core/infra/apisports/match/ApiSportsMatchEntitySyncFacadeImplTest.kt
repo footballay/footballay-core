@@ -81,8 +81,8 @@ class ApiSportsMatchEntitySyncFacadeImplTest {
     }
 
     @Test
-    fun `PST CANC ABD AWD WO는 NotPlayed를 반환한다`() {
-        listOf("PST", "CANC", "ABD", "AWD", "WO").forEach { statusShort ->
+    fun `CANC ABD AWD WO는 NotPlayed를 반환한다`() {
+        listOf("CANC", "ABD", "AWD", "WO").forEach { statusShort ->
             val result = facade.syncFixtureMatchEntities(createDto(statusShort = statusShort))
 
             assertThat(result)

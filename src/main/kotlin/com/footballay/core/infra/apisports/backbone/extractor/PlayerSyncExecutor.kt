@@ -9,6 +9,6 @@ class PlayerSyncExecutor(
     private val playerApiSportsSyncer: PlayerApiSportsSyncer,
 ) {
     fun syncPlayersByTeam(playersByTeam: Map<Long, List<PlayerApiSportsCreateDto>>) {
-        playersByTeam.forEach { (teamId, dtos) -> playerApiSportsSyncer.syncPlayersOfTeam(teamId, dtos) }
+        playersByTeam.forEach { (teamId, dtos) -> playerApiSportsSyncer.syncMatchPlayersOfTeam(teamId, dtos) }
     }
 }

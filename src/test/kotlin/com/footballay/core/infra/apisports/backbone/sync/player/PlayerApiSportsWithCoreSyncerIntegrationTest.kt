@@ -34,7 +34,8 @@ import org.springframework.transaction.annotation.Transactional
  * ## 주요 테스트 시나리오
  * - 새로운 선수 추가 및 팀 연관관계 설정
  * - 기존 선수 업데이트 및 새 선수 생성 혼재 처리
- * - 연관관계 제거 (DTO에 없는 선수 제거)
+ * - 스쿼드 동기화: 명단에 없는 기존 소속 선수 제거
+ * - 경기 명단 동기화: 명단에 없는 기존 소속 선수 유지, 소속이 아닌 출전 선수 추가
  * - 예외 상황 처리 (존재하지 않는 팀, Core 누락 등)
  * - 성능 최적화 검증 (N+1 문제 해결)
  *
@@ -97,7 +98,7 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
         log.info("처리할 선수 DTO: ${playerDtos.map { "${it.name}(${it.apiId})" }}")
 
         // When
-        val result = playerApiSportsSyncer.syncPlayersOfTeam(testTeamApi.apiId!!, playerDtos)
+        val result = playerApiSportsSyncer.syncSquadOfTeam(testTeamApi.apiId!!, playerDtos)
         flushAndClear()
         log.info("동기화 완료: ${result.size}개 선수 처리됨")
 
@@ -173,7 +174,7 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
 
         // When - 동기화 실행
         log.info("실행: 혼합 업데이트/추가 동기화 시작")
-        playerApiSportsSyncer.syncPlayersOfTeam(testTeamApi.apiId!!, playerDtos)
+        playerApiSportsSyncer.syncSquadOfTeam(testTeamApi.apiId!!, playerDtos)
         flushAndClear()
 
         // Then - 결과 검증
@@ -200,10 +201,12 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
     }
 
     /**
-     * 통합 테스트 3: DTO 목록에 없는 선수는 팀과의 연관관계가 제거되는지 검증
+     * 통합 테스트 3: 스쿼드 동기화에서 명단에 없는 선수는 팀과의 연관관계가 제거되는지 검증
+     *
+     * squad 응답은 팀 전체 스쿼드라는 주장이므로 제거가 맞는 동작입니다. (기존 동작 유지)
      */
     @Test
-    fun `DTO 목록에 없는 선수는 팀과의 연관관계가 제거되어야 한다`() {
+    fun `스쿼드 동기화 - 명단에 없는 기존 소속 선수는 팀에서 제거되어야 한다`() {
         // Given - 기존에 2개 선수가 있는 상태에서 1개만 DTO에 포함
         log.info("테스트 시나리오: 연관관계 제거 (2개 선수 → 1개 선수)")
 
@@ -226,7 +229,7 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
 
         // When - 동기화 실행
         log.info("실행: 선수 목록 동기화 (연관관계 제거)")
-        playerApiSportsSyncer.syncPlayersOfTeam(testTeamApi.apiId!!, playerDtos)
+        playerApiSportsSyncer.syncSquadOfTeam(testTeamApi.apiId!!, playerDtos)
         flushAndClear()
 
         // Then - 결과 검증
@@ -247,6 +250,47 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
     }
 
     /**
+     * 통합 테스트 3-1: 경기 명단 동기화에서 명단에 없는 기존 소속 선수가 유지되는지 검증 (#70 회귀 테스트)
+     *
+     * 경기 명단은 "이 경기에 이 팀으로 나왔다"는 부분 증거일 뿐이므로,
+     * 소속이 아닌 출전 선수는 추가하되 명단에 없는 기존 소속 선수는 빼지 않아야 합니다.
+     */
+    @Test
+    fun `경기 명단 동기화 - 명단에 없는 기존 소속 선수는 유지되고 새 출전 선수는 추가되어야 한다`() {
+        // Given - 스쿼드 3명이 팀에 소속된 상태
+        savePlayerCoreAndApiWithRelation(101L, "Son Heung-min")
+        val benchedPlayer = savePlayerCoreAndApiWithRelation(102L, "Harry Kane")
+        savePlayerCoreAndApiWithRelation(103L, "Dejan Kulusevski")
+        flushAndClear()
+        assertEquals(3, teamPlayerCoreRepository.findByTeamId(testTeamCore.id!!).size)
+
+        // 경기 명단: 101(기존 소속), 103(기존 소속), 201(소속 미등록 - 유스 콜업 등)
+        val matchLineup =
+            listOf(
+                createPlayerDto(101L, "Son Heung-min"),
+                createPlayerDto(103L, "Dejan Kulusevski"),
+                createPlayerDto(201L, "Youth Callup"),
+            )
+
+        // When
+        playerApiSportsSyncer.syncMatchPlayersOfTeam(testTeamApi.apiId!!, matchLineup)
+        flushAndClear()
+
+        // Then - 기존 3명 + 새 출전 선수 1명 = 4명
+        val relations = teamPlayerCoreRepository.findByTeamId(testTeamCore.id!!)
+        val memberIds = relations.mapNotNull { it.player?.id }.toSet()
+        assertEquals(4, relations.size)
+
+        // 명단에 없던 기존 소속 선수(102)는 남아 있어야 함
+        assertTrue(memberIds.contains(benchedPlayer.playerCore!!.id))
+
+        // 새 출전 선수(201)는 팀 소속으로 추가되어야 함
+        val newPlayerCoreId = playerApiSportsRepository.findByApiId(201L)?.playerCore?.id
+        assertNotNull(newPlayerCoreId)
+        assertTrue(memberIds.contains(newPlayerCoreId))
+    }
+
+    /**
      * 통합 테스트 4: 존재하지 않는 팀 API ID로 호출 시 예외가 발생하는지 검증
      */
     @Test
@@ -262,7 +306,7 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
         log.info("실행: 예외 발생 예상")
         val exception =
             assertThrows(IllegalArgumentException::class.java) {
-                playerApiSportsSyncer.syncPlayersOfTeam(nonExistentTeamApiId, playerDtos)
+                playerApiSportsSyncer.syncSquadOfTeam(nonExistentTeamApiId, playerDtos)
             }
         log.info("예상대로 예외 발생: ${exception.javaClass.simpleName} - '${exception.message}'")
     }
@@ -294,7 +338,7 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
         log.info("실행: 데이터 무결성 검증 및 예외 발생 예상")
         val exception =
             assertThrows(IllegalArgumentException::class.java) {
-                playerApiSportsSyncer.syncPlayersOfTeam(999L, playerDtos)
+                playerApiSportsSyncer.syncSquadOfTeam(999L, playerDtos)
             }
         log.info("예상대로 데이터 무결성 예외 발생: ${exception.javaClass.simpleName} - '${exception.message}'")
     }
@@ -333,7 +377,7 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
         log.info("   - preventUpdate=true인 선수에 업데이트 시도")
 
         // When
-        playerApiSportsSyncer.syncPlayersOfTeam(testTeamApi.apiId!!, playerDtos)
+        playerApiSportsSyncer.syncSquadOfTeam(testTeamApi.apiId!!, playerDtos)
         flushAndClear()
 
         // Then
@@ -372,7 +416,7 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
 
         // When
         val startTime = System.currentTimeMillis()
-        playerApiSportsSyncer.syncPlayersOfTeam(testTeamApi.apiId!!, playerDtos)
+        playerApiSportsSyncer.syncSquadOfTeam(testTeamApi.apiId!!, playerDtos)
         val endTime = System.currentTimeMillis()
         val processingTime = endTime - startTime
         flushAndClear()
@@ -403,7 +447,7 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
         log.info("   - null 값이 포함된 선수 데이터 준비")
 
         // When
-        playerApiSportsSyncer.syncPlayersOfTeam(testTeamApi.apiId!!, playerDtos)
+        playerApiSportsSyncer.syncSquadOfTeam(testTeamApi.apiId!!, playerDtos)
         flushAndClear()
 
         // Then
@@ -430,7 +474,7 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
                 createPlayerDto(102L, "Harry Kane"),
                 createPlayerDto(103L, "Dejan Kulusevski"),
             )
-        playerApiSportsSyncer.syncPlayersOfTeam(testTeamApi.apiId!!, initialPlayers)
+        playerApiSportsSyncer.syncSquadOfTeam(testTeamApi.apiId!!, initialPlayers)
 
         // 초기 상태 확인
         val initialTeamPlayerRelations = teamPlayerCoreRepository.findByTeamId(testTeamCore.id!!)
@@ -442,7 +486,7 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
                 createPlayerDto(101L, "Son Heung-min"),
                 createPlayerDto(104L, "Richarlison"),
             )
-        playerApiSportsSyncer.syncPlayersOfTeam(testTeamApi.apiId!!, updatedPlayers)
+        playerApiSportsSyncer.syncSquadOfTeam(testTeamApi.apiId!!, updatedPlayers)
         flushAndClear()
 
         // Then - 팀에 2개의 선수만 있어야 함
@@ -490,7 +534,7 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
             )
 
         // When
-        playerApiSportsSyncer.syncPlayersOfTeam(testTeamApi.apiId!!, playerDtos)
+        playerApiSportsSyncer.syncSquadOfTeam(testTeamApi.apiId!!, playerDtos)
         flushAndClear()
 
         // Then
@@ -521,7 +565,7 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
 
         // When
         log.info("실행: 팀 선수들 동기화")
-        playerApiSportsSyncer.syncPlayersOfTeam(testTeamApi.apiId!!, playerDtos)
+        playerApiSportsSyncer.syncSquadOfTeam(testTeamApi.apiId!!, playerDtos)
         flushAndClear()
 
         // Then
@@ -552,7 +596,7 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
 
         // 먼저 빈 팀 상태로 시작
         val emptyPlayerDtos = emptyList<PlayerApiSportsCreateDto>()
-        playerApiSportsSyncer.syncPlayersOfTeam(testTeamApi.apiId!!, emptyPlayerDtos)
+        playerApiSportsSyncer.syncSquadOfTeam(testTeamApi.apiId!!, emptyPlayerDtos)
         flushAndClear()
 
         // 그 다음 선수들이 있는 상태로 업데이트
@@ -567,7 +611,7 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
 
         // When
         log.info("실행: 선수 혼재 팀들 동기화")
-        playerApiSportsSyncer.syncPlayersOfTeam(testTeamApi.apiId!!, playerDtos)
+        playerApiSportsSyncer.syncSquadOfTeam(testTeamApi.apiId!!, playerDtos)
         flushAndClear()
 
         // Then
@@ -623,7 +667,7 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
 
         // When
         log.info("실행: 선수 혼재 업데이트/생성 동기화")
-        playerApiSportsSyncer.syncPlayersOfTeam(testTeamApi.apiId!!, playerDtos)
+        playerApiSportsSyncer.syncSquadOfTeam(testTeamApi.apiId!!, playerDtos)
         flushAndClear()
 
         // Then

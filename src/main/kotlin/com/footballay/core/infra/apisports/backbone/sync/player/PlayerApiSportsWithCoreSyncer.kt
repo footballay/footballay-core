@@ -1,6 +1,7 @@
 package com.footballay.core.infra.apisports.backbone.sync.player
 
 import com.footballay.core.infra.core.PlayerCoreSyncService
+import com.footballay.core.infra.core.PlayerSyncSource
 import com.footballay.core.infra.core.TeamPlayerCoreSyncService
 import com.footballay.core.infra.persistence.apisports.entity.PlayerApiSports
 import com.footballay.core.infra.persistence.apisports.repository.PlayerApiSportsRepository
@@ -22,7 +23,8 @@ import org.springframework.util.StringUtils
  * - Core가 없는 선수 데이터에 대한 자동 Core 생성
  *
  * ## 주요 진입 메서드
- * - `syncPlayersOfTeam()`: 특정 팀의 선수들을 동기화 (팀-선수 연관관계 포함)
+ * - `syncSquadOfTeam()`: 팀 스쿼드 기준 동기화 (명단에 없는 소속 선수 제거)
+ * - `syncMatchPlayersOfTeam()`: 경기 출전 명단 기준 동기화 (소속 선수 추가만, 제거 안 함)
  * - `syncPlayerWithoutTeam()`: 팀 없이 선수만 동기화 (Core 생성만)
  *
  * ## 핵심 동작 패턴
@@ -54,9 +56,24 @@ class PlayerApiSportsWithCoreSyncer(
     private fun formatApiSportsPlayerPhoto(apiId: Long) = "https://media.api-sports.io/football/players/$apiId.png"
 
     @Transactional
-    override fun syncPlayersOfTeam(
+    override fun syncSquadOfTeam(
         teamApiId: Long,
         dtos: List<PlayerApiSportsCreateDto>,
+    ): List<PlayerApiSports> = syncPlayersOfTeam(teamApiId, dtos, PlayerSyncSource.SQUAD)
+
+    @Transactional
+    override fun syncMatchPlayersOfTeam(
+        teamApiId: Long,
+        dtos: List<PlayerApiSportsCreateDto>,
+    ): List<PlayerApiSports> = syncPlayersOfTeam(teamApiId, dtos, PlayerSyncSource.MATCH_LINEUP)
+
+    /**
+     * 두 진입점의 공통 핵심 로직. 출처([source])는 팀 소속 갱신 정책에만 영향을 줍니다.
+     */
+    private fun syncPlayersOfTeam(
+        teamApiId: Long,
+        dtos: List<PlayerApiSportsCreateDto>,
+        source: PlayerSyncSource,
     ): List<PlayerApiSports> {
         val teamApiSports =
             teamApiSportsRepository.findTeamApiSportsByApiIdWithTeamCore(teamApiId)
@@ -68,7 +85,7 @@ class PlayerApiSportsWithCoreSyncer(
 
         // 모든 DTO의 apiId 목록
         val playerApiIds = dtos.mapNotNull { it.apiId }
-        log.info("Processing players for teamApiId: {}, playerApiIds: {}", teamApiId, playerApiIds)
+        log.info("Processing players for teamApiId: {}, source: {}, playerApiIds: {}", teamApiId, source, playerApiIds)
 
         // 기존 PlayerApiSports 엔티티 조회
         val existingPlayerApiSportsMap = findAndMapExistingPlayerApiSports(playerApiIds)
@@ -76,12 +93,12 @@ class PlayerApiSportsWithCoreSyncer(
 
         // PlayerApiSports 엔티티 처리 (기존 업데이트 또는 새로 생성)
         val processedPlayerApiSportsList =
-            processPlayerApiSportsEntitiesBatch(dtos, existingPlayerApiSportsMap, teamCore)
+            processPlayerApiSportsEntitiesBatch(dtos, existingPlayerApiSportsMap)
         log.info("Processed PlayerApiSports entities: {}", processedPlayerApiSportsList.map { it.apiId })
 
-        // TeamCore와 PlayerCore 간의 연관관계 업데이트
+        // TeamCore와 PlayerCore 간의 연관관계 업데이트 (추가/제거 판단은 여기 한 곳에서만)
         val processedPlayerCores = processedPlayerApiSportsList.mapNotNull { it.playerCore }
-        teamPlayerCoreSyncService.updateTeamPlayerRelationships(teamCore, processedPlayerCores, playerApiIds)
+        teamPlayerCoreSyncService.updateTeamPlayerRelationships(teamCore, processedPlayerCores, source)
         log.info("Updated TeamCore with new PlayerCores for teamApiId: {}", teamApiId)
 
         return processedPlayerApiSportsList
@@ -131,20 +148,20 @@ class PlayerApiSportsWithCoreSyncer(
      * ### 처리 과정
      * - STEP 1: 케이스 분리 - 기존 데이터와 새로운 DTO를 비교하여 3가지 케이스로 분류
      * - STEP 2: PlayerCore 배치 생성 - Core가 필요한 케이스들에 대해 PlayerCore를 배치로 생성
-     * - STEP 3: Core Team-Player 연관관계 배치 생성 - 새로 생성된 PlayerCore들과 TeamCore 간의 연관관계 생성
-     * - STEP 4: PlayerApiSports 엔티티 준비 - 모든 PlayerApiSports 엔티티를 준비 (기존 업데이트 + 새로 생성)
-     * - STEP 5: 기존 PlayerApiSports 엔티티 기본 정보 업데이트
-     * - STEP 6: 최종 배치 저장 - 모든 PlayerApiSports 엔티티를 한 번에 저장
+     * - STEP 3: PlayerApiSports 엔티티 준비 - 모든 PlayerApiSports 엔티티를 준비 (기존 업데이트 + 새로 생성)
+     * - STEP 4: 기존 PlayerApiSports 엔티티 기본 정보 업데이트
+     * - STEP 5: 최종 배치 저장 - 모든 PlayerApiSports 엔티티를 한 번에 저장
+     *
+     * 팀 소속(team_player_core)은 여기서 만들지 않습니다. 호출자가
+     * [TeamPlayerCoreSyncService.updateTeamPlayerRelationships]로 한 번에 갱신합니다.
      *
      * @param playerDtos 처리할 선수 DTO 목록
      * @param existingPlayerApiSportsMap 기존 PlayerApiSports 엔티티 맵 (apiId -> PlayerApiSports)
-     * @param teamCore 연관관계를 생성할 TeamCore 엔티티
      * @return 처리된 PlayerApiSports 엔티티 목록
      */
     private fun processPlayerApiSportsEntitiesBatch(
         playerDtos: List<PlayerApiSportsCreateDto>,
         existingPlayerApiSportsMap: Map<Long, PlayerApiSports>,
-        teamCore: TeamCore,
     ): List<PlayerApiSports> {
         // STEP 1: 케이스 분리
         val cases = separateCases(playerDtos, existingPlayerApiSportsMap)
@@ -152,16 +169,13 @@ class PlayerApiSportsWithCoreSyncer(
         // STEP 2: PlayerCore 배치 생성
         val playerCoreMap = createPlayerCoresBatch(cases)
 
-        // STEP 3: Core Team-Player 연관관계 배치 생성
-        createTeamPlayerRelationshipsBatch(teamCore, playerCoreMap)
-
-        // STEP 4: PlayerApiSports 엔티티 준비
+        // STEP 3: PlayerApiSports 엔티티 준비
         val allPlayerApiSports = prepareAllPlayerApiSports(cases, playerCoreMap)
 
-        // STEP 5: 기존 PlayerApiSports 엔티티 기본 정보 업데이트
+        // STEP 4: 기존 PlayerApiSports 엔티티 기본 정보 업데이트
         updateExistingPlayerApiSports(allPlayerApiSports, playerDtos)
 
-        // STEP 6: 최종 배치 저장
+        // STEP 5: 최종 배치 저장
         return saveAllPlayerApiSports(allPlayerApiSports)
     }
 
@@ -235,24 +249,7 @@ class PlayerApiSportsWithCoreSyncer(
     }
 
     /**
-     * STEP 3: Team-Player 연관관계 배치 생성
-     *
-     * 새로 생성된 PlayerCore들과 TeamCore 간의 연관관계를 배치로 생성합니다.
-     *
-     * @param teamCore 연관관계를 생성할 TeamCore 엔티티
-     * @param playerCoreMap 생성된 PlayerCore 맵
-     */
-    private fun createTeamPlayerRelationshipsBatch(
-        teamCore: TeamCore,
-        playerCoreMap: Map<Long, PlayerCore>,
-    ) {
-        if (playerCoreMap.values.isNotEmpty()) {
-            teamPlayerCoreSyncService.createTeamPlayerRelationshipsBatch(teamCore, playerCoreMap.values.toList())
-        }
-    }
-
-    /**
-     * STEP 4: PlayerApiSports 엔티티 준비
+     * STEP 3: PlayerApiSports 엔티티 준비
      *
      * 모든 PlayerApiSports 엔티티를 준비합니다:
      * - 기존 엔티티들 (bothExistPlayers, apiOnlyPlayers)
@@ -296,7 +293,7 @@ class PlayerApiSportsWithCoreSyncer(
     }
 
     /**
-     * STEP 5: 기존 PlayerApiSports 엔티티 기본 정보 업데이트
+     * STEP 4: 기존 PlayerApiSports 엔티티 기본 정보 업데이트
      *
      * 기존 PlayerApiSports 엔티티들의 기본 정보를 DTO에서 업데이트합니다.
      * preventUpdate 플래그가 true인 경우 업데이트하지 않습니다.
@@ -319,7 +316,7 @@ class PlayerApiSportsWithCoreSyncer(
     }
 
     /**
-     * STEP 6: 최종 배치 저장
+     * STEP 5: 최종 배치 저장
      *
      * 모든 PlayerApiSports 엔티티를 한 번에 배치로 저장합니다.
      *

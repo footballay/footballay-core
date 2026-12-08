@@ -10,17 +10,6 @@ import com.footballay.core.infra.persistence.core.entity.TeamCore
  */
 interface TeamPlayerCoreSyncService {
     /**
-     * TeamCore와 PlayerCore 간의 연관관계를 생성합니다.
-     *
-     * @param teamCore TeamCore 엔티티
-     * @param playerCore PlayerCore 엔티티
-     */
-    fun createTeamPlayerRelationship(
-        teamCore: TeamCore,
-        playerCore: PlayerCore,
-    )
-
-    /**
      * 받은 선수 명단을 기준으로 팀 소속을 갱신합니다.
      *
      * - 명단에 있는데 소속이 아닌 선수는 항상 추가합니다.

@@ -15,29 +15,6 @@ class TeamPlayerCoreSyncServiceImpl(
     private val log = logger()
 
     @Transactional
-    override fun createTeamPlayerRelationship(
-        teamCore: TeamCore,
-        playerCore: PlayerCore,
-    ) {
-        val teamId = teamCore.id ?: throw IllegalStateException("TeamCore must be saved before creating relationship")
-        val playerId =
-            playerCore.id ?: throw IllegalStateException("PlayerCore must be saved before creating relationship")
-
-        // 이미 존재하는 관계인지 확인
-        if (!teamPlayerCoreRepository.existsByTeamIdAndPlayerId(teamId, playerId)) {
-            val teamPlayerCore =
-                TeamPlayerCore(
-                    team = teamCore,
-                    player = playerCore,
-                )
-            teamPlayerCoreRepository.save(teamPlayerCore)
-            log.info("Created team-player relationship: teamId=$teamId, playerId=$playerId")
-        } else {
-            log.info("Team-player relationship already exists: teamId=$teamId, playerId=$playerId")
-        }
-    }
-
-    @Transactional
     override fun updateTeamPlayerRelationships(
         teamCore: TeamCore,
         playerCores: List<PlayerCore>,

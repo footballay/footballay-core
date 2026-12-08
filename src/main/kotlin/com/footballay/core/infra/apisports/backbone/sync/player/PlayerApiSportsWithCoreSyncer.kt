@@ -67,7 +67,7 @@ class PlayerApiSportsWithCoreSyncer(
     ): List<PlayerApiSports> = syncPlayersOfTeam(teamApiId, dtos, PlayerSyncSource.MATCH_LINEUP)
 
     /**
-     * 두 진입점의 공통 핵심 로직. 출처([source])는 팀 소속 갱신 정책에만 영향을 줍니다.
+     * 두 진입점의 공통 핵심 로직. 출처([source])는 팀 소속 갱신 정책과 기존 선수 정보 갱신 정책을 정합니다.
      *
      * ## 팀 소속은 한 지점에서만 결정한다
      * 팀 소속(team_player_core)의 추가·삭제는 마지막 [TeamPlayerCoreSyncService.updateTeamPlayerRelationships]

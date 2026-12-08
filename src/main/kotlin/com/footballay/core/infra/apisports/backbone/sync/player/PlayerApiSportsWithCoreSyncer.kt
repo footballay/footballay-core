@@ -68,6 +68,17 @@ class PlayerApiSportsWithCoreSyncer(
 
     /**
      * 두 진입점의 공통 핵심 로직. 출처([source])는 팀 소속 갱신 정책에만 영향을 줍니다.
+     *
+     * ## 팀 소속은 한 지점에서만 결정한다
+     * 팀 소속(team_player_core)의 추가·삭제는 마지막 [TeamPlayerCoreSyncService.updateTeamPlayerRelationships]
+     * 호출 한 번으로만 일어납니다. 중간 단계(케이스 분리, PlayerCore 생성, PlayerApiSports 갱신·저장)는
+     * 팀 소속을 읽지도 쓰지도 않습니다. 근거:
+     * - 중간 단계는 team_player_core 리포지토리나 `TeamCore.teamPlayers`에 접근하지 않습니다.
+     * - PlayerApiSports.playerCore, TeamApiSports.teamCore에는 cascade가 없고,
+     *   PlayerCore에는 팀 소속 컬렉션이 없어 저장이 팀 소속으로 전파되지 않습니다.
+     *
+     * 과거에는 신규 PlayerCore의 소속을 중간에서 먼저 만들고 마지막에 다시 비교했지만,
+     * 결과가 같아 마지막 한 번으로 모았습니다. 중간 단계에 팀 소속 변경을 추가하지 마세요.
      */
     private fun syncPlayersOfTeam(
         teamApiId: Long,

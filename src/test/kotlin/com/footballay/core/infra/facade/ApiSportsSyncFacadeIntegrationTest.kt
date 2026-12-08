@@ -135,7 +135,7 @@ class ApiSportsSyncFacadeIntegrationTest {
         assertThat(premierLeague.apiId).isEqualTo(SUPPORTED_LEAGUE_API_ID)
         assertThat(manchesterCity.apiId).isEqualTo(SUPPORTED_TEAM_API_ID)
         assertThat(haalandPlayer.apiId).isNotNull
-        assertThat(haalandPlayer.position).isEqualTo("Attacker")
+        assertThat(haalandPlayer.position).isEqualTo("F") // #71: 한 글자 표기로 정규화
         assertThat(haalandPlayer.age).isEqualTo(23)
     }
 

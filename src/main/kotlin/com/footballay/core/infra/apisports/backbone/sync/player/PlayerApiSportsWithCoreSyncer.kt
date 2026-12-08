@@ -151,8 +151,7 @@ class PlayerApiSportsWithCoreSyncer(
      * 모든 진입점에서 position을 저장 형태(G/D/M/F)로 맞춥니다.
      * 이후 PlayerApiSports와 PlayerCore 생성·갱신은 정규화된 값만 사용합니다.
      */
-    private fun normalizePositions(dtos: List<PlayerApiSportsCreateDto>): List<PlayerApiSportsCreateDto> =
-        dtos.map { it.copy(position = ApiSportsPlayerPositionPolicy.normalize(it.position)) }
+    private fun normalizePositions(dtos: List<PlayerApiSportsCreateDto>): List<PlayerApiSportsCreateDto> = dtos.map { it.copy(position = ApiSportsPlayerPositionPolicy.normalize(it.position)) }
 
     /**
      * 기존 PlayerApiSports 엔티티들을 조회하고 apiId로 매핑하여 반환

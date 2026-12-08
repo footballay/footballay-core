@@ -291,7 +291,8 @@ class PlayerApiSportsWithCoreSyncer(
             player.apiId?.let { allPlayerApiSports[it] = player }
         }
 
-        // Core 연결이 필요한 엔티티들 처리
+        // Core 연결이 필요한 엔티티들 처리.
+        // Provider 엔티티는 Core가 있어야 존재할 수 있다는 핵심 가정에 따라, preventUpdate와 무관하게 Core를 연결한다.
         cases.apiOnlyPlayers.forEach { (playerApiSports, dto) ->
             val playerCore = playerCoreMap[playerApiSports.apiId]
             if (playerCore != null) {
@@ -434,7 +435,8 @@ class PlayerApiSportsWithCoreSyncer(
      * preventUpdate=true인 선수는 수동 관리 대상이므로 기본 정보를 갱신하지 않고 warn 로그를 남깁니다
      * (팀 경로의 STEP 4와 같은 기준).
      * PlayerCore가 없으면 PlayerCore를 한 번만 생성해 연결합니다.
-     * 이 연결은 팀 경로의 Case 2(apiOnly)와 같이 preventUpdate와 무관하게 수행합니다.
+     * Provider 엔티티는 Core가 있어야 존재할 수 있다는 것이 핵심 가정이므로, Core 없는 Provider 엔티티를
+     * 발견하면 preventUpdate와 무관하게 즉시 Core를 만들어 연결합니다 (팀 경로의 Case 2(apiOnly)와 같은 기준).
      */
     private fun updateExistingPlayerApiSports(
         playerApiSports: PlayerApiSports,

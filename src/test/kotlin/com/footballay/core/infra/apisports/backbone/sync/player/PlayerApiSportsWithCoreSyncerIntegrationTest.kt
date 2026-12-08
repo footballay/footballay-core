@@ -812,7 +812,7 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
         val updatedPlayer = playerApiSportsRepository.findByApiId(101L)
         assertNotNull(updatedPlayer)
         assertEquals("Updated Player", updatedPlayer?.name)
-        assertEquals("Midfielder", updatedPlayer?.position)
+        assertEquals("M", updatedPlayer?.position) // #71: 한 글자 표기로 정규화
         log.info("   1) 기존 선수 업데이트 확인: ${updatedPlayer?.name}")
 
         // 2. 새 선수가 생성되었는지 확인
@@ -1087,6 +1087,47 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
         assertEquals(10, api.number)
         assertEquals("Old Name", api.playerCore!!.name)
         assertEquals("M", api.playerCore!!.position)
+    }
+
+    // ===== #71: 포지션 표기 통일 (모든 진입점) =====
+
+    @Test
+    fun `포지션 통일 - 스쿼드로 만든 신규 선수의 Attacker는 PlayerApiSports와 PlayerCore 모두 F로 저장되어야 한다`() {
+        playerApiSportsSyncer.syncPlayersOfTeamBySquad(testTeamApi.apiId!!, listOf(createPlayerDto(1001L, "Squad New", "Attacker")))
+        flushAndClear()
+
+        val api = playerApiSportsRepository.findByApiId(1001L)!!
+        assertEquals("F", api.position)
+        assertEquals("F", api.playerCore!!.position)
+    }
+
+    @Test
+    fun `포지션 통일 - 스쿼드 갱신 시 기존 선수 position도 한 글자로 덮어써야 한다`() {
+        saveExistingPlayer(1002L, "Existing", "Midfielder", "Existing", "Midfielder")
+
+        playerApiSportsSyncer.syncPlayersOfTeamBySquad(testTeamApi.apiId!!, listOf(createPlayerDto(1002L, "Existing", " defender ")))
+        flushAndClear()
+
+        assertEquals("D", playerApiSportsRepository.findByApiId(1002L)!!.position)
+    }
+
+    @Test
+    fun `포지션 통일 - 경기 명단과 팀 무관 경로도 정규화된 값을 저장해야 한다`() {
+        playerApiSportsSyncer.syncPlayersOfTeamByLineup(testTeamApi.apiId!!, listOf(lineupDto(1003L, "Lineup New", "g")))
+        playerApiSportsSyncer.syncPlayerWithoutTeam(listOf(createPlayerDto(1004L, "No Team New", "Goalkeeper")))
+        flushAndClear()
+
+        assertEquals("G", playerApiSportsRepository.findByApiId(1003L)!!.position)
+        assertEquals("G", playerApiSportsRepository.findByApiId(1004L)!!.position)
+        assertEquals("G", playerApiSportsRepository.findByApiId(1004L)!!.playerCore!!.position)
+    }
+
+    @Test
+    fun `포지션 통일 - 모르는 값은 원본 그대로 저장되어야 한다`() {
+        playerApiSportsSyncer.syncPlayersOfTeamBySquad(testTeamApi.apiId!!, listOf(createPlayerDto(1005L, "Odd", "Winger")))
+        flushAndClear()
+
+        assertEquals("Winger", playerApiSportsRepository.findByApiId(1005L)!!.position)
     }
 
     // ===== 팀 무관 경로 (syncPlayerWithoutTeam) =====

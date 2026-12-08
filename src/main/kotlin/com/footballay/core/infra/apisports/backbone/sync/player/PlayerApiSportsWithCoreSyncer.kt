@@ -1,5 +1,6 @@
 package com.footballay.core.infra.apisports.backbone.sync.player
 
+import com.footballay.core.infra.apisports.shared.ApiSportsPlayerPositionPolicy
 import com.footballay.core.infra.core.PlayerCoreSyncService
 import com.footballay.core.infra.core.PlayerSyncSource
 import com.footballay.core.infra.core.TeamPlayerCoreSyncService
@@ -82,9 +83,10 @@ class PlayerApiSportsWithCoreSyncer(
      */
     private fun syncPlayersOfTeam(
         teamApiId: Long,
-        dtos: List<PlayerApiSportsCreateDto>,
+        rawDtos: List<PlayerApiSportsCreateDto>,
         source: PlayerSyncSource,
     ): List<PlayerApiSports> {
+        val dtos = normalizePositions(rawDtos)
         val teamApiSports =
             teamApiSportsRepository.findTeamApiSportsByApiIdWithTeamCore(teamApiId)
                 ?: throw IllegalArgumentException("Team not found with apiId=$teamApiId")
@@ -115,7 +117,9 @@ class PlayerApiSportsWithCoreSyncer(
     }
 
     @Transactional
-    override fun syncPlayerWithoutTeam(dtos: List<PlayerApiSportsCreateDto>): List<PlayerCore> {
+    override fun syncPlayerWithoutTeam(dtos: List<PlayerApiSportsCreateDto>): List<PlayerCore> = syncPlayersWithoutTeam(normalizePositions(dtos))
+
+    private fun syncPlayersWithoutTeam(dtos: List<PlayerApiSportsCreateDto>): List<PlayerCore> {
         if (dtos.isEmpty()) {
             log.warn("At least one player must be provided")
             return emptyList()
@@ -142,6 +146,13 @@ class PlayerApiSportsWithCoreSyncer(
         )
         return collectedPlayerCores
     }
+
+    /**
+     * 모든 진입점에서 position을 저장 형태(G/D/M/F)로 맞춥니다.
+     * 이후 PlayerApiSports와 PlayerCore 생성·갱신은 정규화된 값만 사용합니다.
+     */
+    private fun normalizePositions(dtos: List<PlayerApiSportsCreateDto>): List<PlayerApiSportsCreateDto> =
+        dtos.map { it.copy(position = ApiSportsPlayerPositionPolicy.normalize(it.position)) }
 
     /**
      * 기존 PlayerApiSports 엔티티들을 조회하고 apiId로 매핑하여 반환

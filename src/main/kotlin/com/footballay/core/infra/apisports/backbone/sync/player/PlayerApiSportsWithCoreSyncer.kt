@@ -7,7 +7,6 @@ import com.footballay.core.infra.persistence.apisports.entity.PlayerApiSports
 import com.footballay.core.infra.persistence.apisports.repository.PlayerApiSportsRepository
 import com.footballay.core.infra.persistence.apisports.repository.TeamApiSportsRepository
 import com.footballay.core.infra.persistence.core.entity.PlayerCore
-import com.footballay.core.infra.persistence.core.entity.TeamCore
 import com.footballay.core.logger
 import jakarta.transaction.Transactional
 import org.springframework.stereotype.Component
@@ -123,7 +122,6 @@ class PlayerApiSportsWithCoreSyncer(
             processPlayerApiSportsEntitiesWithCoreCollection(
                 dtos,
                 existingPlayerApiSportsMap,
-                null,
                 collectedPlayerCores,
             )
 
@@ -328,16 +326,16 @@ class PlayerApiSportsWithCoreSyncer(
     /**
      * PlayerApiSports 엔티티 처리와 동시에 PlayerCore를 수집합니다. (N+1 방지용)
      *
+     * 팀과 무관한 경로입니다. 팀 소속(team_player_core)은 만들지도 바꾸지도 않습니다.
+     *
      * @param playerDtos 처리할 선수 DTO 목록
      * @param existingPlayerApiSportsMap 기존 PlayerApiSports 엔티티 맵
-     * @param teamCore 연관관계를 생성할 TeamCore 엔티티 (null 가능)
      * @param playerCoreCollector PlayerCore 수집기
      * @return 처리된 PlayerApiSports 엔티티 목록
      */
     private fun processPlayerApiSportsEntitiesWithCoreCollection(
         playerDtos: List<PlayerApiSportsCreateDto>,
         existingPlayerApiSportsMap: Map<Long, PlayerApiSports>,
-        teamCore: TeamCore?,
         playerCoreCollector: MutableList<PlayerCore>,
     ): List<PlayerApiSports> {
         if (existingPlayerApiSportsMap.isEmpty()) {
@@ -358,7 +356,7 @@ class PlayerApiSportsWithCoreSyncer(
                 updatedPlayerApiSports.playerCore?.let { playerCoreCollector.add(it) }
             } else {
                 // 케이스 2: 새로운 PlayerApiSports 생성
-                val newPlayerApiSports = createNewPlayerApiSports(dto, teamCore)
+                val newPlayerApiSports = createNewPlayerApiSports(dto)
                 result.add(newPlayerApiSports)
 
                 // PlayerCore 수집 (방금 생성된 것, 메모리에 있음)
@@ -378,41 +376,35 @@ class PlayerApiSportsWithCoreSyncer(
 
     /**
      * 기존 PlayerApiSports 엔티티 업데이트
+     *
+     * preventUpdate=true인 선수는 수동 관리 대상이므로 기본 정보를 갱신하지 않고 warn 로그를 남깁니다
+     * (팀 경로의 STEP 4와 같은 기준).
+     * PlayerCore가 없으면 PlayerCore를 한 번만 생성해 연결합니다.
+     * 이 연결은 팀 경로의 Case 2(apiOnly)와 같이 preventUpdate와 무관하게 수행합니다.
      */
     private fun updateExistingPlayerApiSports(
         playerApiSports: PlayerApiSports,
         dto: PlayerApiSportsCreateDto,
     ): PlayerApiSports {
-        // 기본 정보 업데이트
-        updatePlayerApiSports(playerApiSports, dto)
+        if (playerApiSports.preventUpdate) {
+            log.warn("Skip updating PlayerApiSports with preventUpdate=true: apiId={}", playerApiSports.apiId)
+        } else {
+            updatePlayerApiSports(playerApiSports, dto)
+        }
 
         // PlayerCore가 없는 비정상 케이스 처리
         if (playerApiSports.playerCore == null) {
-            val newPlayerCore = createPlayerCore(dto)
-            val savedPlayerCore = playerCoreSyncService.savePlayerCore(dto)
-            playerApiSports.playerCore = savedPlayerCore
+            playerApiSports.playerCore = playerCoreSyncService.savePlayerCore(dto)
         }
 
         return playerApiSports
     }
 
     /**
-     * 새로운 PlayerApiSports 엔티티 생성
-     * TeamCore가 null인 경우, 연관관계 설정 없이 PlayerApiSports만 생성합니다.
+     * 새로운 PlayerApiSports 엔티티 생성 (PlayerCore 생성 포함, 팀 소속은 만들지 않음)
      */
-    private fun createNewPlayerApiSports(
-        dto: PlayerApiSportsCreateDto,
-        teamCore: TeamCore?,
-    ): PlayerApiSports {
-        // 1. PlayerCore 생성
+    private fun createNewPlayerApiSports(dto: PlayerApiSportsCreateDto): PlayerApiSports {
         val savedPlayerCore = playerCoreSyncService.savePlayerCore(dto)
-
-        // 2. TeamCore와 PlayerCore 연관관계 생성
-        if (teamCore != null) {
-            teamPlayerCoreSyncService.createTeamPlayerRelationship(teamCore, savedPlayerCore)
-        }
-
-        // 3. PlayerApiSports 생성 및 연관관계 설정
         return createApiSportsPlayerEntity(savedPlayerCore, dto)
     }
 
@@ -463,9 +455,4 @@ class PlayerApiSportsWithCoreSyncer(
         } else {
             formatApiSportsPlayerPhoto(dto.apiId!!)
         }
-
-    /**
-     * PlayerCore 엔티티 생성
-     */
-    private fun createPlayerCore(dto: PlayerApiSportsCreateDto): PlayerCore = playerCoreSyncService.savePlayerCore(dto)
 }

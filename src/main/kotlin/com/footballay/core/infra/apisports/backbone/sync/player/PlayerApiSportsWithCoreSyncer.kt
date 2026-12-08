@@ -23,8 +23,8 @@ import org.springframework.util.StringUtils
  * - Core가 없는 선수 데이터에 대한 자동 Core 생성
  *
  * ## 주요 진입 메서드
- * - `syncSquadOfTeam()`: 팀 스쿼드 기준 동기화 (명단에 없는 소속 선수 제거)
- * - `syncMatchPlayersOfTeam()`: 경기 출전 명단 기준 동기화 (소속 선수 추가만, 제거 안 함)
+ * - `syncPlayersOfTeamBySquad()`: 팀 스쿼드 기준 동기화 (명단에 없는 소속 선수 제거)
+ * - `syncPlayersOfTeamByLineup()`: 경기 출전 명단 기준 동기화 (소속 선수 추가만, 제거 안 함)
  * - `syncPlayerWithoutTeam()`: 팀 없이 선수만 동기화 (Core 생성만)
  *
  * ## 핵심 동작 패턴
@@ -56,13 +56,13 @@ class PlayerApiSportsWithCoreSyncer(
     private fun formatApiSportsPlayerPhoto(apiId: Long) = "https://media.api-sports.io/football/players/$apiId.png"
 
     @Transactional
-    override fun syncSquadOfTeam(
+    override fun syncPlayersOfTeamBySquad(
         teamApiId: Long,
         dtos: List<PlayerApiSportsCreateDto>,
     ): List<PlayerApiSports> = syncPlayersOfTeam(teamApiId, dtos, PlayerSyncSource.SQUAD)
 
     @Transactional
-    override fun syncMatchPlayersOfTeam(
+    override fun syncPlayersOfTeamByLineup(
         teamApiId: Long,
         dtos: List<PlayerApiSportsCreateDto>,
     ): List<PlayerApiSports> = syncPlayersOfTeam(teamApiId, dtos, PlayerSyncSource.MATCH_LINEUP)

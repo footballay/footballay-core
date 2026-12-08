@@ -140,7 +140,7 @@ class ApiSportsSyncFacadeIntegrationTest {
     }
 
     /**
-     * #70: admin 스쿼드 동기화(facade → syncSquadOfTeam)는 스쿼드 정책(SQUAD)으로
+     * #70: admin 스쿼드 동기화(facade → syncPlayersOfTeamBySquad)는 스쿼드 정책(SQUAD)으로
      * 팀 소속을 갱신해야 한다. 스쿼드에 없는 기존 소속 선수는 제거된다.
      */
     @Test

@@ -21,7 +21,7 @@ interface PlayerApiSportsSyncer {
      * @return 처리된 PlayerApiSports 엔티티 목록
      * @see PlayerSyncSource.SQUAD
      */
-    fun syncSquadOfTeam(
+    fun syncPlayersOfTeamBySquad(
         teamApiId: Long,
         dtos: List<PlayerApiSportsCreateDto>,
     ): List<PlayerApiSports>
@@ -37,7 +37,7 @@ interface PlayerApiSportsSyncer {
      * @return 처리된 PlayerApiSports 엔티티 목록
      * @see PlayerSyncSource.MATCH_LINEUP
      */
-    fun syncMatchPlayersOfTeam(
+    fun syncPlayersOfTeamByLineup(
         teamApiId: Long,
         dtos: List<PlayerApiSportsCreateDto>,
     ): List<PlayerApiSports>

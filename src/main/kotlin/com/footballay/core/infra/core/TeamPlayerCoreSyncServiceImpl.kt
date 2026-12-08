@@ -65,6 +65,7 @@ class TeamPlayerCoreSyncServiceImpl(
 
         if (plan.absent.isEmpty()) return
 
+        // 삭제 범위는 PlayerSyncSource KDoc의 "Provider 위계와 소속 삭제 규약"을 따른다 (현재: primary 기준).
         if (source.removesAbsentMembers) {
             teamPlayerCoreRepository.deleteAll(plan.absent.map { existingByPlayerId.getValue(it) })
             log.info("Removed ${plan.absent.size} players from team: teamId=$teamId, source=$source, playerIds=${plan.absent}")

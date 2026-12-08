@@ -35,7 +35,8 @@ import org.springframework.util.StringUtils
  * 5. **데이터 무결성**: preventUpdate 플래그를 통한 선택적 업데이트 제어
  *
  * ## 처리 케이스
- * - **Case 1**: PlayerApiSports + PlayerCore 모두 존재 → 업데이트
+ * - **Case 1**: PlayerApiSports + PlayerCore 모두 존재 → source에 따라 갱신
+ *   (SQUAD: 덮어쓰기 / MATCH_LINEUP: 비어 있는 name·position만 채움, preventUpdate=true면 건너뜀)
  * - **Case 2**: PlayerApiSports만 존재, PlayerCore 없음 → Core 생성 후 연결
  * - **Case 3**: 둘 다 없음 → 새로 생성
  *

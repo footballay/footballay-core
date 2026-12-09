@@ -2,7 +2,7 @@ package com.footballay.core.infra.apisports.backbone.sync.player
 
 import com.footballay.core.infra.apisports.shared.ApiSportsPlayerPositionPolicy
 import com.footballay.core.infra.core.PlayerCoreSyncService
-import com.footballay.core.infra.core.PlayerSyncSource
+import com.footballay.core.infra.core.TeamMembershipSyncMode
 import com.footballay.core.infra.core.TeamPlayerCoreSyncService
 import com.footballay.core.infra.persistence.apisports.entity.PlayerApiSports
 import com.footballay.core.infra.persistence.apisports.repository.PlayerApiSportsRepository
@@ -35,8 +35,8 @@ import org.springframework.util.StringUtils
  * 5. **데이터 무결성**: preventUpdate 플래그를 통한 선택적 업데이트 제어
  *
  * ## 처리 케이스
- * - **Case 1**: PlayerApiSports + PlayerCore 모두 존재 → source에 따라 갱신
- *   (SQUAD: 덮어쓰기 / MATCH_LINEUP: 비어 있는 name·position만 채움, preventUpdate=true면 건너뜀)
+ * - **Case 1**: PlayerApiSports + PlayerCore 모두 존재 → 진입점에 따라 갱신
+ *   (스쿼드: 덮어쓰기 / 경기 명단: 비어 있는 name·position만 채움, preventUpdate=true면 건너뜀)
  * - **Case 2**: PlayerApiSports만 존재, PlayerCore 없음 → Core 생성 후 연결
  * - **Case 3**: 둘 다 없음 → 새로 생성
  *
@@ -60,16 +60,20 @@ class PlayerApiSportsWithCoreSyncer(
     override fun syncPlayersOfTeamBySquad(
         teamApiId: Long,
         dtos: List<PlayerApiSportsCreateDto>,
-    ): List<PlayerApiSports> = syncPlayersOfTeam(teamApiId, dtos, PlayerSyncSource.SQUAD)
+    ): List<PlayerApiSports> = syncPlayersOfTeam(teamApiId, dtos, TeamMembershipSyncMode.REPLACE, overwriteExistingInfo = true)
 
     @Transactional
     override fun syncPlayersOfTeamByLineup(
         teamApiId: Long,
         dtos: List<PlayerApiSportsCreateDto>,
-    ): List<PlayerApiSports> = syncPlayersOfTeam(teamApiId, dtos, PlayerSyncSource.MATCH_LINEUP)
+    ): List<PlayerApiSports> = syncPlayersOfTeam(teamApiId, dtos, TeamMembershipSyncMode.ADD_ONLY, overwriteExistingInfo = false)
 
     /**
-     * 두 진입점의 공통 핵심 로직. 출처([source])는 팀 소속 갱신 정책과 기존 선수 정보 갱신 정책을 정합니다.
+     * 두 진입점의 공통 핵심 로직.
+     *
+     * 명단을 얼마나 믿을지는 진입점이 정해서 넘깁니다. 이 함수는 받은 대로 따릅니다.
+     * - [membershipMode]: 팀 소속 갱신 방식 (core에 그대로 전달)
+     * - [overwriteExistingInfo]: true면 기존 선수 정보를 덮어쓰고, false면 비어 있는 name·position만 채웁니다.
      *
      * ## 팀 소속은 한 지점에서만 결정한다
      * 팀 소속(team_player_core)의 추가·삭제는 마지막 [TeamPlayerCoreSyncService.updateTeamPlayerRelationships]
@@ -85,7 +89,8 @@ class PlayerApiSportsWithCoreSyncer(
     private fun syncPlayersOfTeam(
         teamApiId: Long,
         rawDtos: List<PlayerApiSportsCreateDto>,
-        source: PlayerSyncSource,
+        membershipMode: TeamMembershipSyncMode,
+        overwriteExistingInfo: Boolean,
     ): List<PlayerApiSports> {
         val dtos = normalizePositions(rawDtos)
         val teamApiSports =
@@ -98,7 +103,13 @@ class PlayerApiSportsWithCoreSyncer(
 
         // 모든 DTO의 apiId 목록
         val playerApiIds = dtos.mapNotNull { it.apiId }
-        log.info("Processing players for teamApiId: {}, source: {}, playerApiIds: {}", teamApiId, source, playerApiIds)
+        log.info(
+            "Processing players for teamApiId: {}, membershipMode: {}, overwriteExistingInfo: {}, playerApiIds: {}",
+            teamApiId,
+            membershipMode,
+            overwriteExistingInfo,
+            playerApiIds,
+        )
 
         // 기존 PlayerApiSports 엔티티 조회
         val existingPlayerApiSportsMap = findAndMapExistingPlayerApiSports(playerApiIds)
@@ -106,12 +117,12 @@ class PlayerApiSportsWithCoreSyncer(
 
         // PlayerApiSports 엔티티 처리 (기존 업데이트 또는 새로 생성)
         val processedPlayerApiSportsList =
-            processPlayerApiSportsEntitiesBatch(dtos, existingPlayerApiSportsMap, source)
+            processPlayerApiSportsEntitiesBatch(dtos, existingPlayerApiSportsMap, overwriteExistingInfo)
         log.info("Processed PlayerApiSports entities: {}", processedPlayerApiSportsList.map { it.apiId })
 
         // TeamCore와 PlayerCore 간의 연관관계 업데이트 (추가/제거 판단은 여기 한 곳에서만)
         val processedPlayerCores = processedPlayerApiSportsList.mapNotNull { it.playerCore }
-        teamPlayerCoreSyncService.updateTeamPlayerRelationships(teamCore, processedPlayerCores, source)
+        teamPlayerCoreSyncService.updateTeamPlayerRelationships(teamCore, processedPlayerCores, membershipMode)
         log.info("Updated TeamCore with new PlayerCores for teamApiId: {}", teamApiId)
 
         return processedPlayerApiSportsList
@@ -169,7 +180,7 @@ class PlayerApiSportsWithCoreSyncer(
      * - STEP 1: 케이스 분리 - 기존 데이터와 새로운 DTO를 비교하여 3가지 케이스로 분류
      * - STEP 2: PlayerCore 배치 생성 - Core가 필요한 케이스들에 대해 PlayerCore를 배치로 생성
      * - STEP 3: PlayerApiSports 엔티티 준비 - 모든 PlayerApiSports 엔티티를 준비 (기존 업데이트 + 새로 생성)
-     * - STEP 4: 기존 선수 기본 정보 갱신 (출처별 정책: 덮어쓰기 또는 빈칸 채우기)
+     * - STEP 4: 기존 선수 기본 정보 갱신 (진입점이 정한 정책: 덮어쓰기 또는 빈칸 채우기)
      * - STEP 5: 최종 배치 저장 - 모든 PlayerApiSports 엔티티를 한 번에 저장
      *
      * 팀 소속(team_player_core)은 여기서 만들지 않습니다. 호출자가
@@ -177,13 +188,13 @@ class PlayerApiSportsWithCoreSyncer(
      *
      * @param playerDtos 처리할 선수 DTO 목록
      * @param existingPlayerApiSportsMap 기존 PlayerApiSports 엔티티 맵 (apiId -> PlayerApiSports)
-     * @param source 명단 출처 (기존 선수 정보 갱신 정책 결정)
+     * @param overwriteExistingInfo 기존 선수 정보를 덮어쓸지 여부
      * @return 처리된 PlayerApiSports 엔티티 목록
      */
     private fun processPlayerApiSportsEntitiesBatch(
         playerDtos: List<PlayerApiSportsCreateDto>,
         existingPlayerApiSportsMap: Map<Long, PlayerApiSports>,
-        source: PlayerSyncSource,
+        overwriteExistingInfo: Boolean,
     ): List<PlayerApiSports> {
         // STEP 1: 케이스 분리
         val cases = separateCases(playerDtos, existingPlayerApiSportsMap)
@@ -195,7 +206,7 @@ class PlayerApiSportsWithCoreSyncer(
         val allPlayerApiSports = prepareAllPlayerApiSports(cases, playerCoreMap)
 
         // STEP 4: 기존 선수 기본 정보 갱신
-        updateExistingPlayerApiSports(allPlayerApiSports, playerDtos, source)
+        updateExistingPlayerApiSports(allPlayerApiSports, playerDtos, overwriteExistingInfo)
 
         // STEP 5: 최종 배치 저장
         return saveAllPlayerApiSports(allPlayerApiSports)
@@ -318,7 +329,7 @@ class PlayerApiSportsWithCoreSyncer(
     /**
      * STEP 4: 기존 선수 기본 정보 갱신
      *
-     * 출처 정책([PlayerSyncSource.overwritesExistingPlayerInfo])에 따라 갱신합니다.
+     * 진입점이 정한 [overwriteExistingInfo]에 따라 갱신합니다.
      * - true (스쿼드): PlayerApiSports 기본 정보를 DTO 값으로 덮어씁니다. PlayerCore는 건드리지 않습니다.
      * - false (경기 명단): 생성 전용. PlayerApiSports와 PlayerCore의 name·position이 비어 있을 때만 채웁니다.
      *
@@ -327,12 +338,12 @@ class PlayerApiSportsWithCoreSyncer(
      *
      * @param allPlayerApiSports 모든 PlayerApiSports 엔티티 맵
      * @param playerDtos 원본 선수 DTO 목록
-     * @param source 명단 출처
+     * @param overwriteExistingInfo 기존 선수 정보를 덮어쓸지 여부
      */
     private fun updateExistingPlayerApiSports(
         allPlayerApiSports: Map<Long, PlayerApiSports>,
         playerDtos: List<PlayerApiSportsCreateDto>,
-        source: PlayerSyncSource,
+        overwriteExistingInfo: Boolean,
     ) {
         val playerDtosMap = playerDtos.associateBy { it.apiId }
 
@@ -340,7 +351,7 @@ class PlayerApiSportsWithCoreSyncer(
             val dto = playerDtosMap[playerApiSports.apiId]
             if (dto == null || playerApiSports.preventUpdate) return@forEach
 
-            if (source.overwritesExistingPlayerInfo) {
+            if (overwriteExistingInfo) {
                 updatePlayerApiSports(playerApiSports, dto)
             } else {
                 fillBlankNameAndPosition(playerApiSports, dto)
@@ -349,7 +360,7 @@ class PlayerApiSportsWithCoreSyncer(
     }
 
     /**
-     * 생성 전용 출처의 기존 선수 처리: 비어 있는 name·position만 채웁니다.
+     * 덮어쓰지 않는 진입점의 기존 선수 처리: 비어 있는 name·position만 채웁니다.
      */
     private fun fillBlankNameAndPosition(
         playerApiSports: PlayerApiSports,
@@ -363,7 +374,7 @@ class PlayerApiSportsWithCoreSyncer(
         }
 
         // Core 빈칸 채우기는 primary provider만 할 수 있다. 현재 ApiSports를 primary로 간주한다.
-        // primary 판별이 도입되면 non-primary일 때 이 호출을 하지 않아야 한다 (PlayerSyncSource KDoc 참고).
+        // primary 판별이 도입되면 non-primary일 때 이 호출을 하지 않아야 한다 (TeamPlayerCoreSyncService KDoc의 "Provider 위계" 참고).
         playerApiSports.playerCore?.let {
             playerCoreSyncService.fillBlankNameAndPosition(it, dto.name, dto.position)
         }

@@ -18,7 +18,7 @@ class TeamPlayerCoreSyncServiceImpl(
     override fun updateTeamPlayerRelationships(
         teamCore: TeamCore,
         playerCores: List<PlayerCore>,
-        source: PlayerSyncSource,
+        mode: TeamMembershipSyncMode,
     ) {
         val teamId = teamCore.id ?: throw IllegalStateException("TeamCore must have an ID")
 
@@ -37,17 +37,17 @@ class TeamPlayerCoreSyncServiceImpl(
                     TeamPlayerCore(team = teamCore, player = incomingPlayers.getValue(playerId))
                 }
             teamPlayerCoreRepository.saveAll(newRelationships)
-            log.info("Added ${plan.toAdd.size} players to team: teamId=$teamId, source=$source, playerIds=${plan.toAdd}")
+            log.info("Added ${plan.toAdd.size} players to team: teamId=$teamId, mode=$mode, playerIds=${plan.toAdd}")
         }
 
         if (plan.absent.isEmpty()) return
 
-        // 삭제 범위는 PlayerSyncSource KDoc의 "Provider 위계와 소속 삭제 규약"을 따른다 (현재: primary 기준).
-        if (source.removesAbsentMembers) {
+        // 삭제 범위는 TeamPlayerCoreSyncService KDoc의 "Provider 위계와 소속 삭제 규약"을 따른다 (현재: primary 기준).
+        if (mode == TeamMembershipSyncMode.REPLACE) {
             teamPlayerCoreRepository.deleteAll(plan.absent.map { existingByPlayerId.getValue(it) })
-            log.info("Removed ${plan.absent.size} players from team: teamId=$teamId, source=$source, playerIds=${plan.absent}")
+            log.info("Removed ${plan.absent.size} players from team: teamId=$teamId, mode=$mode, playerIds=${plan.absent}")
         } else {
-            log.debug("Kept ${plan.absent.size} members absent from list: teamId=$teamId, source=$source, playerIds=${plan.absent}")
+            log.debug("Kept ${plan.absent.size} members absent from list: teamId=$teamId, mode=$mode, playerIds=${plan.absent}")
         }
     }
 

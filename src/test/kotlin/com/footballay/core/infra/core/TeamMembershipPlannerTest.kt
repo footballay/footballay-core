@@ -47,10 +47,4 @@ internal class TeamMembershipPlannerTest {
         assertThat(plan.toAdd).containsExactly(4L)
         assertThat(plan.absent).containsExactly(1L)
     }
-
-    @Test
-    fun `출처별로 absent 제거 정책이 다르다`() {
-        assertThat(PlayerSyncSource.SQUAD.removesAbsentMembers).isTrue()
-        assertThat(PlayerSyncSource.MATCH_LINEUP.removesAbsentMembers).isFalse()
-    }
 }

@@ -88,6 +88,20 @@ class PlayerCoreSyncServiceImpl(
         return updatedPlayerCores
     }
 
+    @Transactional
+    override fun fillBlankNameAndPosition(
+        playerCore: PlayerCore,
+        name: String?,
+        position: String?,
+    ) {
+        if (playerCore.name.isBlank() && !name.isNullOrBlank()) {
+            playerCore.name = name
+        }
+        if (playerCore.position.isNullOrBlank() && !position.isNullOrBlank()) {
+            playerCore.position = position
+        }
+    }
+
     /**
      * PlayerCore 엔티티 생성
      */

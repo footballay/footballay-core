@@ -126,7 +126,7 @@ class ApiSportsBackboneSyncFacadeImpl(
         val teamResponse = fetchResponse.response.first()
 
         val dtos = teamResponse.players.map { mapToPlayerCreateDto(it) }
-        playerSyncer.syncPlayersOfTeam(teamApiId, dtos)
+        playerSyncer.syncPlayersOfTeamBySquad(teamApiId, dtos)
 
         log.info("Successfully synced ${dtos.size} players for team $teamApiId")
         return DomainResult.Success(dtos.size)

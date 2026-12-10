@@ -23,7 +23,9 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.Mock
 import org.mockito.junit.jupiter.MockitoExtension
 import org.mockito.kotlin.any
+import org.mockito.kotlin.reset
 import org.mockito.kotlin.whenever
+import org.springframework.transaction.UnexpectedRollbackException
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
@@ -114,6 +116,21 @@ class ApiSportsMatchEntitySyncFacadeImplTest {
                 .describedAs("statusShort=$statusShort")
                 .isInstanceOf(MatchDataSyncResult.PostMatch::class.java)
         }
+    }
+
+    @Test
+    fun `저장 단계에서 예외가 나면 예외를 밖으로 던지지 않고 kickoff 시각을 담은 Error를 반환한다`() {
+        // setup의 성공 stub을 지우고 예외 stub으로 바꾼다 (strict stubs가 쓰이지 않은 stub을 실패로 본다)
+        reset(matchEntityPersistManager)
+        // 운영에서 rollback-only 상태의 커밋은 UnexpectedRollbackException으로 이 경계까지 올라온다
+        whenever(matchEntityPersistManager.syncMatchEntities(any(), any(), any(), any(), any(), any(), any()))
+            .thenThrow(UnexpectedRollbackException("Transaction silently rolled back because it has been marked as rollback-only"))
+        val kickoff = Instant.parse("2026-12-07T13:00:00Z")
+
+        val result = facade.syncFixtureMatchEntities(createDto(statusShort = "2H", kickoff = kickoff, elapsed = 60))
+
+        assertThat(result).isInstanceOf(MatchDataSyncResult.Error::class.java)
+        assertThat((result as MatchDataSyncResult.Error).kickoffTime).isEqualTo(kickoff)
     }
 
     private fun createDto(

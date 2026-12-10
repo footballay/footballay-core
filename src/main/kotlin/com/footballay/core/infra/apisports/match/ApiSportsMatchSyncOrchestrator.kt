@@ -52,7 +52,7 @@ class ApiSportsMatchSyncOrchestrator(
     private fun syncPlayersBeforeMatchSync(response: ApiSportsFixtureSingle) {
         val playersByTeam = playerExtractor.extractPlayersByTeam(response)
         playersByTeam.forEach { (teamId, dtos) ->
-            playerApiSportsSyncer.syncPlayersOfTeam(teamId, dtos)
+            playerApiSportsSyncer.syncPlayersOfTeamByLineup(teamId, dtos)
         }
     }
 

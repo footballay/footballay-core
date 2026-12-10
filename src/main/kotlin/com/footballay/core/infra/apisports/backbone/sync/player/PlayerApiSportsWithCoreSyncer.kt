@@ -1,12 +1,13 @@
 package com.footballay.core.infra.apisports.backbone.sync.player
 
+import com.footballay.core.infra.apisports.shared.ApiSportsPlayerPositionPolicy
 import com.footballay.core.infra.core.PlayerCoreSyncService
+import com.footballay.core.infra.core.TeamMembershipSyncMode
 import com.footballay.core.infra.core.TeamPlayerCoreSyncService
 import com.footballay.core.infra.persistence.apisports.entity.PlayerApiSports
 import com.footballay.core.infra.persistence.apisports.repository.PlayerApiSportsRepository
 import com.footballay.core.infra.persistence.apisports.repository.TeamApiSportsRepository
 import com.footballay.core.infra.persistence.core.entity.PlayerCore
-import com.footballay.core.infra.persistence.core.entity.TeamCore
 import com.footballay.core.logger
 import jakarta.transaction.Transactional
 import org.springframework.stereotype.Component
@@ -22,7 +23,8 @@ import org.springframework.util.StringUtils
  * - Core가 없는 선수 데이터에 대한 자동 Core 생성
  *
  * ## 주요 진입 메서드
- * - `syncPlayersOfTeam()`: 특정 팀의 선수들을 동기화 (팀-선수 연관관계 포함)
+ * - `syncPlayersOfTeamBySquad()`: 팀 스쿼드 기준 동기화 (명단에 없는 소속 선수 제거)
+ * - `syncPlayersOfTeamByLineup()`: 경기 출전 명단 기준 동기화 (소속 선수 추가만, 제거 안 함)
  * - `syncPlayerWithoutTeam()`: 팀 없이 선수만 동기화 (Core 생성만)
  *
  * ## 핵심 동작 패턴
@@ -33,7 +35,8 @@ import org.springframework.util.StringUtils
  * 5. **데이터 무결성**: preventUpdate 플래그를 통한 선택적 업데이트 제어
  *
  * ## 처리 케이스
- * - **Case 1**: PlayerApiSports + PlayerCore 모두 존재 → 업데이트
+ * - **Case 1**: PlayerApiSports + PlayerCore 모두 존재 → 진입점에 따라 갱신
+ *   (스쿼드: 덮어쓰기 / 경기 명단: 비어 있는 name·position만 채움, preventUpdate=true면 건너뜀)
  * - **Case 2**: PlayerApiSports만 존재, PlayerCore 없음 → Core 생성 후 연결
  * - **Case 3**: 둘 다 없음 → 새로 생성
  *
@@ -54,10 +57,42 @@ class PlayerApiSportsWithCoreSyncer(
     private fun formatApiSportsPlayerPhoto(apiId: Long) = "https://media.api-sports.io/football/players/$apiId.png"
 
     @Transactional
-    override fun syncPlayersOfTeam(
+    override fun syncPlayersOfTeamBySquad(
         teamApiId: Long,
         dtos: List<PlayerApiSportsCreateDto>,
+    ): List<PlayerApiSports> = syncPlayersOfTeam(teamApiId, dtos, TeamMembershipSyncMode.REPLACE, overwriteExistingInfo = true)
+
+    @Transactional
+    override fun syncPlayersOfTeamByLineup(
+        teamApiId: Long,
+        dtos: List<PlayerApiSportsCreateDto>,
+    ): List<PlayerApiSports> = syncPlayersOfTeam(teamApiId, dtos, TeamMembershipSyncMode.ADD_ONLY, overwriteExistingInfo = false)
+
+    /**
+     * 두 진입점의 공통 핵심 로직.
+     *
+     * 명단을 얼마나 믿을지는 진입점이 정해서 넘깁니다. 이 함수는 받은 대로 따릅니다.
+     * - [membershipMode]: 팀 소속 갱신 방식 (core에 그대로 전달)
+     * - [overwriteExistingInfo]: true면 기존 선수 정보를 덮어쓰고, false면 비어 있는 name·position만 채웁니다.
+     *
+     * ## 팀 소속은 한 지점에서만 결정한다
+     * 팀 소속(team_player_core)의 추가·삭제는 마지막 [TeamPlayerCoreSyncService.updateTeamPlayerRelationships]
+     * 호출 한 번으로만 일어납니다. 중간 단계(케이스 분리, PlayerCore 생성, PlayerApiSports 갱신·저장)는
+     * 팀 소속을 읽지도 쓰지도 않습니다. 근거:
+     * - 중간 단계는 team_player_core 리포지토리나 `TeamCore.teamPlayers`에 접근하지 않습니다.
+     * - PlayerApiSports.playerCore, TeamApiSports.teamCore에는 cascade가 없고,
+     *   PlayerCore에는 팀 소속 컬렉션이 없어 저장이 팀 소속으로 전파되지 않습니다.
+     *
+     * 과거에는 신규 PlayerCore의 소속을 중간에서 먼저 만들고 마지막에 다시 비교했지만,
+     * 결과가 같아 마지막 한 번으로 모았습니다. 중간 단계에 팀 소속 변경을 추가하지 마세요.
+     */
+    private fun syncPlayersOfTeam(
+        teamApiId: Long,
+        rawDtos: List<PlayerApiSportsCreateDto>,
+        membershipMode: TeamMembershipSyncMode,
+        overwriteExistingInfo: Boolean,
     ): List<PlayerApiSports> {
+        val dtos = normalizePositions(rawDtos)
         val teamApiSports =
             teamApiSportsRepository.findTeamApiSportsByApiIdWithTeamCore(teamApiId)
                 ?: throw IllegalArgumentException("Team not found with apiId=$teamApiId")
@@ -68,7 +103,13 @@ class PlayerApiSportsWithCoreSyncer(
 
         // 모든 DTO의 apiId 목록
         val playerApiIds = dtos.mapNotNull { it.apiId }
-        log.info("Processing players for teamApiId: {}, playerApiIds: {}", teamApiId, playerApiIds)
+        log.info(
+            "Processing players for teamApiId: {}, membershipMode: {}, overwriteExistingInfo: {}, playerApiIds: {}",
+            teamApiId,
+            membershipMode,
+            overwriteExistingInfo,
+            playerApiIds,
+        )
 
         // 기존 PlayerApiSports 엔티티 조회
         val existingPlayerApiSportsMap = findAndMapExistingPlayerApiSports(playerApiIds)
@@ -76,19 +117,21 @@ class PlayerApiSportsWithCoreSyncer(
 
         // PlayerApiSports 엔티티 처리 (기존 업데이트 또는 새로 생성)
         val processedPlayerApiSportsList =
-            processPlayerApiSportsEntitiesBatch(dtos, existingPlayerApiSportsMap, teamCore)
+            processPlayerApiSportsEntitiesBatch(dtos, existingPlayerApiSportsMap, overwriteExistingInfo)
         log.info("Processed PlayerApiSports entities: {}", processedPlayerApiSportsList.map { it.apiId })
 
-        // TeamCore와 PlayerCore 간의 연관관계 업데이트
+        // TeamCore와 PlayerCore 간의 연관관계 업데이트 (추가/제거 판단은 여기 한 곳에서만)
         val processedPlayerCores = processedPlayerApiSportsList.mapNotNull { it.playerCore }
-        teamPlayerCoreSyncService.updateTeamPlayerRelationships(teamCore, processedPlayerCores, playerApiIds)
+        teamPlayerCoreSyncService.updateTeamPlayerRelationships(teamCore, processedPlayerCores, membershipMode)
         log.info("Updated TeamCore with new PlayerCores for teamApiId: {}", teamApiId)
 
         return processedPlayerApiSportsList
     }
 
     @Transactional
-    override fun syncPlayerWithoutTeam(dtos: List<PlayerApiSportsCreateDto>): List<PlayerCore> {
+    override fun syncPlayerWithoutTeam(dtos: List<PlayerApiSportsCreateDto>): List<PlayerCore> = syncPlayersWithoutTeam(normalizePositions(dtos))
+
+    private fun syncPlayersWithoutTeam(dtos: List<PlayerApiSportsCreateDto>): List<PlayerCore> {
         if (dtos.isEmpty()) {
             log.warn("At least one player must be provided")
             return emptyList()
@@ -106,7 +149,6 @@ class PlayerApiSportsWithCoreSyncer(
             processPlayerApiSportsEntitiesWithCoreCollection(
                 dtos,
                 existingPlayerApiSportsMap,
-                null,
                 collectedPlayerCores,
             )
 
@@ -116,6 +158,12 @@ class PlayerApiSportsWithCoreSyncer(
         )
         return collectedPlayerCores
     }
+
+    /**
+     * 모든 진입점에서 position을 저장 형태(G/D/M/F)로 맞춥니다.
+     * 이후 PlayerApiSports와 PlayerCore 생성·갱신은 정규화된 값만 사용합니다.
+     */
+    private fun normalizePositions(dtos: List<PlayerApiSportsCreateDto>): List<PlayerApiSportsCreateDto> = dtos.map { it.copy(position = ApiSportsPlayerPositionPolicy.normalize(it.position)) }
 
     /**
      * 기존 PlayerApiSports 엔티티들을 조회하고 apiId로 매핑하여 반환
@@ -131,20 +179,22 @@ class PlayerApiSportsWithCoreSyncer(
      * ### 처리 과정
      * - STEP 1: 케이스 분리 - 기존 데이터와 새로운 DTO를 비교하여 3가지 케이스로 분류
      * - STEP 2: PlayerCore 배치 생성 - Core가 필요한 케이스들에 대해 PlayerCore를 배치로 생성
-     * - STEP 3: Core Team-Player 연관관계 배치 생성 - 새로 생성된 PlayerCore들과 TeamCore 간의 연관관계 생성
-     * - STEP 4: PlayerApiSports 엔티티 준비 - 모든 PlayerApiSports 엔티티를 준비 (기존 업데이트 + 새로 생성)
-     * - STEP 5: 기존 PlayerApiSports 엔티티 기본 정보 업데이트
-     * - STEP 6: 최종 배치 저장 - 모든 PlayerApiSports 엔티티를 한 번에 저장
+     * - STEP 3: PlayerApiSports 엔티티 준비 - 모든 PlayerApiSports 엔티티를 준비 (기존 업데이트 + 새로 생성)
+     * - STEP 4: 기존 선수 기본 정보 갱신 (진입점이 정한 정책: 덮어쓰기 또는 빈칸 채우기)
+     * - STEP 5: 최종 배치 저장 - 모든 PlayerApiSports 엔티티를 한 번에 저장
+     *
+     * 팀 소속(team_player_core)은 여기서 만들지 않습니다. 호출자가
+     * [TeamPlayerCoreSyncService.updateTeamPlayerRelationships]로 한 번에 갱신합니다.
      *
      * @param playerDtos 처리할 선수 DTO 목록
      * @param existingPlayerApiSportsMap 기존 PlayerApiSports 엔티티 맵 (apiId -> PlayerApiSports)
-     * @param teamCore 연관관계를 생성할 TeamCore 엔티티
+     * @param overwriteExistingInfo 기존 선수 정보를 덮어쓸지 여부
      * @return 처리된 PlayerApiSports 엔티티 목록
      */
     private fun processPlayerApiSportsEntitiesBatch(
         playerDtos: List<PlayerApiSportsCreateDto>,
         existingPlayerApiSportsMap: Map<Long, PlayerApiSports>,
-        teamCore: TeamCore,
+        overwriteExistingInfo: Boolean,
     ): List<PlayerApiSports> {
         // STEP 1: 케이스 분리
         val cases = separateCases(playerDtos, existingPlayerApiSportsMap)
@@ -152,16 +202,13 @@ class PlayerApiSportsWithCoreSyncer(
         // STEP 2: PlayerCore 배치 생성
         val playerCoreMap = createPlayerCoresBatch(cases)
 
-        // STEP 3: Core Team-Player 연관관계 배치 생성
-        createTeamPlayerRelationshipsBatch(teamCore, playerCoreMap)
-
-        // STEP 4: PlayerApiSports 엔티티 준비
+        // STEP 3: PlayerApiSports 엔티티 준비
         val allPlayerApiSports = prepareAllPlayerApiSports(cases, playerCoreMap)
 
-        // STEP 5: 기존 PlayerApiSports 엔티티 기본 정보 업데이트
-        updateExistingPlayerApiSports(allPlayerApiSports, playerDtos)
+        // STEP 4: 기존 선수 기본 정보 갱신
+        updateExistingPlayerApiSports(allPlayerApiSports, playerDtos, overwriteExistingInfo)
 
-        // STEP 6: 최종 배치 저장
+        // STEP 5: 최종 배치 저장
         return saveAllPlayerApiSports(allPlayerApiSports)
     }
 
@@ -235,24 +282,7 @@ class PlayerApiSportsWithCoreSyncer(
     }
 
     /**
-     * STEP 3: Team-Player 연관관계 배치 생성
-     *
-     * 새로 생성된 PlayerCore들과 TeamCore 간의 연관관계를 배치로 생성합니다.
-     *
-     * @param teamCore 연관관계를 생성할 TeamCore 엔티티
-     * @param playerCoreMap 생성된 PlayerCore 맵
-     */
-    private fun createTeamPlayerRelationshipsBatch(
-        teamCore: TeamCore,
-        playerCoreMap: Map<Long, PlayerCore>,
-    ) {
-        if (playerCoreMap.values.isNotEmpty()) {
-            teamPlayerCoreSyncService.createTeamPlayerRelationshipsBatch(teamCore, playerCoreMap.values.toList())
-        }
-    }
-
-    /**
-     * STEP 4: PlayerApiSports 엔티티 준비
+     * STEP 3: PlayerApiSports 엔티티 준비
      *
      * 모든 PlayerApiSports 엔티티를 준비합니다:
      * - 기존 엔티티들 (bothExistPlayers, apiOnlyPlayers)
@@ -273,7 +303,8 @@ class PlayerApiSportsWithCoreSyncer(
             player.apiId?.let { allPlayerApiSports[it] = player }
         }
 
-        // Core 연결이 필요한 엔티티들 처리
+        // Core 연결이 필요한 엔티티들 처리.
+        // Provider 엔티티는 Core가 있어야 존재할 수 있다는 핵심 가정에 따라, preventUpdate와 무관하게 Core를 연결한다.
         cases.apiOnlyPlayers.forEach { (playerApiSports, dto) ->
             val playerCore = playerCoreMap[playerApiSports.apiId]
             if (playerCore != null) {
@@ -296,30 +327,61 @@ class PlayerApiSportsWithCoreSyncer(
     }
 
     /**
-     * STEP 5: 기존 PlayerApiSports 엔티티 기본 정보 업데이트
+     * STEP 4: 기존 선수 기본 정보 갱신
      *
-     * 기존 PlayerApiSports 엔티티들의 기본 정보를 DTO에서 업데이트합니다.
-     * preventUpdate 플래그가 true인 경우 업데이트하지 않습니다.
+     * 진입점이 정한 [overwriteExistingInfo]에 따라 갱신합니다.
+     * - true (스쿼드): PlayerApiSports 기본 정보를 DTO 값으로 덮어씁니다. PlayerCore는 건드리지 않습니다.
+     * - false (경기 명단): 생성 전용. PlayerApiSports와 PlayerCore의 name·position이 비어 있을 때만 채웁니다.
+     *
+     * preventUpdate=true 선수는 수동 관리 대상이므로 어떤 갱신도 하지 않습니다.
+     * 이번 호출에서 새로 만든 엔티티도 이 맵에 있지만, DTO 값으로 만들었으므로 결과가 같습니다.
      *
      * @param allPlayerApiSports 모든 PlayerApiSports 엔티티 맵
      * @param playerDtos 원본 선수 DTO 목록
+     * @param overwriteExistingInfo 기존 선수 정보를 덮어쓸지 여부
      */
     private fun updateExistingPlayerApiSports(
         allPlayerApiSports: Map<Long, PlayerApiSports>,
         playerDtos: List<PlayerApiSportsCreateDto>,
+        overwriteExistingInfo: Boolean,
     ) {
         val playerDtosMap = playerDtos.associateBy { it.apiId }
 
         allPlayerApiSports.values.forEach { playerApiSports ->
             val dto = playerDtosMap[playerApiSports.apiId]
-            if (dto != null && !playerApiSports.preventUpdate) {
+            if (dto == null || playerApiSports.preventUpdate) return@forEach
+
+            if (overwriteExistingInfo) {
                 updatePlayerApiSports(playerApiSports, dto)
+            } else {
+                fillBlankNameAndPosition(playerApiSports, dto)
             }
         }
     }
 
     /**
-     * STEP 6: 최종 배치 저장
+     * 덮어쓰지 않는 진입점의 기존 선수 처리: 비어 있는 name·position만 채웁니다.
+     */
+    private fun fillBlankNameAndPosition(
+        playerApiSports: PlayerApiSports,
+        dto: PlayerApiSportsCreateDto,
+    ) {
+        if (playerApiSports.name.isNullOrBlank() && !dto.name.isNullOrBlank()) {
+            playerApiSports.name = dto.name
+        }
+        if (playerApiSports.position.isNullOrBlank() && !dto.position.isNullOrBlank()) {
+            playerApiSports.position = dto.position
+        }
+
+        // Core 빈칸 채우기는 primary provider만 할 수 있다. 현재 ApiSports를 primary로 간주한다.
+        // primary 판별이 도입되면 non-primary일 때 이 호출을 하지 않아야 한다 (TeamPlayerCoreSyncService KDoc의 "Provider 위계" 참고).
+        playerApiSports.playerCore?.let {
+            playerCoreSyncService.fillBlankNameAndPosition(it, dto.name, dto.position)
+        }
+    }
+
+    /**
+     * STEP 5: 최종 배치 저장
      *
      * 모든 PlayerApiSports 엔티티를 한 번에 배치로 저장합니다.
      *
@@ -331,16 +393,16 @@ class PlayerApiSportsWithCoreSyncer(
     /**
      * PlayerApiSports 엔티티 처리와 동시에 PlayerCore를 수집합니다. (N+1 방지용)
      *
+     * 팀과 무관한 경로입니다. 팀 소속(team_player_core)은 만들지도 바꾸지도 않습니다.
+     *
      * @param playerDtos 처리할 선수 DTO 목록
      * @param existingPlayerApiSportsMap 기존 PlayerApiSports 엔티티 맵
-     * @param teamCore 연관관계를 생성할 TeamCore 엔티티 (null 가능)
      * @param playerCoreCollector PlayerCore 수집기
      * @return 처리된 PlayerApiSports 엔티티 목록
      */
     private fun processPlayerApiSportsEntitiesWithCoreCollection(
         playerDtos: List<PlayerApiSportsCreateDto>,
         existingPlayerApiSportsMap: Map<Long, PlayerApiSports>,
-        teamCore: TeamCore?,
         playerCoreCollector: MutableList<PlayerCore>,
     ): List<PlayerApiSports> {
         if (existingPlayerApiSportsMap.isEmpty()) {
@@ -361,7 +423,7 @@ class PlayerApiSportsWithCoreSyncer(
                 updatedPlayerApiSports.playerCore?.let { playerCoreCollector.add(it) }
             } else {
                 // 케이스 2: 새로운 PlayerApiSports 생성
-                val newPlayerApiSports = createNewPlayerApiSports(dto, teamCore)
+                val newPlayerApiSports = createNewPlayerApiSports(dto)
                 result.add(newPlayerApiSports)
 
                 // PlayerCore 수집 (방금 생성된 것, 메모리에 있음)
@@ -381,41 +443,36 @@ class PlayerApiSportsWithCoreSyncer(
 
     /**
      * 기존 PlayerApiSports 엔티티 업데이트
+     *
+     * preventUpdate=true인 선수는 수동 관리 대상이므로 기본 정보를 갱신하지 않고 warn 로그를 남깁니다
+     * (팀 경로의 STEP 4와 같은 기준).
+     * PlayerCore가 없으면 PlayerCore를 한 번만 생성해 연결합니다.
+     * Provider 엔티티는 Core가 있어야 존재할 수 있다는 것이 핵심 가정이므로, Core 없는 Provider 엔티티를
+     * 발견하면 preventUpdate와 무관하게 즉시 Core를 만들어 연결합니다 (팀 경로의 Case 2(apiOnly)와 같은 기준).
      */
     private fun updateExistingPlayerApiSports(
         playerApiSports: PlayerApiSports,
         dto: PlayerApiSportsCreateDto,
     ): PlayerApiSports {
-        // 기본 정보 업데이트
-        updatePlayerApiSports(playerApiSports, dto)
+        if (playerApiSports.preventUpdate) {
+            log.warn("Skip updating PlayerApiSports with preventUpdate=true: apiId={}", playerApiSports.apiId)
+        } else {
+            updatePlayerApiSports(playerApiSports, dto)
+        }
 
         // PlayerCore가 없는 비정상 케이스 처리
         if (playerApiSports.playerCore == null) {
-            val newPlayerCore = createPlayerCore(dto)
-            val savedPlayerCore = playerCoreSyncService.savePlayerCore(dto)
-            playerApiSports.playerCore = savedPlayerCore
+            playerApiSports.playerCore = playerCoreSyncService.savePlayerCore(dto)
         }
 
         return playerApiSports
     }
 
     /**
-     * 새로운 PlayerApiSports 엔티티 생성
-     * TeamCore가 null인 경우, 연관관계 설정 없이 PlayerApiSports만 생성합니다.
+     * 새로운 PlayerApiSports 엔티티 생성 (PlayerCore 생성 포함, 팀 소속은 만들지 않음)
      */
-    private fun createNewPlayerApiSports(
-        dto: PlayerApiSportsCreateDto,
-        teamCore: TeamCore?,
-    ): PlayerApiSports {
-        // 1. PlayerCore 생성
+    private fun createNewPlayerApiSports(dto: PlayerApiSportsCreateDto): PlayerApiSports {
         val savedPlayerCore = playerCoreSyncService.savePlayerCore(dto)
-
-        // 2. TeamCore와 PlayerCore 연관관계 생성
-        if (teamCore != null) {
-            teamPlayerCoreSyncService.createTeamPlayerRelationship(teamCore, savedPlayerCore)
-        }
-
-        // 3. PlayerApiSports 생성 및 연관관계 설정
         return createApiSportsPlayerEntity(savedPlayerCore, dto)
     }
 
@@ -466,9 +523,4 @@ class PlayerApiSportsWithCoreSyncer(
         } else {
             formatApiSportsPlayerPhoto(dto.apiId!!)
         }
-
-    /**
-     * PlayerCore 엔티티 생성
-     */
-    private fun createPlayerCore(dto: PlayerApiSportsCreateDto): PlayerCore = playerCoreSyncService.savePlayerCore(dto)
 }

@@ -34,7 +34,8 @@ import org.springframework.transaction.annotation.Transactional
  * ## 주요 테스트 시나리오
  * - 새로운 선수 추가 및 팀 연관관계 설정
  * - 기존 선수 업데이트 및 새 선수 생성 혼재 처리
- * - 연관관계 제거 (DTO에 없는 선수 제거)
+ * - 스쿼드 동기화: 명단에 없는 기존 소속 선수 제거
+ * - 경기 명단 동기화: 명단에 없는 기존 소속 선수 유지, 소속이 아닌 출전 선수 추가
  * - 예외 상황 처리 (존재하지 않는 팀, Core 누락 등)
  * - 성능 최적화 검증 (N+1 문제 해결)
  *
@@ -97,7 +98,7 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
         log.info("처리할 선수 DTO: ${playerDtos.map { "${it.name}(${it.apiId})" }}")
 
         // When
-        val result = playerApiSportsSyncer.syncPlayersOfTeam(testTeamApi.apiId!!, playerDtos)
+        val result = playerApiSportsSyncer.syncPlayersOfTeamBySquad(testTeamApi.apiId!!, playerDtos)
         flushAndClear()
         log.info("동기화 완료: ${result.size}개 선수 처리됨")
 
@@ -173,7 +174,7 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
 
         // When - 동기화 실행
         log.info("실행: 혼합 업데이트/추가 동기화 시작")
-        playerApiSportsSyncer.syncPlayersOfTeam(testTeamApi.apiId!!, playerDtos)
+        playerApiSportsSyncer.syncPlayersOfTeamBySquad(testTeamApi.apiId!!, playerDtos)
         flushAndClear()
 
         // Then - 결과 검증
@@ -200,10 +201,12 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
     }
 
     /**
-     * 통합 테스트 3: DTO 목록에 없는 선수는 팀과의 연관관계가 제거되는지 검증
+     * 통합 테스트 3: 스쿼드 동기화에서 명단에 없는 선수는 팀과의 연관관계가 제거되는지 검증
+     *
+     * squad 응답은 팀 전체 스쿼드라는 주장이므로 제거가 맞는 동작입니다. (기존 동작 유지)
      */
     @Test
-    fun `DTO 목록에 없는 선수는 팀과의 연관관계가 제거되어야 한다`() {
+    fun `스쿼드 동기화 - 명단에 없는 기존 소속 선수는 팀에서 제거되어야 한다`() {
         // Given - 기존에 2개 선수가 있는 상태에서 1개만 DTO에 포함
         log.info("테스트 시나리오: 연관관계 제거 (2개 선수 → 1개 선수)")
 
@@ -226,7 +229,7 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
 
         // When - 동기화 실행
         log.info("실행: 선수 목록 동기화 (연관관계 제거)")
-        playerApiSportsSyncer.syncPlayersOfTeam(testTeamApi.apiId!!, playerDtos)
+        playerApiSportsSyncer.syncPlayersOfTeamBySquad(testTeamApi.apiId!!, playerDtos)
         flushAndClear()
 
         // Then - 결과 검증
@@ -247,6 +250,182 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
     }
 
     /**
+     * 통합 테스트 3-1: 경기 명단 동기화에서 명단에 없는 기존 소속 선수가 유지되는지 검증 (#70 회귀 테스트)
+     *
+     * 경기 명단은 "이 경기에 이 팀으로 나왔다"는 부분 증거일 뿐이므로,
+     * 소속이 아닌 출전 선수는 추가하되 명단에 없는 기존 소속 선수는 빼지 않아야 합니다.
+     */
+    @Test
+    fun `경기 명단 동기화 - 명단에 없는 기존 소속 선수는 유지되고 새 출전 선수는 추가되어야 한다`() {
+        // Given - 스쿼드 3명이 팀에 소속된 상태
+        savePlayerCoreAndApiWithRelation(101L, "Son Heung-min")
+        val benchedPlayer = savePlayerCoreAndApiWithRelation(102L, "Harry Kane")
+        savePlayerCoreAndApiWithRelation(103L, "Dejan Kulusevski")
+        flushAndClear()
+        assertEquals(3, teamPlayerCoreRepository.findByTeamId(testTeamCore.id!!).size)
+
+        // 경기 명단: 101(기존 소속), 103(기존 소속), 201(소속 미등록 - 유스 콜업 등)
+        val matchLineup =
+            listOf(
+                createPlayerDto(101L, "Son Heung-min"),
+                createPlayerDto(103L, "Dejan Kulusevski"),
+                createPlayerDto(201L, "Youth Callup"),
+            )
+
+        // When
+        playerApiSportsSyncer.syncPlayersOfTeamByLineup(testTeamApi.apiId!!, matchLineup)
+        flushAndClear()
+
+        // Then - 기존 3명 + 새 출전 선수 1명 = 4명
+        val relations = teamPlayerCoreRepository.findByTeamId(testTeamCore.id!!)
+        val memberIds = relations.mapNotNull { it.player?.id }.toSet()
+        assertEquals(4, relations.size)
+
+        // 명단에 없던 기존 소속 선수(102)는 남아 있어야 함
+        assertTrue(memberIds.contains(benchedPlayer.playerCore!!.id))
+
+        // 새 출전 선수(201)는 팀 소속으로 추가되어야 함
+        val newPlayerCoreId = playerApiSportsRepository.findByApiId(201L)?.playerCore?.id
+        assertNotNull(newPlayerCoreId)
+        assertTrue(memberIds.contains(newPlayerCoreId))
+    }
+
+    /**
+     * 경기 명단이 비어 있으면(라인업 발표 전 pre-match 폴링 등) 팀 소속이 그대로여야 한다.
+     * 이전 동작에서는 이 경우 해당 팀의 소속 선수가 전부 삭제되었다.
+     */
+    @Test
+    fun `경기 명단 동기화 - 빈 명단이면 기존 소속이 전혀 바뀌지 않아야 한다`() {
+        // Given
+        savePlayerCoreAndApiWithRelation(101L, "Son Heung-min")
+        savePlayerCoreAndApiWithRelation(102L, "Harry Kane")
+        flushAndClear()
+        val before = memberPlayerIds(testTeamCore).toSet()
+
+        // When
+        playerApiSportsSyncer.syncPlayersOfTeamByLineup(testTeamApi.apiId!!, emptyList())
+        flushAndClear()
+
+        // Then
+        val after = memberPlayerIds(testTeamCore)
+        assertEquals(2, after.size)
+        assertEquals(before, after.toSet())
+    }
+
+    /**
+     * 다른 팀 소속으로 이미 존재하는 선수(이적/임대가 squad에 늦게 반영된 경우)가
+     * 이 팀 경기 명단에 나오면 이 팀 소속으로 추가되고, 기존 팀 소속은 그대로 남아야 한다.
+     */
+    @Test
+    fun `경기 명단 동기화 - 다른 팀 소속 기존 선수는 이 팀에 추가되고 원래 팀 소속은 유지되어야 한다`() {
+        // Given - 선수 301은 다른 팀 소속, 이 팀에는 101이 소속
+        val otherTeam = createOtherTeam(2L)
+        val loanedPlayer = savePlayerCoreAndApiWithRelation(301L, "Loaned Player", team = otherTeam)
+        savePlayerCoreAndApiWithRelation(101L, "Son Heung-min")
+        flushAndClear()
+        val loanedCoreId = loanedPlayer.playerCore!!.id!!
+
+        // When - 이 팀 경기 명단에 301만 출전
+        playerApiSportsSyncer.syncPlayersOfTeamByLineup(testTeamApi.apiId!!, listOf(createPlayerDto(301L, "Loaned Player")))
+        flushAndClear()
+
+        // Then - PlayerCore는 새로 만들지 않고 기존 Core를 재사용
+        assertEquals(loanedCoreId, playerApiSportsRepository.findByApiId(301L)?.playerCore?.id)
+        // 이 팀: 101(유지) + 301(추가)
+        val thisTeamMembers = memberPlayerIds(testTeamCore)
+        assertEquals(2, thisTeamMembers.size)
+        assertTrue(thisTeamMembers.contains(loanedCoreId))
+        // 원래 팀 소속도 유지
+        assertEquals(listOf(loanedCoreId), memberPlayerIds(otherTeam))
+    }
+
+    /**
+     * PlayerApiSports만 있고 PlayerCore가 없는 선수가 경기 명단에 나오면
+     * Core가 생성되어 팀에 추가되고, 명단에 없는 기존 소속은 유지되어야 한다.
+     */
+    @Test
+    fun `경기 명단 동기화 - Core 없는 PlayerApiSports 선수는 Core 생성 후 추가되고 기존 소속은 유지되어야 한다`() {
+        // Given
+        savePlayerCoreAndApiWithRelation(101L, "Son Heung-min")
+        playerApiSportsRepository.save(PlayerApiSports(playerCore = null, apiId = 401L, name = "Api Only"))
+        flushAndClear()
+
+        // When
+        playerApiSportsSyncer.syncPlayersOfTeamByLineup(testTeamApi.apiId!!, listOf(createPlayerDto(401L, "Api Only")))
+        flushAndClear()
+
+        // Then
+        val newCoreId = playerApiSportsRepository.findByApiId(401L)?.playerCore?.id
+        assertNotNull(newCoreId)
+        val members = memberPlayerIds(testTeamCore)
+        assertEquals(2, members.size)
+        assertTrue(members.contains(newCoreId))
+    }
+
+    /**
+     * 라이브 폴링은 같은 경기 명단으로 여러 번 호출된다. 반복 호출해도 소속 행이 중복 생성되면 안 된다.
+     */
+    @Test
+    fun `경기 명단 동기화 - 같은 명단으로 반복 호출해도 소속이 중복 생성되지 않아야 한다`() {
+        // Given
+        savePlayerCoreAndApiWithRelation(101L, "Son Heung-min")
+        flushAndClear()
+        val lineup = listOf(createPlayerDto(101L, "Son Heung-min"), createPlayerDto(201L, "Youth Callup"))
+
+        // When
+        repeat(3) {
+            playerApiSportsSyncer.syncPlayersOfTeamByLineup(testTeamApi.apiId!!, lineup)
+            flushAndClear()
+        }
+
+        // Then
+        val members = memberPlayerIds(testTeamCore)
+        assertEquals(2, members.size)
+        assertEquals(2, members.toSet().size)
+        assertEquals(1, playerApiSportsRepository.findAllByApiIdIn(listOf(201L)).size)
+    }
+
+    /**
+     * 스쿼드 동기화는 같은 명단으로 반복 호출해도 소속이 중복 생성되지 않아야 한다.
+     */
+    @Test
+    fun `스쿼드 동기화 - 같은 명단으로 반복 호출해도 소속이 중복 생성되지 않아야 한다`() {
+        val squad = listOf(createPlayerDto(101L, "Son Heung-min"), createPlayerDto(102L, "Harry Kane"))
+
+        repeat(3) {
+            playerApiSportsSyncer.syncPlayersOfTeamBySquad(testTeamApi.apiId!!, squad)
+            flushAndClear()
+        }
+
+        val members = memberPlayerIds(testTeamCore)
+        assertEquals(2, members.size)
+        assertEquals(2, members.toSet().size)
+    }
+
+    /**
+     * 스쿼드 동기화의 제거는 동기화 대상 팀에만 적용되어야 한다.
+     * 같은 선수가 다른 팀에도 소속돼 있다면 그 소속은 그대로 남아야 한다.
+     */
+    @Test
+    fun `스쿼드 동기화 - 제거는 대상 팀 소속에만 적용되고 다른 팀 소속은 유지되어야 한다`() {
+        // Given - 선수 102는 이 팀과 다른 팀 모두에 소속
+        val otherTeam = createOtherTeam(2L)
+        savePlayerCoreAndApiWithRelation(101L, "Son Heung-min")
+        val sharedPlayer = savePlayerCoreAndApiWithRelation(102L, "Shared Player")
+        teamPlayerCoreRepository.save(TeamPlayerCore(team = otherTeam, player = sharedPlayer.playerCore))
+        flushAndClear()
+        val sharedCoreId = sharedPlayer.playerCore!!.id!!
+
+        // When - 이 팀 스쿼드에 102 없음
+        playerApiSportsSyncer.syncPlayersOfTeamBySquad(testTeamApi.apiId!!, listOf(createPlayerDto(101L, "Son Heung-min")))
+        flushAndClear()
+
+        // Then
+        assertFalse(memberPlayerIds(testTeamCore).contains(sharedCoreId))
+        assertEquals(listOf(sharedCoreId), memberPlayerIds(otherTeam))
+    }
+
+    /**
      * 통합 테스트 4: 존재하지 않는 팀 API ID로 호출 시 예외가 발생하는지 검증
      */
     @Test
@@ -262,7 +441,7 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
         log.info("실행: 예외 발생 예상")
         val exception =
             assertThrows(IllegalArgumentException::class.java) {
-                playerApiSportsSyncer.syncPlayersOfTeam(nonExistentTeamApiId, playerDtos)
+                playerApiSportsSyncer.syncPlayersOfTeamBySquad(nonExistentTeamApiId, playerDtos)
             }
         log.info("예상대로 예외 발생: ${exception.javaClass.simpleName} - '${exception.message}'")
     }
@@ -294,7 +473,7 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
         log.info("실행: 데이터 무결성 검증 및 예외 발생 예상")
         val exception =
             assertThrows(IllegalArgumentException::class.java) {
-                playerApiSportsSyncer.syncPlayersOfTeam(999L, playerDtos)
+                playerApiSportsSyncer.syncPlayersOfTeamBySquad(999L, playerDtos)
             }
         log.info("예상대로 데이터 무결성 예외 발생: ${exception.javaClass.simpleName} - '${exception.message}'")
     }
@@ -333,7 +512,7 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
         log.info("   - preventUpdate=true인 선수에 업데이트 시도")
 
         // When
-        playerApiSportsSyncer.syncPlayersOfTeam(testTeamApi.apiId!!, playerDtos)
+        playerApiSportsSyncer.syncPlayersOfTeamBySquad(testTeamApi.apiId!!, playerDtos)
         flushAndClear()
 
         // Then
@@ -372,7 +551,7 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
 
         // When
         val startTime = System.currentTimeMillis()
-        playerApiSportsSyncer.syncPlayersOfTeam(testTeamApi.apiId!!, playerDtos)
+        playerApiSportsSyncer.syncPlayersOfTeamBySquad(testTeamApi.apiId!!, playerDtos)
         val endTime = System.currentTimeMillis()
         val processingTime = endTime - startTime
         flushAndClear()
@@ -403,7 +582,7 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
         log.info("   - null 값이 포함된 선수 데이터 준비")
 
         // When
-        playerApiSportsSyncer.syncPlayersOfTeam(testTeamApi.apiId!!, playerDtos)
+        playerApiSportsSyncer.syncPlayersOfTeamBySquad(testTeamApi.apiId!!, playerDtos)
         flushAndClear()
 
         // Then
@@ -430,7 +609,7 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
                 createPlayerDto(102L, "Harry Kane"),
                 createPlayerDto(103L, "Dejan Kulusevski"),
             )
-        playerApiSportsSyncer.syncPlayersOfTeam(testTeamApi.apiId!!, initialPlayers)
+        playerApiSportsSyncer.syncPlayersOfTeamBySquad(testTeamApi.apiId!!, initialPlayers)
 
         // 초기 상태 확인
         val initialTeamPlayerRelations = teamPlayerCoreRepository.findByTeamId(testTeamCore.id!!)
@@ -442,7 +621,7 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
                 createPlayerDto(101L, "Son Heung-min"),
                 createPlayerDto(104L, "Richarlison"),
             )
-        playerApiSportsSyncer.syncPlayersOfTeam(testTeamApi.apiId!!, updatedPlayers)
+        playerApiSportsSyncer.syncPlayersOfTeamBySquad(testTeamApi.apiId!!, updatedPlayers)
         flushAndClear()
 
         // Then - 팀에 2개의 선수만 있어야 함
@@ -490,7 +669,7 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
             )
 
         // When
-        playerApiSportsSyncer.syncPlayersOfTeam(testTeamApi.apiId!!, playerDtos)
+        playerApiSportsSyncer.syncPlayersOfTeamBySquad(testTeamApi.apiId!!, playerDtos)
         flushAndClear()
 
         // Then
@@ -521,7 +700,7 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
 
         // When
         log.info("실행: 팀 선수들 동기화")
-        playerApiSportsSyncer.syncPlayersOfTeam(testTeamApi.apiId!!, playerDtos)
+        playerApiSportsSyncer.syncPlayersOfTeamBySquad(testTeamApi.apiId!!, playerDtos)
         flushAndClear()
 
         // Then
@@ -552,7 +731,7 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
 
         // 먼저 빈 팀 상태로 시작
         val emptyPlayerDtos = emptyList<PlayerApiSportsCreateDto>()
-        playerApiSportsSyncer.syncPlayersOfTeam(testTeamApi.apiId!!, emptyPlayerDtos)
+        playerApiSportsSyncer.syncPlayersOfTeamBySquad(testTeamApi.apiId!!, emptyPlayerDtos)
         flushAndClear()
 
         // 그 다음 선수들이 있는 상태로 업데이트
@@ -567,7 +746,7 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
 
         // When
         log.info("실행: 선수 혼재 팀들 동기화")
-        playerApiSportsSyncer.syncPlayersOfTeam(testTeamApi.apiId!!, playerDtos)
+        playerApiSportsSyncer.syncPlayersOfTeamBySquad(testTeamApi.apiId!!, playerDtos)
         flushAndClear()
 
         // Then
@@ -623,7 +802,7 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
 
         // When
         log.info("실행: 선수 혼재 업데이트/생성 동기화")
-        playerApiSportsSyncer.syncPlayersOfTeam(testTeamApi.apiId!!, playerDtos)
+        playerApiSportsSyncer.syncPlayersOfTeamBySquad(testTeamApi.apiId!!, playerDtos)
         flushAndClear()
 
         // Then
@@ -633,7 +812,7 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
         val updatedPlayer = playerApiSportsRepository.findByApiId(101L)
         assertNotNull(updatedPlayer)
         assertEquals("Updated Player", updatedPlayer?.name)
-        assertEquals("Midfielder", updatedPlayer?.position)
+        assertEquals("M", updatedPlayer?.position) // #71: 한 글자 표기로 정규화
         log.info("   1) 기존 선수 업데이트 확인: ${updatedPlayer?.name}")
 
         // 2. 새 선수가 생성되었는지 확인
@@ -740,6 +919,279 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
         log.info("결과 개수: ${result.size}")
     }
 
+    // ===== 팀 소속 단일 결정 지점: 모든 케이스가 한 호출에 섞인 경우 =====
+
+    /**
+     * 한 호출에 다음 다섯 케이스를 섞는다.
+     * - A: 명단에 있는 기존 소속 선수
+     * - B: 명단에 있고 Core·Api는 있지만 소속이 아닌 선수
+     * - C: 명단에 있는 완전히 새로운 선수
+     * - D: 명단에 있고 PlayerApiSports만 있는 선수 (Core 없음)
+     * - E: 명단에 없는 기존 소속 선수
+     */
+    private fun seedMixedMembershipCase(): Map<String, Long> {
+        val a = savePlayerCoreAndApiWithRelation(801L, "A Member")
+        val bCore = playerCoreRepository.save(PlayerCore(uid = uidGenerator.generateUid(), name = "B Not Member", autoGenerated = true))
+        playerApiSportsRepository.save(PlayerApiSports(playerCore = bCore, apiId = 802L, name = "B Not Member"))
+        playerApiSportsRepository.save(PlayerApiSports(playerCore = null, apiId = 804L, name = "D Api Only"))
+        val e = savePlayerCoreAndApiWithRelation(805L, "E Absent Member")
+        flushAndClear()
+        return mapOf("A" to a.playerCore!!.id!!, "B" to bCore.id!!, "E" to e.playerCore!!.id!!)
+    }
+
+    private val mixedList =
+        listOf(
+            createPlayerDto(801L, "A Member"),
+            createPlayerDto(802L, "B Not Member"),
+            createPlayerDto(803L, "C Brand New"),
+            createPlayerDto(804L, "D Api Only"),
+        )
+
+    private fun coreIdOf(apiId: Long): Long = playerApiSportsRepository.findByApiId(apiId)!!.playerCore!!.id!!
+
+    @Test
+    fun `소속 단일 지점 - 경기 명단 혼합 케이스는 A B C D가 각 1행씩 소속이 되고 E는 유지되어야 한다`() {
+        val ids = seedMixedMembershipCase()
+
+        playerApiSportsSyncer.syncPlayersOfTeamByLineup(testTeamApi.apiId!!, mixedList)
+        flushAndClear()
+
+        val members = memberPlayerIds(testTeamCore)
+        val expected = setOf(ids.getValue("A"), ids.getValue("B"), coreIdOf(803L), coreIdOf(804L), ids.getValue("E"))
+        assertEquals(expected, members.toSet())
+        assertEquals(expected.size, members.size, "선수당 소속 행은 정확히 1개여야 한다")
+    }
+
+    @Test
+    fun `소속 단일 지점 - 스쿼드 혼합 케이스는 A B C D가 각 1행씩 소속이 되고 E는 제거되어야 한다`() {
+        val ids = seedMixedMembershipCase()
+
+        playerApiSportsSyncer.syncPlayersOfTeamBySquad(testTeamApi.apiId!!, mixedList)
+        flushAndClear()
+
+        val members = memberPlayerIds(testTeamCore)
+        val expected = setOf(ids.getValue("A"), ids.getValue("B"), coreIdOf(803L), coreIdOf(804L))
+        assertEquals(expected, members.toSet())
+        assertEquals(expected.size, members.size, "선수당 소속 행은 정확히 1개여야 한다")
+    }
+
+    // ===== #63: 경기 명단은 생성 전용, name·position 빈칸만 채움 =====
+
+    private fun lineupDto(
+        apiId: Long,
+        name: String?,
+        position: String?,
+    ) = PlayerApiSportsCreateDto(apiId = apiId, name = name, position = position)
+
+    private fun saveExistingPlayer(
+        apiId: Long,
+        apiName: String?,
+        apiPosition: String?,
+        coreName: String,
+        corePosition: String?,
+        preventUpdate: Boolean = false,
+    ) {
+        val core =
+            playerCoreRepository.save(
+                PlayerCore(uid = uidGenerator.generateUid(), name = coreName, position = corePosition, age = 30, autoGenerated = true),
+            )
+        playerApiSportsRepository.save(
+            PlayerApiSports(
+                playerCore = core,
+                apiId = apiId,
+                name = apiName,
+                position = apiPosition,
+                age = 25,
+                number = 9,
+                photo = "real-photo.png",
+                preventUpdate = preventUpdate,
+            ),
+        )
+        flushAndClear()
+    }
+
+    @Test
+    fun `경기 명단 - 값이 있는 기존 선수 정보는 PlayerApiSports와 PlayerCore 모두 바뀌지 않아야 한다`() {
+        saveExistingPlayer(901L, "E. Haaland", "F", "E. Haaland", "F")
+
+        playerApiSportsSyncer.syncPlayersOfTeamByLineup(testTeamApi.apiId!!, listOf(lineupDto(901L, "Haaland", "M")))
+        flushAndClear()
+
+        val api = playerApiSportsRepository.findByApiId(901L)!!
+        assertEquals("E. Haaland", api.name)
+        assertEquals("F", api.position)
+        assertEquals(25, api.age)
+        assertEquals(9, api.number)
+        assertEquals("real-photo.png", api.photo)
+        assertEquals("E. Haaland", api.playerCore!!.name)
+        assertEquals("F", api.playerCore!!.position)
+        assertEquals(30, api.playerCore!!.age)
+    }
+
+    @Test
+    fun `경기 명단 - 비어 있는 name과 position만 PlayerApiSports와 PlayerCore에 채워야 한다`() {
+        saveExistingPlayer(902L, null, "  ", "", null)
+
+        playerApiSportsSyncer.syncPlayersOfTeamByLineup(testTeamApi.apiId!!, listOf(lineupDto(902L, "Haaland", "F")))
+        flushAndClear()
+
+        val api = playerApiSportsRepository.findByApiId(902L)!!
+        assertEquals("Haaland", api.name)
+        assertEquals("F", api.position)
+        assertEquals(25, api.age, "빈칸 채우기 대상이 아닌 필드는 유지")
+        assertEquals(9, api.number)
+        assertEquals("real-photo.png", api.photo)
+        assertEquals("Haaland", api.playerCore!!.name)
+        assertEquals("F", api.playerCore!!.position)
+    }
+
+    @Test
+    fun `경기 명단 - 명단 값도 비어 있으면 기존 빈칸은 그대로 두어야 한다`() {
+        saveExistingPlayer(903L, "Sub Player", null, "Sub Player", null)
+
+        playerApiSportsSyncer.syncPlayersOfTeamByLineup(testTeamApi.apiId!!, listOf(lineupDto(903L, "Sub Player", null)))
+        flushAndClear()
+
+        val api = playerApiSportsRepository.findByApiId(903L)!!
+        assertNull(api.position)
+        assertNull(api.playerCore!!.position)
+    }
+
+    @Test
+    fun `경기 명단 - preventUpdate가 true면 빈칸도 채우지 않아야 한다`() {
+        saveExistingPlayer(904L, null, null, "", null, preventUpdate = true)
+
+        playerApiSportsSyncer.syncPlayersOfTeamByLineup(testTeamApi.apiId!!, listOf(lineupDto(904L, "Haaland", "F")))
+        flushAndClear()
+
+        val api = playerApiSportsRepository.findByApiId(904L)!!
+        assertNull(api.name)
+        assertNull(api.position)
+        assertEquals("", api.playerCore!!.name)
+        assertNull(api.playerCore!!.position)
+    }
+
+    @Test
+    fun `스쿼드 - 기존 선수 PlayerApiSports 정보는 덮어쓰고 PlayerCore는 바꾸지 않아야 한다`() {
+        saveExistingPlayer(905L, "Old Name", "M", "Old Name", "M")
+
+        playerApiSportsSyncer.syncPlayersOfTeamBySquad(
+            testTeamApi.apiId!!,
+            listOf(PlayerApiSportsCreateDto(apiId = 905L, name = "New Name", position = "Attacker", age = 26, number = 10)),
+        )
+        flushAndClear()
+
+        val api = playerApiSportsRepository.findByApiId(905L)!!
+        assertEquals("New Name", api.name)
+        assertEquals(26, api.age)
+        assertEquals(10, api.number)
+        assertEquals("Old Name", api.playerCore!!.name)
+        assertEquals("M", api.playerCore!!.position)
+    }
+
+    // ===== #71: 포지션 표기 통일 (모든 진입점) =====
+
+    @Test
+    fun `포지션 통일 - 스쿼드로 만든 신규 선수의 Attacker는 PlayerApiSports와 PlayerCore 모두 F로 저장되어야 한다`() {
+        playerApiSportsSyncer.syncPlayersOfTeamBySquad(testTeamApi.apiId!!, listOf(createPlayerDto(1001L, "Squad New", "Attacker")))
+        flushAndClear()
+
+        val api = playerApiSportsRepository.findByApiId(1001L)!!
+        assertEquals("F", api.position)
+        assertEquals("F", api.playerCore!!.position)
+    }
+
+    @Test
+    fun `포지션 통일 - 스쿼드 갱신 시 기존 선수 position도 한 글자로 덮어써야 한다`() {
+        saveExistingPlayer(1002L, "Existing", "Midfielder", "Existing", "Midfielder")
+
+        playerApiSportsSyncer.syncPlayersOfTeamBySquad(testTeamApi.apiId!!, listOf(createPlayerDto(1002L, "Existing", " defender ")))
+        flushAndClear()
+
+        assertEquals("D", playerApiSportsRepository.findByApiId(1002L)!!.position)
+    }
+
+    @Test
+    fun `포지션 통일 - 경기 명단과 팀 무관 경로도 정규화된 값을 저장해야 한다`() {
+        playerApiSportsSyncer.syncPlayersOfTeamByLineup(testTeamApi.apiId!!, listOf(lineupDto(1003L, "Lineup New", "g")))
+        playerApiSportsSyncer.syncPlayerWithoutTeam(listOf(createPlayerDto(1004L, "No Team New", "Goalkeeper")))
+        flushAndClear()
+
+        assertEquals("G", playerApiSportsRepository.findByApiId(1003L)!!.position)
+        assertEquals("G", playerApiSportsRepository.findByApiId(1004L)!!.position)
+        assertEquals("G", playerApiSportsRepository.findByApiId(1004L)!!.playerCore!!.position)
+    }
+
+    @Test
+    fun `포지션 통일 - 모르는 값은 원본 그대로 저장되어야 한다`() {
+        playerApiSportsSyncer.syncPlayersOfTeamBySquad(testTeamApi.apiId!!, listOf(createPlayerDto(1005L, "Odd", "Winger")))
+        flushAndClear()
+
+        assertEquals("Winger", playerApiSportsRepository.findByApiId(1005L)!!.position)
+    }
+
+    // ===== 팀 무관 경로 (syncPlayerWithoutTeam) =====
+
+    @Test
+    fun `팀 무관 경로 - Core 없는 PlayerApiSports는 PlayerCore가 정확히 하나만 생성되어 연결되어야 한다`() {
+        // Given
+        playerApiSportsRepository.save(PlayerApiSports(playerCore = null, apiId = 501L, name = "No Core"))
+        flushAndClear()
+        val coreCountBefore = playerCoreRepository.count()
+
+        // When
+        val result = playerApiSportsSyncer.syncPlayerWithoutTeam(listOf(createPlayerDto(501L, "No Core")))
+        flushAndClear()
+
+        // Then
+        assertEquals(coreCountBefore + 1, playerCoreRepository.count(), "PlayerCore는 한 번만 저장되어야 한다")
+        val linkedCore = playerApiSportsRepository.findByApiId(501L)?.playerCore
+        assertNotNull(linkedCore)
+        assertEquals(listOf(linkedCore!!.id), result.map { it.id })
+    }
+
+    @Test
+    fun `팀 무관 경로 - 새 선수와 기존 선수 모두 팀 소속을 만들거나 바꾸지 않아야 한다`() {
+        // Given
+        val member = savePlayerCoreAndApiWithRelation(601L, "Existing Member")
+        flushAndClear()
+        val membersBefore = memberPlayerIds(testTeamCore)
+        val relationCountBefore = teamPlayerCoreRepository.count()
+
+        // When
+        playerApiSportsSyncer.syncPlayerWithoutTeam(
+            listOf(createPlayerDto(601L, "Existing Member"), createPlayerDto(602L, "Brand New")),
+        )
+        flushAndClear()
+
+        // Then
+        assertEquals(relationCountBefore, teamPlayerCoreRepository.count())
+        assertEquals(membersBefore, memberPlayerIds(testTeamCore))
+        assertTrue(memberPlayerIds(testTeamCore).contains(member.playerCore!!.id))
+        assertNotNull(playerApiSportsRepository.findByApiId(602L)?.playerCore)
+    }
+
+    @Test
+    fun `팀 무관 경로 - preventUpdate가 true인 선수는 기본 정보가 갱신되지 않아야 한다`() {
+        // Given
+        val core = playerCoreRepository.save(PlayerCore(uid = uidGenerator.generateUid(), name = "Protected", autoGenerated = true))
+        playerApiSportsRepository.save(
+            PlayerApiSports(playerCore = core, apiId = 701L, name = "Protected (Original)", position = "G", number = 1, preventUpdate = true),
+        )
+        flushAndClear()
+
+        // When
+        playerApiSportsSyncer.syncPlayerWithoutTeam(listOf(createPlayerDto(701L, "Protected (Updated)", "F")))
+        flushAndClear()
+
+        // Then
+        val player = playerApiSportsRepository.findByApiId(701L)!!
+        assertEquals("Protected (Original)", player.name)
+        assertEquals("G", player.position)
+        assertEquals(1, player.number)
+        assertNull(player.age)
+    }
+
     // ===== 헬퍼 메서드들 =====
 
     private fun createTestTeam() {
@@ -786,6 +1238,7 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
     private fun savePlayerCoreAndApiWithRelation(
         apiId: Long,
         name: String,
+        team: TeamCore = testTeamCore,
     ): PlayerApiSports {
         // PlayerCore 생성
         val playerCore =
@@ -809,13 +1262,26 @@ class PlayerApiSportsWithCoreSyncerIntegrationTest {
         // Team-Player 연관관계 생성
         val teamPlayerCore =
             TeamPlayerCore(
-                team = testTeamCore,
+                team = team,
                 player = savedPlayerCore,
             )
         teamPlayerCoreRepository.save(teamPlayerCore)
 
         return savedPlayerApiSports
     }
+
+    private fun createOtherTeam(apiId: Long): TeamCore {
+        val teamCore =
+            teamCoreRepository.save(
+                TeamCore(uid = uidGenerator.generateUid(), name = "Other Team $apiId", autoGenerated = true),
+            )
+        teamApiSportsRepository.save(
+            TeamApiSports(teamCore = teamCore, apiId = apiId, name = "Other Team $apiId", code = "OTH", country = "England"),
+        )
+        return teamCore
+    }
+
+    private fun memberPlayerIds(team: TeamCore): List<Long> = teamPlayerCoreRepository.findByTeamId(team.id!!).mapNotNull { it.player?.id }
 
     private inline fun flushAndClear() {
         em.flush()

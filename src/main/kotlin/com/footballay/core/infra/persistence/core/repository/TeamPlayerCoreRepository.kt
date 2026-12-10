@@ -32,9 +32,4 @@ interface TeamPlayerCoreRepository : JpaRepository<TeamPlayerCore, Long> {
         teamId: Long,
         playerId: Long,
     )
-
-    fun existsByTeamIdAndPlayerId(
-        teamId: Long,
-        playerId: Long,
-    ): Boolean
 }

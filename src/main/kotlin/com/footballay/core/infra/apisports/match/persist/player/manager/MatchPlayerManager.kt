@@ -2,11 +2,11 @@ package com.footballay.core.infra.apisports.match.persist.player.manager
 
 import com.footballay.core.infra.apisports.match.persist.player.collector.MatchPlayerDtoCollector
 import com.footballay.core.infra.apisports.match.persist.player.planner.MatchPlayerChangePlanner
+import com.footballay.core.infra.apisports.match.persist.player.planner.PlannedMatchPlayer
 import com.footballay.core.infra.apisports.match.plan.context.MatchEntityBundle
 import com.footballay.core.infra.apisports.match.plan.context.MatchPlayerContext
 import com.footballay.core.infra.apisports.match.plan.context.MatchPlayerKeyGenerator
 import com.footballay.core.infra.apisports.match.plan.dto.MatchLineupPlanDto
-import com.footballay.core.infra.apisports.match.plan.dto.MatchPlayerDto
 import com.footballay.core.infra.persistence.apisports.entity.live.ApiSportsMatchPlayer
 import com.footballay.core.infra.persistence.apisports.entity.live.ApiSportsMatchTeam
 import com.footballay.core.infra.persistence.apisports.entity.live.UniformColor
@@ -73,21 +73,18 @@ class MatchPlayerManager(
                 playerChangeSet.deleteCount,
             )
 
+            // planner가 정한 DTO-엔티티 짝. 이후 단계는 이름으로 DTO를 다시 찾지 않고 이 짝을 사용한다
+            val plannedPlayers = playerChangeSet.toCreate + playerChangeSet.toRetain
+
             // Lineup 에 등장하는 선수는 lineup 관련 정보 추가
-            val lineupEnhancedPlayers =
-                enhancePlayersWithLineup(
-                    playerChangeSet.toCreate + playerChangeSet.toRetain,
-                    lineupDto,
-                    collectedDtos,
-                    entityBundle,
-                )
-            log.info("Enhanced MatchPlayers: {}, Collected DTOs: {}", lineupEnhancedPlayers.size, collectedDtos.size)
+            enhancePlayersWithLineup(plannedPlayers, lineupDto, entityBundle)
+            log.info("Enhanced MatchPlayers: {}, Collected DTOs: {}", plannedPlayers.size, collectedDtos.size)
 
             // lineup 정보로 MatchTeam formation/color 업데이트
             updateMatchTeamsWithLineup(lineupDto, entityBundle)
 
             // PlayerApiSports 연결 및 영속 상태 저장
-            val savedPlayers = persistChangesWithPlayerApiSports(lineupEnhancedPlayers, collectedDtos, entityBundle)
+            val savedPlayers = persistChangesWithPlayerApiSports(plannedPlayers, entityBundle)
             log.info(
                 "Saved MatchPlayers: {}, Create: {}, Retain: {}, Delete: {}",
                 savedPlayers.size,
@@ -101,17 +98,14 @@ class MatchPlayerManager(
             )
 
             // EntityBundle 에 MatchPlayer 업데이트
+            // saveAll 은 입력 순서대로 결과를 돌려주므로 짝의 순서와 저장 결과의 순서가 같다
+            check(savedPlayers.size == plannedPlayers.size) {
+                "Saved MatchPlayers count mismatch: saved=${savedPlayers.size}, planned=${plannedPlayers.size}"
+            }
             val savedPlayersMap =
-                savedPlayers.associate { player ->
-                    // collectedDtos에서 이 선수의 원본 DTO를 찾아서 apiId 확보
-                    val matchingDto =
-                        collectedDtos.values.find { dto ->
-                            dto.name == player.name &&
-                                dto.teamApiId == player.matchTeam?.teamApiSports?.apiId
-                        }
-
+                plannedPlayers.zip(savedPlayers).associate { (planned, player) ->
                     // DTO의 apiId를 우선 사용, 없으면 playerApiSports.apiId 사용
-                    val apiIdForKey = matchingDto?.apiId ?: player.playerApiSports?.apiId
+                    val apiIdForKey = planned.dto.apiId ?: player.playerApiSports?.apiId
 
                     val key = MatchPlayerKeyGenerator.generateMatchPlayerKey(apiIdForKey, player.name)
 
@@ -149,27 +143,20 @@ class MatchPlayerManager(
      * Lineup 정보를 MatchPlayer에 적용합니다.
      */
     private fun enhancePlayersWithLineup(
-        players: List<ApiSportsMatchPlayer>,
+        plannedPlayers: List<PlannedMatchPlayer>,
         lineupDto: MatchLineupPlanDto,
-        collectedDtos: Map<String, MatchPlayerDto>,
         entityBundle: MatchEntityBundle,
-    ): List<ApiSportsMatchPlayer> {
+    ) {
         if (lineupDto.isEmpty()) {
             log.info("Lineup is empty, skipping lineup enhancement")
-            return players
+            return
         }
 
-        log.info("Enhancing {} players with lineup information", players.size)
+        log.info("Enhancing {} players with lineup information", plannedPlayers.size)
 
-        return players.map { player ->
-            // collectedDtos에서 해당 선수 찾기 (키도 함께 가져오기)
-            val matchingEntry =
-                collectedDtos.entries.find { (_, dto) ->
-                    dto.name == player.name && dto.teamApiId != null
-                }
-
-            if (matchingEntry != null) {
-                val (playerKey, dto) = matchingEntry // 이미 계산된 키 재사용!
+        plannedPlayers.forEach { (dto, player) ->
+            if (dto.teamApiId != null) {
+                val playerKey = dto.matchPlayerKey
 
                 // 팀별 Lineup 정보 찾기
                 val teamLineup =
@@ -197,8 +184,6 @@ class MatchPlayerManager(
                     )
                 }
             }
-
-            player
         }
     }
 
@@ -249,11 +234,11 @@ class MatchPlayerManager(
 
     /** 변경사항을 데이터베이스에 저장합니다. */
     private fun persistChangesWithPlayerApiSports(
-        players: List<ApiSportsMatchPlayer>,
-        collectedDtos: Map<String, MatchPlayerDto>,
+        plannedPlayers: List<PlannedMatchPlayer>,
         entityBundle: MatchEntityBundle,
     ): List<ApiSportsMatchPlayer> {
         val allPlayers = mutableListOf<ApiSportsMatchPlayer>()
+        val players = plannedPlayers.map { it.entity }
 
         // 1. 삭제 처리 (기존 로직 유지)
         val toDelete =
@@ -271,7 +256,7 @@ class MatchPlayerManager(
         // 2. 생성 및 업데이트 처리 (PlayerApiSports 연결 포함)
         if (players.isNotEmpty()) {
             // PlayerApiSports 연결
-            val connectedPlayers = connectPlayerApiSports(players, collectedDtos)
+            val connectedPlayers = connectPlayerApiSports(plannedPlayers)
 
             val savedPlayers = matchPlayerRepository.saveAll(connectedPlayers)
             allPlayers.addAll(savedPlayers)
@@ -302,16 +287,9 @@ class MatchPlayerManager(
     }
 
     /** PlayerApiSports를 배치 조회하여 연결합니다. (N+1 방지) */
-    private fun connectPlayerApiSports(
-        players: List<ApiSportsMatchPlayer>,
-        collectedDtos: Map<String, MatchPlayerDto>,
-    ): List<ApiSportsMatchPlayer> {
+    private fun connectPlayerApiSports(plannedPlayers: List<PlannedMatchPlayer>): List<ApiSportsMatchPlayer> {
         // 1. 필요한 apiId들을 수집
-        val apiIds =
-            collectedDtos.values
-                .filter { dto -> dto.apiId != null }
-                .map { it.apiId!! }
-                .distinct()
+        val apiIds = plannedPlayers.mapNotNull { it.dto.apiId }.distinct()
 
         // 2. 일괄 조회로 PlayerApiSports 가져오기
         val playerApiSportsMap =
@@ -328,15 +306,9 @@ class MatchPlayerManager(
                 emptyMap()
             }
 
-        // 3. 각 플레이어에 PlayerApiSports 연결
-        return players.map { player ->
-            // DTO에서 apiId 찾기 (이름과 팀 ID로 매칭)
-            val dto =
-                collectedDtos.values.find { dto ->
-                    dto.name == player.name && dto.teamApiId != null
-                }
-
-            if (dto != null && player.playerApiSports == null && dto.apiId != null) {
+        // 3. 각 플레이어에 PlayerApiSports 연결 (planner가 매칭한 DTO의 apiId 사용)
+        return plannedPlayers.map { (dto, player) ->
+            if (player.playerApiSports == null && dto.apiId != null) {
                 val playerApiSports = playerApiSportsMap[dto.apiId]
                 player.playerApiSports = playerApiSports
                 if (playerApiSports != null) {

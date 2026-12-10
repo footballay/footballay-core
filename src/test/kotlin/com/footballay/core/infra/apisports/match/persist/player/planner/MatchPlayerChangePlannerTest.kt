@@ -71,7 +71,7 @@ class MatchPlayerChangePlannerTest {
         assertThat(changeSet.retainedCount).isEqualTo(0)
         assertThat(changeSet.deleteCount).isEqualTo(0)
 
-        val createEntities = changeSet.toCreate
+        val createEntities = changeSet.toCreate.map { it.entity }
         assertThat(createEntities).hasSize(2)
         assertThat(createEntities.map { it.name }).containsExactlyInAnyOrder("New Player 1", "New Player 2")
         assertThat(createEntities.all { it.matchPlayerUid.startsWith("test-uid-") }).isTrue()
@@ -110,7 +110,7 @@ class MatchPlayerChangePlannerTest {
         assertThat(changeSet.retainedCount).isEqualTo(2) // 변경사항이 있는 1개만
         assertThat(changeSet.deleteCount).isEqualTo(0)
 
-        val updateEntity = changeSet.toRetain.find { it.playerApiSports?.apiId == 123L }!!
+        val updateEntity = changeSet.toRetain.map { it.entity }.find { it.playerApiSports?.apiId == 123L }!!
         assertThat(updateEntity.name).isEqualTo("New Name")
         assertThat(updateEntity.position).isEqualTo("Forward")
     }
@@ -170,10 +170,12 @@ class MatchPlayerChangePlannerTest {
         assertThat(changeSet.deleteCount).isEqualTo(1) // orphaned 1개
         assertThat(changeSet.totalCount).isEqualTo(4)
 
-        assertThat(changeSet.toCreate.first().name).isEqualTo("New Player")
-        assertThat(changeSet.toRetain).hasSize(2)
-        assertThat(changeSet.toRetain.map { it.name }).contains("Updated Player", "Same Player")
-        assertThat(changeSet.toRetain.find { it.number == 10 }?.name)
+        val createdEntities = changeSet.toCreate.map { it.entity }
+        val retainedEntities = changeSet.toRetain.map { it.entity }
+        assertThat(createdEntities.first().name).isEqualTo("New Player")
+        assertThat(retainedEntities).hasSize(2)
+        assertThat(retainedEntities.map { it.name }).contains("Updated Player", "Same Player")
+        assertThat(retainedEntities.find { it.number == 10 }?.name)
             .isEqualTo("Updated Player") // 업데이트된 선수 확인
         assertThat(changeSet.toDelete.first().name).isEqualTo("Deleted Player")
     }
@@ -202,7 +204,7 @@ class MatchPlayerChangePlannerTest {
         val changeSet = MatchPlayerChangePlanner.planChanges(dtoPlayers, entityPlayers, mockUidGenerator, null, null)
 
         // then
-        val createdEntities = changeSet.toCreate
+        val createdEntities = changeSet.toCreate.map { it.entity }
         assertThat(createdEntities).hasSize(2)
 
         // UID가 없었던 엔티티는 새로운 UID를 받아야 함
@@ -234,6 +236,27 @@ class MatchPlayerChangePlannerTest {
     }
 
     // 테스트 헬퍼 메서드들
+    @Test
+    @DisplayName("생성 및 유지 계획은 엔티티와 그 엔티티에 매칭된 DTO를 짝으로 담습니다")
+    fun `toCreate와 toRetain은 DTO-엔티티 짝을 담는다`() {
+        // given: 이름이 같은 두 선수(다른 apiId)와, 그중 한 명의 기존 엔티티
+        val homeItalo = createMockPlayerDto(apiId = 301229L, name = "Italo")
+        val awayItalo = createMockPlayerDto(apiId = 410229L, name = "Italo")
+        val existingHomeItalo = createMockMatchPlayerEntity(apiId = 301229L, name = "Italo")
+        val dtoPlayers = mapOf("mp_id_301229" to homeItalo, "mp_id_410229" to awayItalo)
+        val entityPlayers = mapOf("mp_id_301229" to existingHomeItalo)
+
+        // when
+        val changeSet = MatchPlayerChangePlanner.planChanges(dtoPlayers, entityPlayers, createMockUidGenerator(), null, null)
+
+        // then
+        assertThat(changeSet.toRetain).hasSize(1)
+        assertThat(changeSet.toRetain.single().dto).isSameAs(homeItalo)
+        assertThat(changeSet.toRetain.single().entity).isSameAs(existingHomeItalo)
+        assertThat(changeSet.toCreate).hasSize(1)
+        assertThat(changeSet.toCreate.single().dto).isSameAs(awayItalo)
+    }
+
     private fun createMockPlayerDto(
         apiId: Long? = 123L,
         name: String = "Test Player",

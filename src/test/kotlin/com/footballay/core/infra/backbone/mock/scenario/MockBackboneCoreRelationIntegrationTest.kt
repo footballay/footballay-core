@@ -1,6 +1,8 @@
 package com.footballay.core.infra.backbone.mock.scenario
 
 import com.footballay.core.common.result.DomainResult
+import com.footballay.core.infra.persistence.core.entity.LeagueCoreLocalization
+import com.footballay.core.infra.persistence.core.entity.TeamCoreLocalization
 import com.footballay.core.infra.persistence.core.repository.FixtureCoreRepository
 import com.footballay.core.infra.persistence.core.repository.LeagueCoreRepository
 import com.footballay.core.infra.persistence.core.repository.LeagueSeasonCoreRepository
@@ -9,6 +11,7 @@ import com.footballay.core.infra.persistence.core.repository.TeamCoreRepository
 import com.footballay.core.infra.persistence.mockbackbone.repository.MockBackboneFixtureRepository
 import com.footballay.core.infra.persistence.mockbackbone.repository.MockBackboneLeagueRepository
 import com.footballay.core.infra.persistence.mockbackbone.repository.MockBackboneTeamRepository
+import com.footballay.core.localization.SupportedLocale
 import jakarta.persistence.EntityManager
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -51,7 +54,7 @@ class MockBackboneCoreRelationIntegrationTest {
     private lateinit var entityManager: EntityManager
 
     @Test
-    fun `mock scenario creates core marker and league team relations then deletes them together`() {
+    fun `mock scenario deletes core relations and localizations together`() {
         val created =
             scenarioService
                 .createScenario(
@@ -109,6 +112,11 @@ class MockBackboneCoreRelationIntegrationTest {
         assertThat(readFixtures.map { it.uid }).containsExactly(created.fixtureCoreUid)
         assertThat(readFixtures.single().homeTeam?.uid).isEqualTo(created.homeTeamCoreUid)
         assertThat(readFixtures.single().awayTeam?.uid).isEqualTo(created.awayTeamCoreUid)
+
+        entityManager.persist(LeagueCoreLocalization(leagueCore = mockLeague.league, locale = SupportedLocale.KO, name = "테스트 리그"))
+        entityManager.persist(TeamCoreLocalization(teamCore = mockHomeTeam.team, locale = SupportedLocale.KO, name = "테스트 홈 팀"))
+        entityManager.persist(TeamCoreLocalization(teamCore = mockAwayTeam.team, locale = SupportedLocale.EN, name = "Test Away Team"))
+        entityManager.flush()
 
         val deleted = scenarioService.deleteScenarioByFixtureUid(created.fixtureCoreUid).successValue()
         assertThat(deleted.scenarioUid).isEqualTo(created.scenarioUid)

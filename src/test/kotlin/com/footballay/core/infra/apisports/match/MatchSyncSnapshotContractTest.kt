@@ -442,7 +442,7 @@ class MatchSyncSnapshotContractTest {
         val result = sync(broken)
 
         // then
-        assertThat(result).isInstanceOf(MatchDataSyncResult.Error::class.java)
+        assertErrorCarriesDbCause(result)
         assertThat(dbState()).isEqualTo(before)
 
         assertSuccess(sync(baseSnapshot()))
@@ -464,7 +464,7 @@ class MatchSyncSnapshotContractTest {
         val result = sync(broken)
 
         // then
-        assertThat(result).isInstanceOf(MatchDataSyncResult.Error::class.java)
+        assertErrorCarriesDbCause(result)
         assertThat(dbState()).isEqualTo(before)
 
         assertSuccess(sync(baseSnapshot()))
@@ -478,7 +478,7 @@ class MatchSyncSnapshotContractTest {
         val result = sync(baseSnapshot().copy(homeBallPossession = TOO_LONG))
 
         // then
-        assertThat(result).isInstanceOf(MatchDataSyncResult.Error::class.java)
+        assertErrorCarriesDbCause(result)
         val state = dbState()
         assertThat(state.players).isEmpty()
         assertThat(state.events).isEmpty()
@@ -556,6 +556,14 @@ class MatchSyncSnapshotContractTest {
             playerApiSportsSyncer.syncPlayersOfTeam(teamId, dtos)
         }
         return facade.syncFixtureMatchEntities(FullMatchSyncDto.of(response))
+    }
+
+    /** 실패 결과가 커밋 시점의 UnexpectedRollbackException이 아니라 실제 DB 오류를 담고 있는지 확인한다. */
+    private fun assertErrorCarriesDbCause(result: MatchDataSyncResult) {
+        assertThat(result).isInstanceOf(MatchDataSyncResult.Error::class.java)
+        assertThat((result as MatchDataSyncResult.Error).message)
+            .contains("could not execute statement")
+            .doesNotContain("rollback-only")
     }
 
     private fun assertSuccess(result: MatchDataSyncResult) {

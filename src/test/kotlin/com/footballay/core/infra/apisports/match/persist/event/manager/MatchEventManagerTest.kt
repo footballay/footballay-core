@@ -13,7 +13,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertDoesNotThrow
+import org.junit.jupiter.api.assertThrows
 
 /**
  * MatchEventManager 테스트
@@ -158,9 +158,11 @@ class MatchEventManagerTest {
     }
 
     @Test
-    @DisplayName("저장 실패 시 빈 이벤트로 대체합니다")
-    fun `processMatchEvents_should_create_empty_events_on_save_failure`() {
+    @DisplayName("저장에 실패하면 원래 예외를 그대로 던지고, 번들의 이벤트를 대체 이벤트로 바꾸지 않습니다")
+    fun `processMatchEvents_should_propagate_save_failure_without_substitute_events`() {
         // given
+        val existingEvents = listOf(createMockMatchEvent(sequence = 0))
+        entityBundle.allEvents = existingEvents
         val eventDto =
             MatchEventPlanDto(
                 events =
@@ -169,23 +171,15 @@ class MatchEventManagerTest {
                         createMockEventDto(sequence = 1),
                     ),
             )
-        every { matchEventRepository.saveAll(any<List<ApiSportsMatchEvent>>()) } throws
-            RuntimeException("Database error")
+        val failure = RuntimeException("Database error")
+        every { matchEventRepository.saveAll(any<List<ApiSportsMatchEvent>>()) } throws failure
 
         // when
-        val result = matchEventManager.processMatchEvents(eventDto, entityBundle)
+        val thrown = assertThrows<RuntimeException> { matchEventManager.processMatchEvents(eventDto, entityBundle) }
 
-        // then
-        assertThat(result.totalEvents).isEqualTo(2)
-        assertThat(result.createdCount).isEqualTo(2)
-        assertThat(result.savedEvents).allSatisfy { event ->
-            assertThat(event.eventType).isEqualTo("UNKNOWN")
-            assertThat(event.detail).isEqualTo("Failed to process event")
-            assertThat(event.comments).isEqualTo("Event processing failed")
-            assertThat(event.player).isNull()
-            assertThat(event.assist).isNull()
-            assertThat(event.elapsedTime).isEqualTo(0)
-        }
+        // then: 트랜잭션은 롤백되므로 대체 이벤트(UNKNOWN)를 만들지 않고, 실제 원인을 호출자에게 전달한다
+        assertThat(thrown).isSameAs(failure)
+        assertThat(entityBundle.allEvents).isSameAs(existingEvents)
     }
 
     @Test
@@ -240,23 +234,6 @@ class MatchEventManagerTest {
         assertThat(result.createdCount).isEqualTo(0)
         assertThat(result.retainedCount).isEqualTo(0)
         assertThat(result.deletedCount).isEqualTo(1)
-    }
-
-    @Test
-    @DisplayName("저장시 예외가 발생하더라도 예외가 바깥으로 던져지지 않습니다")
-    fun `processMatchEvents_should_propagate_exceptions`() {
-        // given
-        val eventDto =
-            MatchEventPlanDto(
-                events = listOf(createMockEventDto(sequence = 0)),
-            )
-        every { matchEventRepository.saveAll(any<List<ApiSportsMatchEvent>>()) } throws
-            RuntimeException("Critical error")
-
-        // when & then
-        assertDoesNotThrow {
-            matchEventManager.processMatchEvents(eventDto, entityBundle)
-        }
     }
 
     // Helper methods

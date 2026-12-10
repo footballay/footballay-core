@@ -27,7 +27,8 @@ import com.footballay.core.infra.persistence.apisports.entity.live.ApiSportsMatc
  * - [ApiSportsMatchPlayer]
  *
  * **에러 처리:**
- * 개별 이벤트 실패 시 빈 이벤트(UNKNOWN)로 대체하여 다른 이벤트에 영향 없도록 격리합니다.
+ * 저장 중 예외는 잡지 않고 던집니다. 이벤트 하나라도 저장에 실패하면 그 동기화 전체가 롤백되고,
+ * 다음 동기화가 이전 상태에서 스냅샷을 다시 반영합니다.
  */
 @Component
 class MatchEventManager(
@@ -117,56 +118,32 @@ class MatchEventManager(
         }
     }
 
-    /** 변경사항을 데이터베이스에 저장합니다. (실패 시 빈 이벤트로 대체) */
+    /**
+     * 변경사항을 데이터베이스에 저장합니다.
+     *
+     * 저장 중 예외는 잡지 않습니다. 예외가 repository를 지나면 트랜잭션이 rollback-only가 되어 어차피 커밋할 수 없으므로,
+     * 그대로 던져 동기화 전체를 실패시키고 실제 원인이 호출자에게 전달되게 합니다.
+     */
     private fun persistEventChanges(
         changeSet: MatchEventChangeSet,
         fixture: FixtureApiSports,
     ): List<ApiSportsMatchEvent> {
-        val allEvents = mutableListOf<ApiSportsMatchEvent>()
-
-        try {
-            // 1. 삭제 처리 - orphan 엔티티들을 먼저 삭제
-            if (changeSet.toDelete.isNotEmpty()) {
-                // events는 cascade=ALL이라, 컬렉션에 남아 있으면 flush 시 삭제가 취소된다
-                fixture.events.removeAll(changeSet.toDelete)
-                matchEventRepository.deleteAll(changeSet.toDelete)
-                log.info("Deleted {} MatchEvents", changeSet.toDelete.size)
-            }
-
-            // 2. 생성 및 유지 처리 - 새로운 이벤트 생성과 기존 이벤트 유지를 배치로 처리
-            if (changeSet.toCreate.isNotEmpty() || changeSet.toRetain.isNotEmpty()) {
-                val eventsToSave = changeSet.toCreate + changeSet.toRetain
-                val savedEvents = matchEventRepository.saveAll(eventsToSave)
-                allEvents.addAll(savedEvents)
-                log.info("Saved {} MatchEvents", savedEvents.size)
-            }
-        } catch (e: Exception) {
-            log.error("Error during event persistence, creating empty events for failed ones", e)
-            // 실패한 이벤트들을 빈 이벤트로 대체 - 다른 이벤트에 영향 없도록 격리
-            val failedEvents = changeSet.toCreate + changeSet.toRetain
-            val emptyEvents = createEmptyEventsForFailed(failedEvents)
-            allEvents.addAll(emptyEvents)
+        // 1. 삭제 처리 - orphan 엔티티들을 먼저 삭제
+        if (changeSet.toDelete.isNotEmpty()) {
+            // events는 cascade=ALL이라, 컬렉션에 남아 있으면 flush 시 삭제가 취소된다
+            fixture.events.removeAll(changeSet.toDelete)
+            matchEventRepository.deleteAll(changeSet.toDelete)
+            log.info("Deleted {} MatchEvents", changeSet.toDelete.size)
         }
 
-        return allEvents
+        // 2. 생성 및 유지 처리 - 새로운 이벤트 생성과 기존 이벤트 유지를 배치로 처리
+        if (changeSet.toCreate.isEmpty() && changeSet.toRetain.isEmpty()) {
+            return emptyList()
+        }
+        val savedEvents = matchEventRepository.saveAll(changeSet.toCreate + changeSet.toRetain)
+        log.info("Saved {} MatchEvents", savedEvents.size)
+        return savedEvents
     }
-
-    /** 실패한 이벤트를 빈 이벤트(UNKNOWN)로 대체합니다. */
-    private fun createEmptyEventsForFailed(failedEvents: List<ApiSportsMatchEvent>): List<ApiSportsMatchEvent> =
-        failedEvents.map { event ->
-            ApiSportsMatchEvent(
-                fixtureApi = event.fixtureApi,
-                matchTeam = null,
-                player = null,
-                assist = null,
-                sequence = event.sequence,
-                elapsedTime = 0,
-                extraTime = null,
-                eventType = "UNKNOWN",
-                detail = "Failed to process event",
-                comments = "Event processing failed",
-            )
-        }
 }
 
 /** MatchEvent 처리 결과 */

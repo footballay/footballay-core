@@ -21,6 +21,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.Mock
 import org.mockito.junit.jupiter.MockitoExtension
@@ -203,6 +204,28 @@ class MatchPlayerManagerTest {
 
         // then
         assertThat(referencesAtDelete).containsExactly(null, untouched, untouched, null)
+    }
+
+    @Test
+    @DisplayName("PlayerApiSports 일괄 조회가 실패하면 빈 연결로 대체하지 않고 원래 예외를 그대로 던집니다")
+    fun testPlayerApiSportsLookupFailurePropagates() {
+        // given
+        val context = MatchPlayerContext()
+        context.lineupMpDtoMap[createMpKey(123L, "New Player")] = createMockPlayerDto(apiId = 123L, name = "New Player")
+        val entityBundle = MatchEntityBundle.createEmpty().apply { this.homeTeam = mock<ApiSportsMatchTeam>() }
+        whenever(uidGenerator.generateUid()).thenReturn("mp_123")
+        val failure = IllegalStateException("lookup failed")
+        whenever(playerApiSportsRepository.findPlayerApiSportsByApiIdsWithPlayerCore(any())).thenThrow(failure)
+
+        // when
+        val thrown =
+            assertThrows<IllegalStateException> {
+                matchPlayerManager.processMatchTeamAndPlayers(context, MatchLineupPlanDto.EMPTY, entityBundle)
+            }
+
+        // then: repository를 지난 예외는 트랜잭션을 rollback-only로 만들므로, 연결 없는 선수를 저장하며 계속하지 않는다
+        assertThat(thrown).isSameAs(failure)
+        verify(matchPlayerRepository, never()).saveAll(any<List<ApiSportsMatchPlayer>>())
     }
 
     @Test

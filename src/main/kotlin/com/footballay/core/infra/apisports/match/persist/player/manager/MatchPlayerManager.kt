@@ -326,14 +326,11 @@ class MatchPlayerManager(
         // 2. 일괄 조회로 PlayerApiSports 가져오기
         val playerApiSportsMap =
             if (apiIds.isNotEmpty()) {
-                try {
-                    playerApiSportsRepository
-                        .findPlayerApiSportsByApiIdsWithPlayerCore(apiIds)
-                        .associateBy { it.apiId ?: -1L }
-                } catch (e: Exception) {
-                    log.warn("Failed to batch find PlayerApiSports for apiIds: {}", apiIds, e)
-                    emptyMap()
-                }
+                // 예외를 잡아 빈 맵으로 대체하지 않는다: repository를 지난 예외는 트랜잭션을 rollback-only로 만들어
+                // 어차피 커밋할 수 없고, 잡으면 실제 원인 대신 UnexpectedRollbackException만 남는다
+                playerApiSportsRepository
+                    .findPlayerApiSportsByApiIdsWithPlayerCore(apiIds)
+                    .associateBy { it.apiId ?: -1L }
             } else {
                 emptyMap()
             }

@@ -246,6 +246,7 @@ class MatchPlayerManager(
                 !players.any { it.matchPlayerUid == existingPlayer.matchPlayerUid }
             }
         if (toDelete.isNotEmpty()) {
+            detachEventsFrom(toDelete, entityBundle)
             deleteLoadedStatsOf(toDelete, entityBundle)
             // players는 cascade=ALL이라, 컬렉션에 남아 있으면 flush 시 삭제가 취소된다
             toDelete.forEach { it.matchTeam?.players?.remove(it) }
@@ -267,9 +268,40 @@ class MatchPlayerManager(
     }
 
     /**
+     * 삭제 대상 선수를 가리키는 이벤트의 선수, 어시스트 연결을 끊습니다.
+     *
+     * 이벤트는 이 단계 이후의 이벤트 단계에서 스냅샷 기준으로 다시 연결되거나 삭제됩니다.
+     * 그 전까지 이벤트가 삭제된 선수를 가리키고 있으면, 다음 flush(이 단계의 JPQL 조회가 일으키는 auto flush 포함)에서
+     * `TransientObjectException`이 발생하고 트랜잭션 전체가 롤백됩니다.
+     *
+     * 경기의 이벤트는 모두 [MatchEntityBundle.allEvents]에 로드되어 있으므로, DB에 이 선수들을 가리키는 다른 이벤트 행은 없습니다.
+     */
+    private fun detachEventsFrom(
+        toDelete: List<ApiSportsMatchPlayer>,
+        entityBundle: MatchEntityBundle,
+    ) {
+        val deletedUids = toDelete.map { it.matchPlayerUid }.toSet()
+        var detached = 0
+        entityBundle.allEvents.forEach { event ->
+            if (event.player?.matchPlayerUid in deletedUids) {
+                event.player = null
+                detached++
+            }
+            if (event.assist?.matchPlayerUid in deletedUids) {
+                event.assist = null
+                detached++
+            }
+        }
+        if (detached > 0) {
+            log.info("Detached {} event references to deleted MatchPlayers", detached)
+        }
+    }
+
+    /**
      * 삭제 대상 선수의 로드된 PlayerStatistics를 선수보다 먼저 삭제합니다.
      *
-     * 선수를 삭제할 때는 영속성 컨텍스트에 선수와의 연관관계가 잔존하지 않도록 양쪽을 모두 제거합니다.
+     * 선수를 삭제할 때는 영속성 컨텍스트에 선수와의 연관관계가 잔존하지 않도록 모두 제거합니다.
+     * - 이벤트 쪽: [detachEventsFrom]에서 연결을 끊습니다.
      * - 팀 쪽: `ApiSportsMatchTeam.players`(cascade=ALL) 컬렉션에서 제거합니다. 남아 있으면 flush 시 삭제가 취소됩니다.
      * - 통계 쪽: 선수를 참조하는 통계 엔티티를 삭제합니다. 남아 있으면 flush 시 `TransientObjectException`이 발생합니다.
      *

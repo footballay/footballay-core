@@ -11,6 +11,8 @@ import com.footballay.core.infra.apisports.backbone.extractor.ApiSportsFixturePl
 import com.footballay.core.infra.apisports.backbone.sync.player.PlayerApiSportsSyncer
 import com.footballay.core.infra.apisports.shared.fetch.impl.ApiSportsV3MockFetcher
 import com.footballay.core.infra.dispatcher.match.MatchDataSyncResult
+import com.footballay.core.infra.persistence.apisports.entity.live.ApiSportsMatchPlayer
+import com.footballay.core.infra.persistence.apisports.entity.live.ApiSportsMatchTeam
 import jakarta.persistence.EntityManager
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
@@ -299,6 +301,125 @@ class MatchSyncSnapshotContractTest {
         assertThat(first.player(301229).number).isEqualTo(5)
         assertThat(first.player(410229).teamApiId).isEqualTo(AWAY)
         assertThat(first.player(410229).number).isEqualTo(95)
+    }
+
+    // ---------------------------------------------------------------------
+    // 이벤트가 참조하던 선수의 삭제
+    // 선수는 선수 단계에서, 이벤트는 그 다음 이벤트 단계에서 정리된다. 선수를 지울 때 이벤트가 아직 그 선수를 가리키고 있어도
+    // 동기화가 실패하면 안 된다.
+    // ---------------------------------------------------------------------
+
+    @Test
+    @DisplayName("선수와 그 선수를 참조하던 이벤트가 함께 스냅샷에서 사라지면 둘 다 삭제되고 나머지는 유지된다")
+    fun removedPlayerWithRemovedEventIsDeleted() {
+        // given: Away Sub(203)의 카드가 마지막 이벤트로 있음
+        val withCard =
+            baseSnapshot().copy(
+                events = baseSnapshot().events + SnapEvent(AWAY, 203, "Away Sub", type = "Card", detail = "Yellow Card", elapsed = 70),
+            )
+        assertSuccess(sync(withCard))
+        val before = dbState()
+        val removedUid = before.uidOf(203)
+        assertThat(before.events[3].playerUid).isEqualTo(removedUid)
+
+        // when: 203과 그 카드가 함께 사라짐 (카드 취소 후 선수 정보 정정 등)
+        val result = sync(baseSnapshot().copy(away = baseSnapshot().away.filterNot { it.id == 203L }))
+
+        // then
+        assertSuccess(result)
+        val after = dbState()
+        assertThat(after.players).isEqualTo(before.players.filterNot { it.uid == removedUid })
+        assertThat(after.stats).isEqualTo(before.stats.filterNot { it.playerUid == removedUid })
+        assertThat(after.events).isEqualTo(before.events.take(3))
+    }
+
+    @Test
+    @DisplayName("유지되는 이벤트의 선수가 새 선수로 바뀌고 기존 선수가 사라지면, 같은 이벤트 행이 새 선수를 가리키고 기존 선수는 삭제된다")
+    fun retainedEventMovesToNewPlayerWhenOldPlayerIsRemoved() {
+        // given
+        assertSuccess(sync(baseSnapshot()))
+        val before = dbState()
+        val replacedUid = before.uidOf(202)
+
+        // when: Away Midfielder(202)가 응답에서 Away Replacement(205)로 바뀌고, 1번 이벤트(카드)도 205를 가리킴
+        val replaced =
+            baseSnapshot().copy(
+                away =
+                    baseSnapshot().away.map {
+                        if (it.id == 202L) SnapPlayer(id = 205, name = "Away Replacement", number = 18, pos = "M", starter = true) else it
+                    },
+                events =
+                    baseSnapshot().events.mapIndexed { i, e ->
+                        if (i == 1) e.copy(playerId = 205, playerName = "Away Replacement") else e
+                    },
+            )
+        val result = sync(replaced)
+
+        // then
+        assertSuccess(result)
+        val after = dbState()
+        val newPlayer = after.player(205)
+        assertThat(newPlayer.name).isEqualTo("Away Replacement")
+        assertThat(newPlayer.teamApiId).isEqualTo(AWAY)
+        assertThat(after.players.map { it.uid }).doesNotContain(replacedUid)
+        assertThat(after.players.filterNot { it.uid == newPlayer.uid }).isEqualTo(before.players.filterNot { it.uid == replacedUid })
+        assertThat(after.stats.map { it.playerUid }).doesNotContain(replacedUid).contains(newPlayer.uid)
+
+        assertThat(after.events[1].id).isEqualTo(before.events[1].id)
+        assertThat(after.events[1].playerUid).isEqualTo(newPlayer.uid)
+        assertThat(after.events[0]).isEqualTo(before.events[0])
+        assertThat(after.events[2]).isEqualTo(before.events[2])
+    }
+
+    @Test
+    @DisplayName("이벤트가 스냅샷에 없는 오래된 중복 선수 행을 가리키면, 그 행은 삭제되고 같은 이벤트 행이 스냅샷의 선수를 가리킨다")
+    fun eventPointingToStaleDuplicateIsRepointed() {
+        // given: 이전 버그로 남은 중복 행처럼, PlayerApiSports 연결 없이 같은 이름의 'Away Midfielder' 행이 있고 카드가 그 행을 가리킴
+        assertSuccess(sync(baseSnapshot()))
+        val clean = dbState()
+        insertStaleDuplicateReferencedByEvent(name = "Away Midfielder", eventSequence = 1)
+        val corrupted = dbState()
+        assertThat(corrupted.players).hasSize(clean.players.size + 1)
+        assertThat(corrupted.events[1].playerUid).isEqualTo(STALE_UID)
+
+        // when
+        val result = sync(baseSnapshot())
+
+        // then: 중복 행이 정리되고 DB가 깨끗한 상태와 같아진다
+        assertSuccess(result)
+        assertThat(dbState()).isEqualTo(clean)
+    }
+
+    /** 원정팀에 PlayerApiSports 연결이 없는 선수 행을 만들고, 주어진 순서의 이벤트가 그 행을 가리키게 한다. */
+    private fun insertStaleDuplicateReferencedByEvent(
+        name: String,
+        eventSequence: Int,
+    ) {
+        TransactionTemplate(transactionManager).executeWithoutResult {
+            val awayTeam =
+                em
+                    .createQuery(
+                        "SELECT mt FROM ApiSportsMatchTeam mt JOIN mt.teamApiSports tas WHERE tas.apiId = :apiId",
+                        ApiSportsMatchTeam::class.java,
+                    ).setParameter("apiId", AWAY)
+                    .singleResult
+            val stale =
+                ApiSportsMatchPlayer(
+                    matchPlayerUid = STALE_UID,
+                    name = name,
+                    position = "M",
+                    substitute = false,
+                    matchTeam = awayTeam,
+                )
+            em.persist(stale)
+            val updated =
+                em
+                    .createQuery("UPDATE ApiSportsMatchEvent e SET e.player = :player WHERE e.sequence = :sequence")
+                    .setParameter("player", stale)
+                    .setParameter("sequence", eventSequence)
+                    .executeUpdate()
+            check(updated == 1) { "expected one event at sequence $eventSequence, updated $updated" }
+        }
     }
 
     // ---------------------------------------------------------------------
@@ -639,5 +760,6 @@ class MatchSyncSnapshotContractTest {
         private const val HOME = 33L
         private const val AWAY = 42L
         private val TOO_LONG = "x".repeat(300)
+        private const val STALE_UID = "stale00duplicate"
     }
 }

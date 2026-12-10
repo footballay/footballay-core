@@ -5,8 +5,10 @@ import com.footballay.core.infra.apisports.match.plan.context.MatchEntityBundle
 import com.footballay.core.infra.apisports.match.plan.context.MatchPlayerContext
 import com.footballay.core.infra.apisports.match.plan.dto.MatchLineupPlanDto
 import com.footballay.core.infra.apisports.match.plan.dto.MatchPlayerDto
+import com.footballay.core.infra.persistence.apisports.entity.FixtureApiSports
 import com.footballay.core.infra.persistence.apisports.entity.PlayerApiSports
 import com.footballay.core.infra.persistence.apisports.entity.TeamApiSports
+import com.footballay.core.infra.persistence.apisports.entity.live.ApiSportsMatchEvent
 import com.footballay.core.infra.persistence.apisports.entity.live.ApiSportsMatchPlayer
 import com.footballay.core.infra.persistence.apisports.entity.live.ApiSportsMatchTeam
 import com.footballay.core.infra.persistence.apisports.entity.live.UniformColor
@@ -172,6 +174,35 @@ class MatchPlayerManagerTest {
         assertThat(result.deletedCount).isEqualTo(1)
         assertThat(result.totalPlayers).isEqualTo(0)
         verify(matchPlayerRepository).deleteAll(any<List<ApiSportsMatchPlayer>>())
+    }
+
+    @Test
+    @DisplayName("삭제할 MatchPlayer를 가리키는 이벤트의 선수, 어시스트 연결을 삭제 전에 끊고, 다른 선수를 가리키는 연결은 그대로 둡니다")
+    fun testDetachEventsBeforeDeletingMatchPlayer() {
+        // given
+        val context = MatchPlayerContext() // 빈 컨텍스트: 기존 선수는 모두 삭제 대상
+        val orphan = createMockMatchPlayerEntity(apiId = 123L, name = "Orphaned Player")
+        val untouched = createMockMatchPlayerEntity(apiId = 999L, name = "Other Player")
+        val goal = createMatchEvent(sequence = 0, player = orphan, assist = untouched)
+        val subst = createMatchEvent(sequence = 1, player = untouched, assist = orphan)
+        val entityBundle =
+            MatchEntityBundle.createEmpty().apply {
+                this.homeTeam = mock<ApiSportsMatchTeam>()
+                this.allMatchPlayers = mapOf(createMpKey(123L, orphan.name) to orphan)
+                this.allEvents = listOf(goal, subst)
+            }
+
+        // 삭제 시점에 이미 연결이 끊겨 있어야 한다 (남아 있으면 다음 flush에서 TransientObjectException)
+        var referencesAtDelete: List<ApiSportsMatchPlayer?>? = null
+        doAnswer { referencesAtDelete = listOf(goal.player, goal.assist, subst.player, subst.assist) }
+            .whenever(matchPlayerRepository)
+            .deleteAll(any<List<ApiSportsMatchPlayer>>())
+
+        // when
+        matchPlayerManager.processMatchTeamAndPlayers(context, MatchLineupPlanDto.EMPTY, entityBundle)
+
+        // then
+        assertThat(referencesAtDelete).containsExactly(null, untouched, untouched, null)
     }
 
     @Test
@@ -612,6 +643,20 @@ class MatchPlayerManagerTest {
             nonLineupPlayer = false,
             teamApiId = 1L,
             playerApiSportsInfo = null,
+        )
+
+    private fun createMatchEvent(
+        sequence: Int,
+        player: ApiSportsMatchPlayer?,
+        assist: ApiSportsMatchPlayer?,
+    ): ApiSportsMatchEvent =
+        ApiSportsMatchEvent(
+            fixtureApi = mock<FixtureApiSports>(),
+            player = player,
+            assist = assist,
+            sequence = sequence,
+            elapsedTime = 10,
+            eventType = "Goal",
         )
 
     private fun createMockMatchPlayerEntity(

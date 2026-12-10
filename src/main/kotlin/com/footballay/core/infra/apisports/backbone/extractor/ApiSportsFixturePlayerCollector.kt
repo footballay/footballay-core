@@ -2,6 +2,7 @@ package com.footballay.core.infra.apisports.backbone.extractor
 
 import com.footballay.core.infra.apisports.backbone.sync.player.PlayerApiSportsCreateDto
 import com.footballay.core.infra.apisports.match.ApiSportsFixtureSingle
+import com.footballay.core.infra.apisports.shared.ApiSportsPlayerIdNormalizer
 import com.footballay.core.logger
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
@@ -11,6 +12,8 @@ import org.springframework.transaction.annotation.Transactional
  *
  * Fixture의 라인업과 통계 데이터에서 선수 정보를 팀별로 추출합니다.
  * ApiId가 존재하는 선수만 추출하며, 라인업과 통계에서 중복을 제거합니다.
+ *
+ * 선수 id는 [ApiSportsPlayerIdNormalizer]로 해석합니다. 0 이하의 id는 id 없음(null)으로 봅니다.
  *
  * **주의:** ApiId가 null인 선수는 Core-Api 구조에 저장되지 않으며,
  * Match 데이터 동기화 시 별도로 처리됩니다.
@@ -75,7 +78,7 @@ class ApiSportsFixturePlayerCollector {
 
         return allLineupPlayers.map {
             PlayerApiSportsCreateDto(
-                apiId = it.player.id,
+                apiId = ApiSportsPlayerIdNormalizer.normalize(it.player.id),
                 name = it.player.name,
                 position = it.player.pos,
             )
@@ -92,13 +95,12 @@ class ApiSportsFixturePlayerCollector {
             .filter { it.team.id == teamApiId }
             .flatMap { teamStats ->
                 teamStats.players
-                    .filter { it.player.id == null || it.player.id !in lineupPlayerApiIds }
                     .map { player ->
                         PlayerApiSportsCreateDto(
-                            apiId = player.player.id,
+                            apiId = ApiSportsPlayerIdNormalizer.normalize(player.player.id),
                             name = player.player.name,
                         )
-                    }
+                    }.filter { it.apiId == null || it.apiId !in lineupPlayerApiIds }
             }
 
     private fun extractTeamApiId(

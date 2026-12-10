@@ -1,6 +1,7 @@
 package com.footballay.core.infra.apisports.match
 
 import java.time.OffsetDateTime
+import com.footballay.core.infra.apisports.shared.ApiSportsPlayerIdNormalizer
 
 /**
  * ApiSports Fixture Single 응답의 DTO 버전
@@ -376,8 +377,8 @@ data class FullMatchSyncDto(
                                     name = event.team.name,
                                     logo = event.team.logo,
                                 ),
-                            player = event.player?.let { EventDto.EventPlayerDto(it.id, it.name) },
-                            assist = event.assist?.let { EventDto.EventPlayerDto(it.id, it.name) },
+                            player = event.player?.let { EventDto.EventPlayerDto(ApiSportsPlayerIdNormalizer.normalize(it.id), it.name) },
+                            assist = event.assist?.let { EventDto.EventPlayerDto(ApiSportsPlayerIdNormalizer.normalize(it.id), it.name) },
                             type = event.type,
                             detail = event.detail,
                             comments = event.comments,
@@ -426,7 +427,7 @@ data class FullMatchSyncDto(
                                 lineup.startXI.map { player ->
                                     LineupDto.LineupPlayerDto(
                                         LineupDto.LineupPlayerDto.LineupPlayerDetailDto(
-                                            id = player.player.id,
+                                            id = ApiSportsPlayerIdNormalizer.normalize(player.player.id),
                                             name = player.player.name,
                                             number = player.player.number,
                                             pos = player.player.pos,
@@ -438,7 +439,7 @@ data class FullMatchSyncDto(
                                 lineup.substitutes.map { player ->
                                     LineupDto.LineupPlayerDto(
                                         LineupDto.LineupPlayerDto.LineupPlayerDetailDto(
-                                            id = player.player.id,
+                                            id = ApiSportsPlayerIdNormalizer.normalize(player.player.id),
                                             name = player.player.name,
                                             number = player.player.number,
                                             pos = player.player.pos,
@@ -494,7 +495,7 @@ data class FullMatchSyncDto(
                                     PlayerStatisticsDto.PlayerDetailDto(
                                         player =
                                             PlayerStatisticsDto.PlayerDetailDto.PlayerDetailInfoDto(
-                                                id = player.player.id,
+                                                id = ApiSportsPlayerIdNormalizer.normalize(player.player.id),
                                                 name = player.player.name,
                                                 photo = player.player.photo,
                                             ),

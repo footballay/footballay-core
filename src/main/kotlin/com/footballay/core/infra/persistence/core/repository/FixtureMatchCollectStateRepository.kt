@@ -15,12 +15,22 @@ interface FixtureMatchCollectStateRepository : JpaRepository<FixtureMatchCollect
     fun findByFixture_Uid(fixtureUid: String): FixtureMatchCollectState?
 
     @Query("SELECT s FROM FixtureMatchCollectState s JOIN FETCH s.fixture f WHERE f.uid IN :fixtureUids")
-    fun findAllByFixtureUids(@Param("fixtureUids") fixtureUids: Collection<String>): List<FixtureMatchCollectState>
+    fun findAllByFixtureUids(
+        @Param("fixtureUids") fixtureUids: Collection<String>,
+    ): List<FixtureMatchCollectState>
 
     fun existsByFixture_Uid(fixtureUid: String): Boolean
 
     /** 최근 경기 중심의 진행 상태와 전체 목록은 kickoff 순서로 페이지를 탐색합니다. */
-    @EntityGraph(attributePaths = ["fixture", "fixture.leagueSeason", "fixture.leagueSeason.league", "fixture.homeTeam", "fixture.awayTeam"])
+    @EntityGraph(
+        attributePaths = [
+            "fixture",
+            "fixture.leagueSeason",
+            "fixture.leagueSeason.league",
+            "fixture.homeTeam",
+            "fixture.awayTeam",
+        ],
+    )
     @Query(
         """
         SELECT s
@@ -104,6 +114,14 @@ interface FixtureMatchCollectStateRepository : JpaRepository<FixtureMatchCollect
         pageable: Pageable,
     ): Page<FixtureMatchCollectState>
 
-    @EntityGraph(attributePaths = ["fixture", "fixture.leagueSeason", "fixture.leagueSeason.league", "fixture.homeTeam", "fixture.awayTeam"])
+    @EntityGraph(
+        attributePaths = [
+            "fixture",
+            "fixture.leagueSeason",
+            "fixture.leagueSeason.league",
+            "fixture.homeTeam",
+            "fixture.awayTeam",
+        ],
+    )
     fun findAdminStateByFixture_Uid(fixtureUid: String): FixtureMatchCollectState?
 }

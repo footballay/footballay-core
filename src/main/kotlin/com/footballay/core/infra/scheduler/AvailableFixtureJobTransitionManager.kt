@@ -1,8 +1,8 @@
 package com.footballay.core.infra.scheduler
 
 import com.footballay.core.infra.dispatcher.match.MatchDataSyncResult
-import com.footballay.core.infra.scheduler.matchjob.MatchJobKeyFactory
 import com.footballay.core.infra.scheduler.matchjob.MatchJobIdentity
+import com.footballay.core.infra.scheduler.matchjob.MatchJobKeyFactory
 import com.footballay.core.infra.scheduler.matchjob.MatchJobOwner
 import com.footballay.core.logger
 import org.springframework.stereotype.Component
@@ -156,5 +156,6 @@ class AvailableFixtureJobTransitionManager(
      * naming이 현재 지원하는 방식과 다르다면 (예를 들어 legacy) null을 반환합니다.
      * 파싱에 실패하면 이전 `pre-match/live-match/post-match` group 으로 등록된 legacy job 으로 보고 fallback 경로를 사용합니다.
      */
-    private fun currentMatchJobIdentityOf(context: AvailableFixtureJobContext): MatchJobIdentity? = MatchJobKeyFactory.parseJobKey(context.jobKey)
+    private fun currentMatchJobIdentityOf(context: AvailableFixtureJobContext): MatchJobIdentity? =
+        MatchJobKeyFactory.parseJobKey(context.jobKey)
 }

@@ -35,8 +35,14 @@ class DefaultFixtureEtagHasherTest {
 
     @Test
     fun `hash - bytes 가 달라지면 hash 도 달라진다`() {
-        val firstBytes = """{"fixtureUid":"fixture-1","liveStatus":{"elapsed":77}}""".toByteArray(StandardCharsets.UTF_8)
-        val secondBytes = """{"fixtureUid":"fixture-1","liveStatus":{"elapsed":78}}""".toByteArray(StandardCharsets.UTF_8)
+        val firstBytes =
+            """{"fixtureUid":"fixture-1","liveStatus":{"elapsed":77}}""".toByteArray(
+                StandardCharsets.UTF_8,
+            )
+        val secondBytes =
+            """{"fixtureUid":"fixture-1","liveStatus":{"elapsed":78}}""".toByteArray(
+                StandardCharsets.UTF_8,
+            )
 
         val firstHash = hasher.hash(firstBytes)
         val secondHash = hasher.hash(secondBytes)

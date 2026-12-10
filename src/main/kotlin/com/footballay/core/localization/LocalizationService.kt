@@ -47,14 +47,20 @@ class LocalizationService(
             .findAllByCoreUidInAndLocaleIn(coreUids, locales)
             .map { it.toModel() }
 
-    fun findLeagueLocalization(coreUid: String, locale: SupportedLocale): CoreLocalizationModel? =
-        leagueLocalizationRepository.findByCoreUidAndLocale(coreUid, locale)?.toModel()
+    fun findLeagueLocalization(
+        coreUid: String,
+        locale: SupportedLocale,
+    ): CoreLocalizationModel? = leagueLocalizationRepository.findByCoreUidAndLocale(coreUid, locale)?.toModel()
 
-    fun findTeamLocalization(coreUid: String, locale: SupportedLocale): CoreLocalizationModel? =
-        teamLocalizationRepository.findByCoreUidAndLocale(coreUid, locale)?.toModel()
+    fun findTeamLocalization(
+        coreUid: String,
+        locale: SupportedLocale,
+    ): CoreLocalizationModel? = teamLocalizationRepository.findByCoreUidAndLocale(coreUid, locale)?.toModel()
 
-    fun findPlayerLocalization(coreUid: String, locale: SupportedLocale): CoreLocalizationModel? =
-        playerLocalizationRepository.findByCoreUidAndLocale(coreUid, locale)?.toModel()
+    fun findPlayerLocalization(
+        coreUid: String,
+        locale: SupportedLocale,
+    ): CoreLocalizationModel? = playerLocalizationRepository.findByCoreUidAndLocale(coreUid, locale)?.toModel()
 
     fun upsertLeagueLocalization(
         coreUid: String,
@@ -140,6 +146,8 @@ class LocalizationService(
     private fun success(localization: CoreLocalizationModel?): DomainResult<LocalizationUpsertResult, DomainFail> =
         DomainResult.Success(LocalizationUpsertResult(localization))
 
-    private fun notFound(type: String, uid: String): DomainResult<LocalizationUpsertResult, DomainFail> =
-        DomainResult.Fail(DomainFail.NotFound(type, uid))
+    private fun notFound(
+        type: String,
+        uid: String,
+    ): DomainResult<LocalizationUpsertResult, DomainFail> = DomainResult.Fail(DomainFail.NotFound(type, uid))
 }

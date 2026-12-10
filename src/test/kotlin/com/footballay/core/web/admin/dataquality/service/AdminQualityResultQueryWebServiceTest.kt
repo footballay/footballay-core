@@ -181,44 +181,45 @@ class AdminQualityResultQueryWebServiceTest {
             rawResponseDownloadUrlGenerator = rawResponseDownloadUrlGenerator,
         )
 
-    private fun document(evidence: QualityIssueEvidenceDocument? = QualityIssueEvidenceDocument(mapOf("timezone" to null))) =
-        QualityResultDocument(
-            id = "result-1",
-            rawEventId = "raw-event-1",
-            provider = FootballDataProvider.API_SPORTS,
-            endpointKey = "fixtureSingle",
-            parameters = listOf(QualityResultParameterDocument(name = "fixtureId", value = "1208397")),
-            canonicalHash = "hash",
-            rawJsonObjectKey = "data-quality/raw/object.json.gz",
-            collectedAt = Instant.parse("2026-07-07T12:00:00Z"),
-            checkedAt = Instant.parse("2026-07-07T12:01:32Z"),
-            inspectionVersion = 1,
-            hasIssue = true,
-            issueCount = 1,
-            maxSeverity = DataQualityMaxSeverity.WARN,
-            checkStatus = DataQualityCheckStatus.NEED_CHECK,
-            issues =
-                listOf(
-                    QualityIssueDocument(
-                        issueInstanceId = "issue-1",
-                        suggestedTypeCode = "UNEXPECTED_NULL",
-                        confirmedTypeCode = null,
-                        inspectionCode = "APISPORTS:FIXTURE_SINGLE:FIXTURE:TIMEZONE_NULL",
-                        checkStatus = DataQualityIssueCheckStatus.NEED_CHECK,
-                        severity = DataQualityIssueSeverity.WARN,
-                        title = "Fixture timezone is null",
-                        responseLocation =
-                            QualityIssueResponseLocationDocument(
-                                section = "fixture",
-                                path = "$.response[0].fixture.timezone",
-                            ),
-                        evidence = evidence,
-                        createdAt = Instant.parse("2026-07-07T12:01:32Z"),
-                        updatedAt = Instant.parse("2026-07-07T12:01:32Z"),
-                    ),
+    private fun document(
+        evidence: QualityIssueEvidenceDocument? = QualityIssueEvidenceDocument(mapOf("timezone" to null)),
+    ) = QualityResultDocument(
+        id = "result-1",
+        rawEventId = "raw-event-1",
+        provider = FootballDataProvider.API_SPORTS,
+        endpointKey = "fixtureSingle",
+        parameters = listOf(QualityResultParameterDocument(name = "fixtureId", value = "1208397")),
+        canonicalHash = "hash",
+        rawJsonObjectKey = "data-quality/raw/object.json.gz",
+        collectedAt = Instant.parse("2026-07-07T12:00:00Z"),
+        checkedAt = Instant.parse("2026-07-07T12:01:32Z"),
+        inspectionVersion = 1,
+        hasIssue = true,
+        issueCount = 1,
+        maxSeverity = DataQualityMaxSeverity.WARN,
+        checkStatus = DataQualityCheckStatus.NEED_CHECK,
+        issues =
+            listOf(
+                QualityIssueDocument(
+                    issueInstanceId = "issue-1",
+                    suggestedTypeCode = "UNEXPECTED_NULL",
+                    confirmedTypeCode = null,
+                    inspectionCode = "APISPORTS:FIXTURE_SINGLE:FIXTURE:TIMEZONE_NULL",
+                    checkStatus = DataQualityIssueCheckStatus.NEED_CHECK,
+                    severity = DataQualityIssueSeverity.WARN,
+                    title = "Fixture timezone is null",
+                    responseLocation =
+                        QualityIssueResponseLocationDocument(
+                            section = "fixture",
+                            path = "$.response[0].fixture.timezone",
+                        ),
+                    evidence = evidence,
+                    createdAt = Instant.parse("2026-07-07T12:01:32Z"),
+                    updatedAt = Instant.parse("2026-07-07T12:01:32Z"),
                 ),
-            archive = QualityResultArchiveDocument(),
-            createdAt = Instant.parse("2026-07-07T12:01:32Z"),
-            updatedAt = Instant.parse("2026-07-07T12:01:32Z"),
-        )
+            ),
+        archive = QualityResultArchiveDocument(),
+        createdAt = Instant.parse("2026-07-07T12:01:32Z"),
+        updatedAt = Instant.parse("2026-07-07T12:01:32Z"),
+    )
 }

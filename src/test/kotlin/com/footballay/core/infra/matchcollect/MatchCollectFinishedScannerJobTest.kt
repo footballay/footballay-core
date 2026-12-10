@@ -20,7 +20,9 @@ class MatchCollectFinishedScannerJobTest {
 
     @Test
     fun `scanner job은 동시 실행을 허용하지 않는다`() {
-        assertThat(MatchCollectFinishedScannerJob::class.java.getAnnotation(DisallowConcurrentExecution::class.java)).isNotNull()
+        assertThat(
+            MatchCollectFinishedScannerJob::class.java.getAnnotation(DisallowConcurrentExecution::class.java),
+        ).isNotNull()
     }
 
     @Test

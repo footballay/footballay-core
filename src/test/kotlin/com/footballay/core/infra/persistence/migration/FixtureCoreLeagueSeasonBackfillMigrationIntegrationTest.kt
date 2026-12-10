@@ -27,15 +27,20 @@ class FixtureCoreLeagueSeasonBackfillMigrationIntegrationTest {
 
             flyway(schema).target("12").load().migrate()
 
-            assertThat(connection.queryLong("SELECT COUNT(*) FROM fixture_core WHERE league_season_id IS NULL")).isZero()
-            val fixtureId = connection.queryLong(
-                """
-                INSERT INTO fixture_core (uid, league_season_id, finished, available, auto_generated)
-                VALUES ('fixture-${UUID.randomUUID()}', ${binding.coreSeasonId}, false, false, true)
-                RETURNING id
-                """.trimIndent(),
-            )
-            assertThat(connection.queryNullableLong("SELECT league_id FROM fixture_core WHERE id = $fixtureId")).isNull()
+            assertThat(
+                connection.queryLong("SELECT COUNT(*) FROM fixture_core WHERE league_season_id IS NULL"),
+            ).isZero()
+            val fixtureId =
+                connection.queryLong(
+                    """
+                    INSERT INTO fixture_core (uid, league_season_id, finished, available, auto_generated)
+                    VALUES ('fixture-${UUID.randomUUID()}', ${binding.coreSeasonId}, false, false, true)
+                    RETURNING id
+                    """.trimIndent(),
+                )
+            assertThat(
+                connection.queryNullableLong("SELECT league_id FROM fixture_core WHERE id = $fixtureId"),
+            ).isNull()
             assertThatThrownBy { connection.insertFixture(leagueId = binding.leagueId) }
                 .isInstanceOf(SQLException::class.java)
                 .hasMessageContaining("league_season_id")
@@ -51,7 +56,9 @@ class FixtureCoreLeagueSeasonBackfillMigrationIntegrationTest {
 
             assertThatThrownBy { flyway(schema).target("12").load().migrate() }
                 .hasStackTraceContaining("league_season_id")
-            assertThat(connection.queryNullableLong("SELECT league_season_id FROM fixture_core WHERE id = $fixtureId")).isNull()
+            assertThat(
+                connection.queryNullableLong("SELECT league_season_id FROM fixture_core WHERE id = $fixtureId"),
+            ).isNull()
         }
     }
 
@@ -66,26 +73,33 @@ class FixtureCoreLeagueSeasonBackfillMigrationIntegrationTest {
 
             assertThat(connection.queryLong("SELECT league_season_id FROM fixture_core WHERE id = $fixtureId"))
                 .isEqualTo(binding.coreSeasonId)
-            assertThat(connection.queryLong(
-                "SELECT COUNT(*) FROM information_schema.columns " +
-                    "WHERE table_schema = '$schema' AND table_name = 'fixture_core' AND column_name = 'league_id'",
-            )).isZero()
-            assertThat(connection.queryLong(
-                "SELECT COUNT(*) FROM pg_constraint " +
-                    "WHERE connamespace = '$schema'::regnamespace AND conname = 'fk_fixture_core_on_league'",
-            )).isZero()
-            assertThat(connection.queryLong(
-                "SELECT COUNT(*) FROM pg_indexes " +
-                    "WHERE schemaname = '$schema' AND indexname = 'idx_fixture_core_match_collect_scan'",
-            )).isZero()
+            assertThat(
+                connection.queryLong(
+                    "SELECT COUNT(*) FROM information_schema.columns " +
+                        "WHERE table_schema = '$schema' AND table_name = 'fixture_core' AND column_name = 'league_id'",
+                ),
+            ).isZero()
+            assertThat(
+                connection.queryLong(
+                    "SELECT COUNT(*) FROM pg_constraint " +
+                        "WHERE connamespace = '$schema'::regnamespace AND conname = 'fk_fixture_core_on_league'",
+                ),
+            ).isZero()
+            assertThat(
+                connection.queryLong(
+                    "SELECT COUNT(*) FROM pg_indexes " +
+                        "WHERE schemaname = '$schema' AND indexname = 'idx_fixture_core_match_collect_scan'",
+                ),
+            ).isZero()
 
-            val newFixtureId = connection.queryLong(
-                """
-                INSERT INTO fixture_core (uid, league_season_id, finished, available, auto_generated)
-                VALUES ('fixture-${UUID.randomUUID()}', ${binding.coreSeasonId}, false, false, true)
-                RETURNING id
-                """.trimIndent(),
-            )
+            val newFixtureId =
+                connection.queryLong(
+                    """
+                    INSERT INTO fixture_core (uid, league_season_id, finished, available, auto_generated)
+                    VALUES ('fixture-${UUID.randomUUID()}', ${binding.coreSeasonId}, false, false, true)
+                    RETURNING id
+                    """.trimIndent(),
+                )
             assertThat(connection.queryLong("SELECT league_season_id FROM fixture_core WHERE id = $newFixtureId"))
                 .isEqualTo(binding.coreSeasonId)
         }
@@ -128,7 +142,9 @@ class FixtureCoreLeagueSeasonBackfillMigrationIntegrationTest {
 
             assertMigrationFails(schema, "have no valid provider/core-season binding")
 
-            assertThat(connection.queryNullableLong("SELECT league_season_id FROM fixture_core WHERE id = $fixtureId")).isNull()
+            assertThat(
+                connection.queryNullableLong("SELECT league_season_id FROM fixture_core WHERE id = $fixtureId"),
+            ).isNull()
         }
     }
 
@@ -149,7 +165,9 @@ class FixtureCoreLeagueSeasonBackfillMigrationIntegrationTest {
 
             assertMigrationFails(schema, "have no valid provider/core-season binding")
 
-            assertThat(connection.queryNullableLong("SELECT league_season_id FROM fixture_core WHERE id = $fixtureId")).isNull()
+            assertThat(
+                connection.queryNullableLong("SELECT league_season_id FROM fixture_core WHERE id = $fixtureId"),
+            ).isNull()
         }
     }
 
@@ -163,7 +181,9 @@ class FixtureCoreLeagueSeasonBackfillMigrationIntegrationTest {
 
             assertMigrationFails(schema, "have no valid provider/core-season binding")
 
-            assertThat(connection.queryNullableLong("SELECT league_season_id FROM fixture_core WHERE id = $fixtureId")).isNull()
+            assertThat(
+                connection.queryNullableLong("SELECT league_season_id FROM fixture_core WHERE id = $fixtureId"),
+            ).isNull()
         }
     }
 
@@ -171,11 +191,12 @@ class FixtureCoreLeagueSeasonBackfillMigrationIntegrationTest {
     fun `multiple provider rows with different valid core seasons fail as ambiguous`() {
         inMigratedSchema { connection, schema ->
             val firstBinding = connection.createSeasonBinding(seasonYear = 2025)
-            val secondBinding = connection.createSeasonBinding(
-                leagueId = firstBinding.leagueId,
-                leagueApiSportsId = firstBinding.leagueApiSportsId,
-                seasonYear = 2026,
-            )
+            val secondBinding =
+                connection.createSeasonBinding(
+                    leagueId = firstBinding.leagueId,
+                    leagueApiSportsId = firstBinding.leagueApiSportsId,
+                    seasonYear = 2026,
+                )
             val fixtureId = connection.insertFixture(leagueId = firstBinding.leagueId)
             connection.execute("ALTER TABLE fixture_api_sports DROP CONSTRAINT uc_fixtureapisports_fixture_core")
             connection.insertProviderFixture(fixtureId = fixtureId, seasonId = firstBinding.coreSeasonId)
@@ -183,7 +204,9 @@ class FixtureCoreLeagueSeasonBackfillMigrationIntegrationTest {
 
             assertMigrationFails(schema, "have ambiguous core-season candidates")
 
-            assertThat(connection.queryNullableLong("SELECT league_season_id FROM fixture_core WHERE id = $fixtureId")).isNull()
+            assertThat(
+                connection.queryNullableLong("SELECT league_season_id FROM fixture_core WHERE id = $fixtureId"),
+            ).isNull()
         }
     }
 
@@ -207,12 +230,17 @@ class FixtureCoreLeagueSeasonBackfillMigrationIntegrationTest {
     fun `existing fixture season that conflicts with its provider binding fails without overwrite`() {
         inMigratedSchema { connection, schema ->
             val firstBinding = connection.createSeasonBinding(seasonYear = 2025)
-            val secondBinding = connection.createSeasonBinding(
-                leagueId = firstBinding.leagueId,
-                leagueApiSportsId = firstBinding.leagueApiSportsId,
-                seasonYear = 2026,
-            )
-            val fixtureId = connection.insertFixture(leagueId = firstBinding.leagueId, leagueSeasonId = firstBinding.coreSeasonId)
+            val secondBinding =
+                connection.createSeasonBinding(
+                    leagueId = firstBinding.leagueId,
+                    leagueApiSportsId = firstBinding.leagueApiSportsId,
+                    seasonYear = 2026,
+                )
+            val fixtureId =
+                connection.insertFixture(
+                    leagueId = firstBinding.leagueId,
+                    leagueSeasonId = firstBinding.coreSeasonId,
+                )
             connection.insertProviderFixture(fixtureId = fixtureId, seasonId = secondBinding.coreSeasonId)
 
             assertMigrationFails(schema, "have conflicting existing/provider season bindings")
@@ -242,7 +270,10 @@ class FixtureCoreLeagueSeasonBackfillMigrationIntegrationTest {
         flyway(schema).target("10").load().migrate()
     }
 
-    private fun assertMigrationFails(schema: String, expectedMessage: String) {
+    private fun assertMigrationFails(
+        schema: String,
+        expectedMessage: String,
+    ) {
         assertThatThrownBy { migrateToV10(schema) }
             .hasMessageContaining(expectedMessage)
     }
@@ -305,7 +336,10 @@ class FixtureCoreLeagueSeasonBackfillMigrationIntegrationTest {
             """.trimIndent(),
         )
 
-    private fun Connection.insertFixture(leagueId: Long, leagueSeasonId: Long? = null): Long =
+    private fun Connection.insertFixture(
+        leagueId: Long,
+        leagueSeasonId: Long? = null,
+    ): Long =
         queryLong(
             """
             INSERT INTO fixture_core (uid, league_id, league_season_id, finished, available, auto_generated)
@@ -314,7 +348,10 @@ class FixtureCoreLeagueSeasonBackfillMigrationIntegrationTest {
             """.trimIndent(),
         )
 
-    private fun Connection.insertProviderFixture(fixtureId: Long, seasonId: Long?) {
+    private fun Connection.insertProviderFixture(
+        fixtureId: Long,
+        seasonId: Long?,
+    ) {
         execute(
             """
             INSERT INTO fixture_api_sports (fixture_core_id, api_id, prevent_update, available, season_id)

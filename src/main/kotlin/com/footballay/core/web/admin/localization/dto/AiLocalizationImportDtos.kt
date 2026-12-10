@@ -1,6 +1,7 @@
 package com.footballay.core.web.admin.localization.dto
 
 import com.fasterxml.jackson.annotation.JsonInclude
+
 data class AiLocalizationImportValidationFailureResponse(
     val errors: List<AiLocalizationImportValidationError>,
 )

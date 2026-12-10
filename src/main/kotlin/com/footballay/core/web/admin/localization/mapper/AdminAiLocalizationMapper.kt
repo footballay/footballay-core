@@ -50,17 +50,19 @@ object AdminAiLocalizationMapper {
         AiLocalizationImportResponse(
             updatedCount = result.updatedCount,
             unchangedCount = result.unchangedCount,
-            changes = result.changes.map { change ->
-                AiLocalizationImportChangeResponse(
-                    uid = change.coreUid,
-                    locale = change.locale.code,
-                    before = change.before?.toImportValueResponse(),
-                    after = change.after.toImportValueResponse(),
-                )
-            },
+            changes =
+                result.changes.map { change ->
+                    AiLocalizationImportChangeResponse(
+                        uid = change.coreUid,
+                        locale = change.locale.code,
+                        before = change.before?.toImportValueResponse(),
+                        after = change.after.toImportValueResponse(),
+                    )
+                },
         )
 
-    private fun LeagueModel.toContextItem(): AiLocalizationExportContextItem = AiLocalizationExportContextItem(uid, name)
+    private fun LeagueModel.toContextItem(): AiLocalizationExportContextItem =
+        AiLocalizationExportContextItem(uid, name)
 
     private fun TeamModel.toContextItem(): AiLocalizationExportContextItem = AiLocalizationExportContextItem(uid, name)
 
@@ -68,15 +70,30 @@ object AdminAiLocalizationMapper {
         locales: List<SupportedLocale>,
         localizations: Map<Pair<String, SupportedLocale>, CoreLocalizationModel>,
     ): AiLocalizationExportItem =
-        AiLocalizationExportItem(uid, name, locales.associate { locale -> locale.code to localizations[uid to locale].toExportValue() })
+        AiLocalizationExportItem(
+            uid,
+            name,
+            locales.associate { locale ->
+                locale.code to
+                    localizations[uid to locale].toExportValue()
+            },
+        )
 
     private fun PlayerModel.toExportItem(
         locales: List<SupportedLocale>,
         localizations: Map<Pair<String, SupportedLocale>, CoreLocalizationModel>,
     ): AiLocalizationExportItem =
-        AiLocalizationExportItem(uid, name, locales.associate { locale -> locale.code to localizations[uid to locale].toExportValue() })
+        AiLocalizationExportItem(
+            uid,
+            name,
+            locales.associate { locale ->
+                locale.code to
+                    localizations[uid to locale].toExportValue()
+            },
+        )
 
-    private fun CoreLocalizationModel?.toExportValue(): AiLocalizationExportValue = AiLocalizationExportValue(this?.name, this?.shortName)
+    private fun CoreLocalizationModel?.toExportValue(): AiLocalizationExportValue =
+        AiLocalizationExportValue(this?.name, this?.shortName)
 
     private fun CoreLocalizationModel.toImportValueResponse(): AiLocalizationImportValueResponse =
         AiLocalizationImportValueResponse(name, shortName, aiGenerated)

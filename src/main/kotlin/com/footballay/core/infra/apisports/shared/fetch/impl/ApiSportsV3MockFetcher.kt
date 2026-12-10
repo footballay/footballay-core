@@ -199,7 +199,8 @@ class ApiSportsV3MockFetcher(
     /**
      * 특정 경기를 지원하는 번들을 찾습니다.
      */
-    fun findBundleForFixture(fixtureId: Long): MockDataBundle? = MockDataBundles.ALL_BUNDLES.find { it.supportsFixture(fixtureId) }
+    fun findBundleForFixture(fixtureId: Long): MockDataBundle? =
+        MockDataBundles.ALL_BUNDLES.find { it.supportsFixture(fixtureId) }
 
     /**
      * JSON 파일 기반 데이터를 지원하는 번들들을 반환합니다.

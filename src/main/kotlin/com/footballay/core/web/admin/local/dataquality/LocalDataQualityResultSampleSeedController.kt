@@ -28,7 +28,9 @@ class LocalDataQualityResultSampleSeedController(
 ) {
     @Operation(
         summary = "Local quality_results sample seed",
-        description = "Admin Data Quality list/detail API 검증을 위해 local MongoDB quality_results sample document 를 upsert 합니다.",
+        description =
+            "Admin Data Quality list/detail API 검증을 위해 " +
+                "local MongoDB quality_results sample document 를 upsert 합니다.",
     )
     @ApiResponse(
         responseCode = "200",

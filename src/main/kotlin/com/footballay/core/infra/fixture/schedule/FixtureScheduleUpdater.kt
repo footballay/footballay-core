@@ -95,9 +95,15 @@ class FixtureScheduleUpdater(
 
     private fun findAvailableLeagues(): List<LeagueCore> = leagueCoreRepository.findByAvailableTrue()
 
-    private fun updateAvailableLeague(league: LeagueCore, leagueApiId: Long?): AvailableLeagueFixtureScheduleUpdateReport {
+    private fun updateAvailableLeague(
+        league: LeagueCore,
+        leagueApiId: Long?,
+    ): AvailableLeagueFixtureScheduleUpdateReport {
         if (leagueApiId == null) {
-            log.warn("Skipping fixture schedule update because LeagueCore has no ApiSports league - leagueUid={}", league.uid)
+            log.warn(
+                "Skipping fixture schedule update because LeagueCore has no ApiSports league - leagueUid={}",
+                league.uid,
+            )
             return AvailableLeagueFixtureScheduleUpdateReport.Skipped(
                 leagueUid = league.uid,
                 reason = "LeagueCore has no ApiSports league",
@@ -115,7 +121,12 @@ class FixtureScheduleUpdater(
             }
 
             is DomainResult.Fail -> {
-                log.warn("Fixture schedule update failed - leagueUid={}, leagueApiId={}, error={}", league.uid, leagueApiId, result.error)
+                log.warn(
+                    "Fixture schedule update failed - leagueUid={}, leagueApiId={}, error={}",
+                    league.uid,
+                    leagueApiId,
+                    result.error,
+                )
                 AvailableLeagueFixtureScheduleUpdateReport.Failed(
                     leagueUid = league.uid,
                     leagueApiId = leagueApiId,
@@ -125,7 +136,9 @@ class FixtureScheduleUpdater(
         }
     }
 
-    private fun updateCurrentSeasonWithReport(leagueApiId: Long): DomainResult<FixtureScheduleUpdateOutcome, DomainFail> {
+    private fun updateCurrentSeasonWithReport(
+        leagueApiId: Long,
+    ): DomainResult<FixtureScheduleUpdateOutcome, DomainFail> {
         val syncResult = syncFixtureSchedule(leagueApiId)
         if (syncResult is DomainResult.Fail) {
             return syncResult
@@ -140,7 +153,8 @@ class FixtureScheduleUpdater(
         )
     }
 
-    private fun syncFixtureSchedule(leagueApiId: Long): FixturesSyncResult = apiSportsBackboneSyncFacade.syncFixturesOfLeagueWithCurrentSeason(leagueApiId)
+    private fun syncFixtureSchedule(leagueApiId: Long): FixturesSyncResult =
+        apiSportsBackboneSyncFacade.syncFixturesOfLeagueWithCurrentSeason(leagueApiId)
 
     /**
      * League ApiSports id 로 연결된 LeagueCore 를 찾고, schedule 변경에 영향받는 파생 상태와 jobs 를 reconcile 합니다.
@@ -148,7 +162,10 @@ class FixtureScheduleUpdater(
     private fun reconcileFixtureSchedule(leagueApiId: Long): ReconcileResult? {
         val leagueCore = leagueApiSportsRepository.findByApiId(leagueApiId)?.leagueCore
         if (leagueCore == null) {
-            log.warn("Skipping fixture schedule reconcile because LeagueCore is not linked - leagueApiId={}", leagueApiId)
+            log.warn(
+                "Skipping fixture schedule reconcile because LeagueCore is not linked - leagueApiId={}",
+                leagueApiId,
+            )
             return null
         }
 
@@ -163,7 +180,11 @@ class FixtureScheduleUpdater(
                     ),
             )
         if (!result.success) {
-            log.warn("Fixture schedule reconcile failed after fixture schedule sync - leagueUid={}, result={}", leagueCore.uid, result)
+            log.warn(
+                "Fixture schedule reconcile failed after fixture schedule sync - leagueUid={}, result={}",
+                leagueCore.uid,
+                result,
+            )
         }
         return result
     }
@@ -190,7 +211,9 @@ private data class FixtureScheduleUpdateOutcome(
     val reconcileResult: ReconcileResult?,
 )
 
-private fun toBatchUpdateResult(reports: List<AvailableLeagueFixtureScheduleUpdateReport>): FixtureScheduleBatchUpdateResult =
+private fun toBatchUpdateResult(
+    reports: List<AvailableLeagueFixtureScheduleUpdateReport>,
+): FixtureScheduleBatchUpdateResult =
     FixtureScheduleBatchUpdateResult(
         targetLeagues = reports.size,
         syncedLeagues = reports.count { it is AvailableLeagueFixtureScheduleUpdateReport.Synced },

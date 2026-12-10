@@ -78,7 +78,10 @@ class LeagueApiSportsSeasonSyncPlanFactoryTest {
         val plan =
             createPlan(
                 league = league,
-                existingProviderSeasons = mapOf(ProviderSeasonIdentity(league.api.id!!, 2024) to existingProviderSeason),
+                existingProviderSeasons =
+                    mapOf(
+                        ProviderSeasonIdentity(league.api.id!!, 2024) to existingProviderSeason,
+                    ),
             )
 
         val resolvedPair = plan.resolvedPairs.single()
@@ -119,7 +122,10 @@ class LeagueApiSportsSeasonSyncPlanFactoryTest {
             createPlan(
                 league = league,
                 existingCoreSeasons = mapOf(CoreSeasonIdentity(league.core.id!!, 2024) to existingCoreSeason),
-                existingProviderSeasons = mapOf(ProviderSeasonIdentity(league.api.id!!, 2024) to existingProviderSeason),
+                existingProviderSeasons =
+                    mapOf(
+                        ProviderSeasonIdentity(league.api.id!!, 2024) to existingProviderSeason,
+                    ),
             )
 
         val resolvedPair = plan.resolvedPairs.single()
@@ -147,7 +153,10 @@ class LeagueApiSportsSeasonSyncPlanFactoryTest {
             createPlan(
                 league = league,
                 existingCoreSeasons = mapOf(CoreSeasonIdentity(league.core.id!!, 2024) to correctCoreSeason),
-                existingProviderSeasons = mapOf(ProviderSeasonIdentity(league.api.id!!, 2024) to existingProviderSeason),
+                existingProviderSeasons =
+                    mapOf(
+                        ProviderSeasonIdentity(league.api.id!!, 2024) to existingProviderSeason,
+                    ),
             )
 
         assertThat(plan.resolvedPairs.single().case).isEqualTo(SeasonPairCase.CORE_EXISTS_PROVIDER_EXISTS)

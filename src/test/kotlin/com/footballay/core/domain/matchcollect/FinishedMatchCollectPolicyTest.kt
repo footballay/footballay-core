@@ -39,7 +39,9 @@ class FinishedMatchCollectPolicyTest {
         val policy = policy(firstCheckpoint, secondCheckpoint)
         val lastCollectedAt = kickoff.plus(firstCheckpoint).plusSeconds(12)
 
-        assertThat(policy.shouldCollect(kickoff, lastCollectedAt, kickoff.plus(secondCheckpoint).minusNanos(1))).isFalse()
+        assertThat(
+            policy.shouldCollect(kickoff, lastCollectedAt, kickoff.plus(secondCheckpoint).minusNanos(1)),
+        ).isFalse()
     }
 
     @Test
@@ -67,7 +69,9 @@ class FinishedMatchCollectPolicyTest {
         val latestReachedCheckpoint = Duration.ofHours(4)
         val lastCollectedAt = kickoff.plus(Duration.ofHours(3)).plusSeconds(1)
 
-        assertThat(policy.requiredCheckpointAt(kickoff, kickoff.plus(latestReachedCheckpoint))).isEqualTo(kickoff.plus(latestReachedCheckpoint))
+        assertThat(
+            policy.requiredCheckpointAt(kickoff, kickoff.plus(latestReachedCheckpoint)),
+        ).isEqualTo(kickoff.plus(latestReachedCheckpoint))
         assertThat(policy.shouldCollect(kickoff, lastCollectedAt, kickoff.plus(latestReachedCheckpoint))).isTrue()
     }
 
@@ -86,7 +90,9 @@ class FinishedMatchCollectPolicyTest {
         val latestReachedCheckpoint = Duration.ofHours(4)
         val lastCollectedAt = kickoff.plus(latestReachedCheckpoint)
 
-        assertThat(policy.shouldCollect(kickoff, lastCollectedAt, kickoff.plus(latestReachedCheckpoint).plusSeconds(1))).isFalse()
+        assertThat(
+            policy.shouldCollect(kickoff, lastCollectedAt, kickoff.plus(latestReachedCheckpoint).plusSeconds(1)),
+        ).isFalse()
     }
 
     @Test
@@ -96,7 +102,6 @@ class FinishedMatchCollectPolicyTest {
         assertThat(policy.shouldCollect(kickoff, null, kickoff.plus(Duration.ofDays(1)))).isFalse()
     }
 
-    private fun policy(vararg checkpoints: Duration): FinishedMatchCollectPolicy {
-        return FinishedMatchCollectPolicy(checkpoints.toList())
-    }
+    private fun policy(vararg checkpoints: Duration): FinishedMatchCollectPolicy =
+        FinishedMatchCollectPolicy(checkpoints.toList())
 }

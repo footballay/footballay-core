@@ -1,7 +1,7 @@
 package com.footballay.core.infra.scheduler
 
-import com.footballay.core.infra.scheduler.cleanup.MatchJobCleanupResult
 import com.footballay.core.infra.persistence.core.repository.FixtureCoreRepository
+import com.footballay.core.infra.scheduler.cleanup.MatchJobCleanupResult
 import com.footballay.core.infra.scheduler.config.StartupMatchJobCleanupProperties
 import com.footballay.core.logger
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty

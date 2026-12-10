@@ -1,8 +1,8 @@
 package com.footballay.core.infra.apisports.match.plan.teamstat
 
 import com.footballay.core.infra.apisports.match.FullMatchSyncDto
-import com.footballay.core.infra.apisports.match.plan.dto.MatchTeamStatisticsDto
 import com.footballay.core.infra.apisports.match.plan.dto.MatchTeamStatPlanDto
+import com.footballay.core.infra.apisports.match.plan.dto.MatchTeamStatisticsDto
 import com.footballay.core.logger
 import org.springframework.stereotype.Component
 

@@ -189,7 +189,9 @@ class MockDataReadQueryServiceTest {
             )
 
         assertThat((defaultResult as DomainResult.Success).value).containsExactly(coreKickoff)
-        assertThat((includeMockResult as DomainResult.Success).value).containsExactlyInAnyOrder(coreKickoff, mockKickoff)
+        assertThat(
+            (includeMockResult as DomainResult.Success).value,
+        ).containsExactlyInAnyOrder(coreKickoff, mockKickoff)
     }
 
     @Test

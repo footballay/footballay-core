@@ -1,29 +1,29 @@
 package com.footballay.core.infra.apisports.match
 
-import com.footballay.core.infra.persistence.apisports.entity.TeamApiSports
-import com.footballay.core.infra.persistence.apisports.entity.PlayerApiSports
-import com.footballay.core.infra.persistence.apisports.repository.PlayerApiSportsRepository
-import com.footballay.core.infra.persistence.core.entity.TeamCore
-import com.footballay.core.infra.persistence.apisports.repository.TeamApiSportsRepository
-import com.footballay.core.infra.apisports.shared.fetch.impl.ApiSportsV3MockFetcher
-import com.footballay.core.infra.dispatcher.match.MatchDataSyncDispatcher
-import com.footballay.core.infra.facade.ApiSportsBackboneSyncFacade
-import com.footballay.core.infra.persistence.apisports.entity.FixtureApiSports
-import com.footballay.core.infra.persistence.apisports.entity.live.ApiSportsMatchPlayerStatistics
-import com.footballay.core.infra.persistence.apisports.entity.live.ApiSportsMatchTeam
-import com.footballay.core.infra.persistence.apisports.repository.FixtureApiSportsRepository
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.databind.node.ObjectNode
 import com.fasterxml.jackson.module.kotlin.readValue
 import com.footballay.core.common.result.DomainResult
 import com.footballay.core.domain.model.match.FixtureLineupModel
-import com.footballay.core.infra.dispatcher.match.MatchDataSyncResult
-import com.footballay.core.infra.query.MatchDataQueryServiceImpl
 import com.footballay.core.infra.apisports.backbone.extractor.ApiSportsFixturePlayerCollector
+import com.footballay.core.infra.apisports.shared.fetch.impl.ApiSportsV3MockFetcher
+import com.footballay.core.infra.dispatcher.match.MatchDataSyncDispatcher
+import com.footballay.core.infra.dispatcher.match.MatchDataSyncResult
+import com.footballay.core.infra.facade.ApiSportsBackboneSyncFacade
+import com.footballay.core.infra.persistence.apisports.entity.FixtureApiSports
+import com.footballay.core.infra.persistence.apisports.entity.PlayerApiSports
+import com.footballay.core.infra.persistence.apisports.entity.TeamApiSports
+import com.footballay.core.infra.persistence.apisports.entity.live.ApiSportsMatchPlayerStatistics
+import com.footballay.core.infra.persistence.apisports.entity.live.ApiSportsMatchTeam
+import com.footballay.core.infra.persistence.apisports.repository.FixtureApiSportsRepository
+import com.footballay.core.infra.persistence.apisports.repository.PlayerApiSportsRepository
+import com.footballay.core.infra.persistence.apisports.repository.TeamApiSportsRepository
 import com.footballay.core.infra.persistence.core.entity.PlayerCore
+import com.footballay.core.infra.persistence.core.entity.TeamCore
 import com.footballay.core.infra.persistence.core.entity.TeamPlayerCore
 import com.footballay.core.infra.persistence.core.repository.PlayerCoreRepository
 import com.footballay.core.infra.persistence.core.repository.TeamPlayerCoreRepository
+import com.footballay.core.infra.query.MatchDataQueryServiceImpl
 import com.footballay.core.infra.util.UidGenerator
 import com.footballay.core.logger
 import jakarta.persistence.EntityManager
@@ -35,12 +35,12 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
+import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.whenever
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean
-import org.mockito.kotlin.doReturn
-import org.mockito.kotlin.whenever
 import org.springframework.transaction.annotation.Transactional
 
 /**
@@ -79,8 +79,11 @@ class MatchDataSyncIntegrationTest {
     private val log = logger()
 
     @Autowired private lateinit var playerApiSportsRepository: PlayerApiSportsRepository
+
     @Autowired private lateinit var objectMapper: ObjectMapper
+
     @Autowired private lateinit var syncFacade: ApiSportsMatchEntitySyncFacade
+
     @Autowired private lateinit var queryService: MatchDataQueryServiceImpl
 
     @Autowired
@@ -166,10 +169,14 @@ class MatchDataSyncIntegrationTest {
         log.info("[5/5] 사전 준비 검증 완료")
         log.info("  - Fixture UID: ${verifyFixture.core?.uid}")
         log.info(
-            "  - Home Team: ${verifyFixture.core?.homeTeam?.name} (API ID: ${providerFor(verifyFixture.core?.homeTeam)?.apiId})",
+            "  - Home Team: ${verifyFixture.core?.homeTeam?.name} (API ID: ${providerFor(
+                verifyFixture.core?.homeTeam,
+            )?.apiId})",
         )
         log.info(
-            "  - Away Team: ${verifyFixture.core?.awayTeam?.name} (API ID: ${providerFor(verifyFixture.core?.awayTeam)?.apiId})",
+            "  - Away Team: ${verifyFixture.core?.awayTeam?.name} (API ID: ${providerFor(
+                verifyFixture.core?.awayTeam,
+            )?.apiId})",
         )
 
         log.info("========================================")
@@ -187,7 +194,11 @@ class MatchDataSyncIntegrationTest {
         "false, false, null",
     )
     @DisplayName("포메이션·그리드와 코치 정보가 없어도 나머지 라인업을 저장하고 조회한다")
-    fun nullableLineupPreservesPlayers(formationNull: Boolean, gridNull: Boolean, coachState: String) {
+    fun nullableLineupPreservesPlayers(
+        formationNull: Boolean,
+        gridNull: Boolean,
+        coachState: String,
+    ) {
         val response = mockFetcher.fetchFixtureSingle(TEST_FIXTURE_API_ID)
         val tree = objectMapper.valueToTree<ObjectNode>(response)
         val lineups = tree["response"][0]["lineups"]
@@ -197,10 +208,11 @@ class MatchDataSyncIntegrationTest {
             when (coachState) {
                 "null" -> lineup.putNull("coach")
                 "missing" -> lineup.remove("coach")
-                "fields-null" -> lineup.set<ObjectNode>(
-                    "coach",
-                    objectMapper.createObjectNode().putNull("id").putNull("name").putNull("photo"),
-                )
+                "fields-null" ->
+                    lineup.set<ObjectNode>(
+                        "coach",
+                        objectMapper.createObjectNode().putNull("id").putNull("name").putNull("photo"),
+                    )
             }
             for (group in listOf("startXI", "substitutes")) {
                 for (entry in lineup[group]) {
@@ -232,15 +244,18 @@ class MatchDataSyncIntegrationTest {
     fun repeatedNullableLineupPreservesIdentityAndRelatedData() {
         val baseline = mockFetcher.fetchFixtureSingle(TEST_FIXTURE_API_ID)
         // 이 사례는 정상 ID 선수의 반복 수집이며, Backbone 미수집에 따른 매칭 문제와 구분합니다.
-        playerApiSportsRepository.saveAll(baseline.response.first().lineups.flatMap { it.startXI + it.substitutes }.map {
-            PlayerApiSports(apiId = requireNotNull(it.player.id), name = it.player.name)
-        })
+        playerApiSportsRepository.saveAll(
+            baseline.response.first().lineups.flatMap { it.startXI + it.substitutes }.map {
+                PlayerApiSports(apiId = requireNotNull(it.player.id), name = it.player.name)
+            },
+        )
         em.flush()
         em.clear()
         val original = syncAndAssertLineup(baseline)
         val fixture = fixtureApiSportsRepository.findByApiId(TEST_FIXTURE_API_ID)!!
-        val identities = (fixture.homeTeam!!.players + fixture.awayTeam!!.players)
-            .associate { it.matchPlayerUid to it.id }
+        val identities =
+            (fixture.homeTeam!!.players + fixture.awayTeam!!.players)
+                .associate { it.matchPlayerUid to it.id }
         val events = (queryService.getFixtureEvents(testFixtureUid) as DomainResult.Success).value
         val statistics = (queryService.getFixtureStatistics(testFixtureUid) as DomainResult.Success).value
         val firstPlayer = baseline.response.first().lineups.first().startXI.first().player
@@ -253,22 +268,32 @@ class MatchDataSyncIntegrationTest {
         home.remove("coach")
         (home["startXI"][0]["player"] as ObjectNode).putNull("grid")
         val missing = objectMapper.readValue<ApiSportsFixtureSingle>(tree.toString())
-        val expectedMissing = original.copy(lineup = original.lineup.copy(
-            home = original.lineup.home!!.copy(
-                formation = null,
-                players = original.lineup.home!!.players.map {
-                    if (it.number == firstPlayer.number) it.copy(grid = null) else it
-                },
-            ),
-        ))
+        val expectedMissing =
+            original.copy(
+                lineup =
+                    original.lineup.copy(
+                        home =
+                            original.lineup.home!!.copy(
+                                formation = null,
+                                players =
+                                    original.lineup.home!!.players.map {
+                                        if (it.number == firstPlayer.number) it.copy(grid = null) else it
+                                    },
+                            ),
+                    ),
+            )
 
         for ((response, expected) in listOf(missing to expectedMissing, baseline to original)) {
             assertThat(syncAndAssertLineup(response)).isEqualTo(expected)
             val saved = fixtureApiSportsRepository.findByApiId(TEST_FIXTURE_API_ID)!!
-            assertThat((saved.homeTeam!!.players + saved.awayTeam!!.players)
-                .associate { it.matchPlayerUid to it.id }).isEqualTo(identities)
+            assertThat(
+                (saved.homeTeam!!.players + saved.awayTeam!!.players)
+                    .associate { it.matchPlayerUid to it.id },
+            ).isEqualTo(identities)
             assertThat((queryService.getFixtureEvents(testFixtureUid) as DomainResult.Success).value).isEqualTo(events)
-            assertThat((queryService.getFixtureStatistics(testFixtureUid) as DomainResult.Success).value).isEqualTo(statistics)
+            assertThat(
+                (queryService.getFixtureStatistics(testFixtureUid) as DomainResult.Success).value,
+            ).isEqualTo(statistics)
         }
     }
 
@@ -287,7 +312,8 @@ class MatchDataSyncIntegrationTest {
         response.response.first().lineups.forEachIndexed { index, expected ->
             val stored = persistedTeams[index]
             val queried = queriedTeams[index]
-            val expectedPlayers = expected.startXI.map { it.player to false } + expected.substitutes.map { it.player to true }
+            val expectedPlayers =
+                expected.startXI.map { it.player to false } + expected.substitutes.map { it.player to true }
             assertThat(stored.teamApiSports!!.apiId).isEqualTo(expected.team.id)
             assertThat(stored.formation).isEqualTo(expected.formation)
             assertThat(queried.formation).isEqualTo(expected.formation)
@@ -298,7 +324,10 @@ class MatchDataSyncIntegrationTest {
                 val saved = stored.players.single { it.name == player.name }
                 assertThat(listOf(saved.number, saved.position, saved.grid, saved.substitute))
                     .isEqualTo(listOf(player.number, player.pos ?: "Unknown", player.grid, substitute))
-                val actual = (queried.players + queried.substitutes).single { it.matchPlayerUid == saved.matchPlayerUid }
+                val actual =
+                    (queried.players + queried.substitutes).single {
+                        it.matchPlayerUid == saved.matchPlayerUid
+                    }
                 assertThat(actual.name).isEqualTo(saved.playerApiSports?.playerCore?.name ?: player.name)
                 assertThat(listOf(actual.number, actual.position, actual.grid, actual.substitute))
                     .isEqualTo(listOf(player.number, player.pos ?: "Unknown", player.grid, substitute))
@@ -363,7 +392,9 @@ class MatchDataSyncIntegrationTest {
             playerCoreRepository.save(
                 PlayerCore(uid = uidGenerator.generateUid(), name = "Benched Squad Member", autoGenerated = true),
             )
-        playerApiSportsRepository.save(PlayerApiSports(playerCore = benched, apiId = 990_000_001L, name = "Benched Squad Member"))
+        playerApiSportsRepository.save(
+            PlayerApiSports(playerCore = benched, apiId = 990_000_001L, name = "Benched Squad Member"),
+        )
         teamPlayerCoreRepository.save(TeamPlayerCore(team = homeTeamCore, player = benched))
         em.flush()
         em.clear()
@@ -386,7 +417,10 @@ class MatchDataSyncIntegrationTest {
                 .mapNotNull { it.apiId }
                 .distinct()
         assertThat(homeLineupApiIds).isNotEmpty
-        val homeLineupCoreIds = playerApiSportsRepository.findAllByApiIdIn(homeLineupApiIds).mapNotNull { it.playerCore?.id }
+        val homeLineupCoreIds =
+            playerApiSportsRepository.findAllByApiIdIn(homeLineupApiIds).mapNotNull {
+                it.playerCore?.id
+            }
         assertThat(homeLineupCoreIds).hasSize(homeLineupApiIds.size)
         assertThat(memberIds).containsAll(homeLineupCoreIds)
         assertThat(memberIds).hasSize(homeLineupCoreIds.size + 1)
@@ -431,7 +465,9 @@ class MatchDataSyncIntegrationTest {
         assertThat(firstEventCount).isEqualTo(expectedEvents().size)
         assertThat(secondEventCount).isEqualTo(firstEventCount)
         assertEventsMatchResponse(requireNotNull(secondSyncFixture))
-        assertThat(listOf(secondSyncFixture?.homeTeam?.teamStatistics?.id, secondSyncFixture?.awayTeam?.teamStatistics?.id))
+        assertThat(
+            listOf(secondSyncFixture?.homeTeam?.teamStatistics?.id, secondSyncFixture?.awayTeam?.teamStatistics?.id),
+        )
             .containsExactlyElementsOf(firstStatIds)
         assertThat(secondSyncFixture?.homeTeam?.teamStatistics?.totalShots).isEqualTo(originalHomeShots)
         verifyTeamStats(requireNotNull(secondSyncFixture))
@@ -565,14 +601,18 @@ class MatchDataSyncIntegrationTest {
         val firstSubst = substEvents.single { it.elapsedTime == 20 }
         assertThat(firstSubst.player?.name).isEqualTo("Diogo Dalot")
         assertThat(firstSubst.assist?.name).isEqualTo("N. Mazraoui")
-        log.info("  ✓ 첫 교체: ${firstSubst.assist?.name} OUT → ${firstSubst.player?.name} IN (${firstSubst.elapsedTime}분)")
+        log.info(
+            "  ✓ 첫 교체: ${firstSubst.assist?.name} OUT → ${firstSubst.player?.name} IN (${firstSubst.elapsedTime}분)",
+        )
 
         // 46' 원본은 player=Dalot, assist=Mainoo로 라인업 기준 둘 다 후보다.
         // 20'에 들어온 Dalot이 다시 나가는 연속 교체이므로 시뮬레이션된 필드 상태 기준으로 정규화되어야 한다
         val secondSubst = substEvents.single { it.elapsedTime == 46 }
         assertThat(secondSubst.player?.name).isEqualTo("K. Mainoo")
         assertThat(secondSubst.assist?.name).isEqualTo("Diogo Dalot")
-        log.info("  ✓ 연속 교체: ${secondSubst.assist?.name} OUT → ${secondSubst.player?.name} IN (${secondSubst.elapsedTime}분)")
+        log.info(
+            "  ✓ 연속 교체: ${secondSubst.assist?.name} OUT → ${secondSubst.player?.name} IN (${secondSubst.elapsedTime}분)",
+        )
     }
 
     private fun verifyPlayerStats(fixture: FixtureApiSports) {
@@ -761,6 +801,7 @@ class MatchDataSyncIntegrationTest {
         em.flush()
         em.clear()
     }
+
     private fun providerFor(core: TeamCore?): TeamApiSports? =
         core?.let { teamApiSportsRepository.findTeamApiSportsInTeamCore(listOf(it)).singleOrNull() }
 }

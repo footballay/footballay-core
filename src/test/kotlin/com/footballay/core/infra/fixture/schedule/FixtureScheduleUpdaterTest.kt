@@ -173,7 +173,10 @@ class FixtureScheduleUpdaterTest {
         return league
     }
 
-    private fun providerLeague(league: LeagueCore, leagueApiId: Long): LeagueApiSports =
+    private fun providerLeague(
+        league: LeagueCore,
+        leagueApiId: Long,
+    ): LeagueApiSports =
         LeagueApiSports(
             id = leagueApiId,
             leagueCore = league,

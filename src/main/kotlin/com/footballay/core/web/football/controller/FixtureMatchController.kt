@@ -1,10 +1,10 @@
 package com.footballay.core.web.football.controller
 
-import com.footballay.core.common.result.toHttpStatus
 import com.footballay.core.common.result.DomainFail
 import com.footballay.core.common.result.DomainResult
-import com.footballay.core.logger
+import com.footballay.core.common.result.toHttpStatus
 import com.footballay.core.localization.SupportedLocale
+import com.footballay.core.logger
 import com.footballay.core.web.football.cache.hash.FixtureHttpEtagHelper
 import com.footballay.core.web.football.dto.*
 import com.footballay.core.web.football.service.FixtureWebResult

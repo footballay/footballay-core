@@ -42,7 +42,9 @@ class DefaultFixtureResponseCanonicalizer : FixtureResponseCanonicalizer {
             substitutes = lineup.substitutes.sortedWith(lineupPlayerComparator),
         )
 
-    private fun canonicalizeTeamWithStatistics(team: FixtureStatisticsResponse.TeamWithStatistics): FixtureStatisticsResponse.TeamWithStatistics =
+    private fun canonicalizeTeamWithStatistics(
+        team: FixtureStatisticsResponse.TeamWithStatistics,
+    ): FixtureStatisticsResponse.TeamWithStatistics =
         team.copy(
             teamStatistics =
                 team.teamStatistics.copy(

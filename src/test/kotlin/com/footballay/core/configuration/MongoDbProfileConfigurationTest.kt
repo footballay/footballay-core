@@ -10,7 +10,6 @@ import java.util.Properties
 
 /** MongoDB 공용 인프라 URI를 프로필별로 검증한다. */
 class MongoDbProfileConfigurationTest {
-
     @Test
     fun `live profile requires the shared MongoDB URI environment variable`() {
         assertThat(properties("application-live.yml").getProperty("spring.data.mongodb.uri"))
@@ -42,9 +41,10 @@ class MongoDbProfileConfigurationTest {
     }
 
     private fun properties(resourceName: String): Properties {
-        val yamlProperties = YamlPropertiesFactoryBean().apply {
-            setResources(ClassPathResource(resourceName))
-        }
+        val yamlProperties =
+            YamlPropertiesFactoryBean().apply {
+                setResources(ClassPathResource(resourceName))
+            }
 
         return requireNotNull(yamlProperties.`object`)
     }

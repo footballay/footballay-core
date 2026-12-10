@@ -71,15 +71,32 @@ class FixturePollingCacheRefreshUseCaseTest {
         verify(exactly = 1) { matchDataQueryService.getFixtureLineup("fixture-1") }
         verify(exactly = 1) { matchDataQueryService.getFixtureEvents("fixture-1") }
         verify(exactly = 1) { matchDataQueryService.getFixtureStatistics("fixture-1") }
-        verify { cacheManager.save(FixtureWebCacheIdentity("fixture-1", FixturePollingEndpoint.STATUS, null), statusDocument) }
-        for (locale in SupportedLocale.entries) {
-            verify { cacheManager.save(FixtureWebCacheIdentity("fixture-1", FixturePollingEndpoint.LINEUP, locale), any()) }
-            verify { cacheManager.save(FixtureWebCacheIdentity("fixture-1", FixturePollingEndpoint.EVENTS, locale), any()) }
-            verify { cacheManager.save(FixtureWebCacheIdentity("fixture-1", FixturePollingEndpoint.STATISTICS, locale), any()) }
+        verify {
+            cacheManager.save(FixtureWebCacheIdentity("fixture-1", FixturePollingEndpoint.STATUS, null), statusDocument)
         }
-        verify(exactly = 0) { cacheManager.save(FixtureWebCacheIdentity("fixture-1", FixturePollingEndpoint.LINEUP, null), any()) }
-        verify(exactly = 0) { cacheManager.save(FixtureWebCacheIdentity("fixture-1", FixturePollingEndpoint.EVENTS, null), any()) }
-        verify(exactly = 0) { cacheManager.save(FixtureWebCacheIdentity("fixture-1", FixturePollingEndpoint.STATISTICS, null), any()) }
+        for (locale in SupportedLocale.entries) {
+            verify {
+                cacheManager.save(FixtureWebCacheIdentity("fixture-1", FixturePollingEndpoint.LINEUP, locale), any())
+            }
+            verify {
+                cacheManager.save(FixtureWebCacheIdentity("fixture-1", FixturePollingEndpoint.EVENTS, locale), any())
+            }
+            verify {
+                cacheManager.save(
+                    FixtureWebCacheIdentity("fixture-1", FixturePollingEndpoint.STATISTICS, locale),
+                    any(),
+                )
+            }
+        }
+        verify(exactly = 0) {
+            cacheManager.save(FixtureWebCacheIdentity("fixture-1", FixturePollingEndpoint.LINEUP, null), any())
+        }
+        verify(exactly = 0) {
+            cacheManager.save(FixtureWebCacheIdentity("fixture-1", FixturePollingEndpoint.EVENTS, null), any())
+        }
+        verify(exactly = 0) {
+            cacheManager.save(FixtureWebCacheIdentity("fixture-1", FixturePollingEndpoint.STATISTICS, null), any())
+        }
     }
 
     @Test
@@ -88,20 +105,28 @@ class FixturePollingCacheRefreshUseCaseTest {
         val statusDocument = givenSuccessfulStatusQuery(models)
         givenSuccessfulLocalizedQueries(models)
         every {
-            localizationService.preparePollingModels(models.lineup, models.events, models.statistics, SupportedLocale.entries)
+            localizationService.preparePollingModels(
+                models.lineup,
+                models.events,
+                models.statistics,
+                SupportedLocale.entries,
+            )
         } throws IllegalStateException("localization failed")
         givenCacheSaveSucceeds()
 
         service.refreshAll(FixtureMatchCacheRefreshTrigger(fixtureUid = "fixture-1"))
 
-        verify { cacheManager.save(FixtureWebCacheIdentity("fixture-1", FixturePollingEndpoint.STATUS, null), statusDocument) }
+        verify {
+            cacheManager.save(FixtureWebCacheIdentity("fixture-1", FixturePollingEndpoint.STATUS, null), statusDocument)
+        }
         verify(exactly = 0) { cacheManager.save(match { it.locale != null }, any()) }
     }
 
     @Test
     fun `refreshAll - 한 endpoint 조회 실패 후에도 나머지 localized snapshot을 저장한다`() {
         val models = pollingModels()
-        every { matchDataQueryService.getFixtureLiveStatus("fixture-1") } returns DomainResult.Fail(DomainFail.NotFound("Fixture", "fixture-1"))
+        every { matchDataQueryService.getFixtureLiveStatus("fixture-1") } returns
+            DomainResult.Fail(DomainFail.NotFound("Fixture", "fixture-1"))
         givenSuccessfulLocalizedQueries(models)
         givenLocalizedSnapshotPreparation(models)
         givenLocalizedResponseProjection()
@@ -109,11 +134,22 @@ class FixturePollingCacheRefreshUseCaseTest {
 
         service.refreshAll(FixtureMatchCacheRefreshTrigger(fixtureUid = "fixture-1"))
 
-        verify(exactly = 0) { cacheManager.save(FixtureWebCacheIdentity("fixture-1", FixturePollingEndpoint.STATUS, null), any()) }
+        verify(exactly = 0) {
+            cacheManager.save(FixtureWebCacheIdentity("fixture-1", FixturePollingEndpoint.STATUS, null), any())
+        }
         for (locale in SupportedLocale.entries) {
-            verify { cacheManager.save(FixtureWebCacheIdentity("fixture-1", FixturePollingEndpoint.LINEUP, locale), any()) }
-            verify { cacheManager.save(FixtureWebCacheIdentity("fixture-1", FixturePollingEndpoint.EVENTS, locale), any()) }
-            verify { cacheManager.save(FixtureWebCacheIdentity("fixture-1", FixturePollingEndpoint.STATISTICS, locale), any()) }
+            verify {
+                cacheManager.save(FixtureWebCacheIdentity("fixture-1", FixturePollingEndpoint.LINEUP, locale), any())
+            }
+            verify {
+                cacheManager.save(FixtureWebCacheIdentity("fixture-1", FixturePollingEndpoint.EVENTS, locale), any())
+            }
+            verify {
+                cacheManager.save(
+                    FixtureWebCacheIdentity("fixture-1", FixturePollingEndpoint.STATISTICS, locale),
+                    any(),
+                )
+            }
         }
     }
 
@@ -125,15 +161,26 @@ class FixturePollingCacheRefreshUseCaseTest {
         givenLocalizedSnapshotPreparation(models)
         givenLocalizedResponseProjection()
         every { cacheManager.save(any(), any()) } answers {
-            if (firstArg<FixtureWebCacheIdentity>() == FixtureWebCacheIdentity("fixture-1", FixturePollingEndpoint.LINEUP, SupportedLocale.EN)) {
+            if (firstArg<FixtureWebCacheIdentity>() ==
+                FixtureWebCacheIdentity("fixture-1", FixturePollingEndpoint.LINEUP, SupportedLocale.EN)
+            ) {
                 throw IllegalStateException("save failed")
             }
         }
 
         service.refreshAll(FixtureMatchCacheRefreshTrigger(fixtureUid = "fixture-1"))
 
-        verify { cacheManager.save(FixtureWebCacheIdentity("fixture-1", FixturePollingEndpoint.EVENTS, SupportedLocale.EN), any()) }
-        for (endpoint in listOf(FixturePollingEndpoint.LINEUP, FixturePollingEndpoint.EVENTS, FixturePollingEndpoint.STATISTICS)) {
+        verify {
+            cacheManager.save(
+                FixtureWebCacheIdentity("fixture-1", FixturePollingEndpoint.EVENTS, SupportedLocale.EN),
+                any(),
+            )
+        }
+        for (endpoint in listOf(
+            FixturePollingEndpoint.LINEUP,
+            FixturePollingEndpoint.EVENTS,
+            FixturePollingEndpoint.STATISTICS,
+        )) {
             verify { cacheManager.save(FixtureWebCacheIdentity("fixture-1", endpoint, SupportedLocale.KO), any()) }
         }
     }
@@ -141,7 +188,8 @@ class FixturePollingCacheRefreshUseCaseTest {
     private fun givenSuccessfulStatusQuery(models: PollingModels): FixtureResponseCacheDocument {
         val response = mockk<FixtureLiveStatusResponse>()
         val document = FixtureResponseCacheDocument("status", "etag-status")
-        every { matchDataQueryService.getFixtureLiveStatus("fixture-1") } returns DomainResult.Success(models.liveStatus)
+        every { matchDataQueryService.getFixtureLiveStatus("fixture-1") } returns
+            DomainResult.Success(models.liveStatus)
         every { matchDataMapper.toFixtureLiveStatusResponse(models.liveStatus) } returns response
         every { cacheDocumentFactory.create(response) } returns document
         return document
@@ -150,22 +198,34 @@ class FixturePollingCacheRefreshUseCaseTest {
     private fun givenSuccessfulLocalizedQueries(models: PollingModels) {
         every { matchDataQueryService.getFixtureLineup("fixture-1") } returns DomainResult.Success(models.lineup)
         every { matchDataQueryService.getFixtureEvents("fixture-1") } returns DomainResult.Success(models.events)
-        every { matchDataQueryService.getFixtureStatistics("fixture-1") } returns DomainResult.Success(models.statistics)
+        every { matchDataQueryService.getFixtureStatistics("fixture-1") } returns
+            DomainResult.Success(models.statistics)
     }
 
     private fun givenLocalizedSnapshotPreparation(models: PollingModels) {
         every {
-            localizationService.preparePollingModels(models.lineup, models.events, models.statistics, SupportedLocale.entries)
+            localizationService.preparePollingModels(
+                models.lineup,
+                models.events,
+                models.statistics,
+                SupportedLocale.entries,
+            )
         } returns models.localizedByLocale
     }
 
     private fun givenLocalizedResponseProjection() {
-        every { matchDataMapper.toFixtureLineupResponse(any<LocalizedFixtureLineupModel>()) } returns FixtureLineupResponse("fixture-1", FixtureLineupResponse.Lineup(null, null))
-        every { matchDataMapper.toFixtureEventsResponse(any<LocalizedFixtureEventsModel>()) } returns FixtureEventsResponse("fixture-1", emptyList())
-        every { matchDataMapper.toFixtureStatisticsResponse(any<LocalizedFixtureStatisticsModel>()) } returns FixtureStatisticsResponse(FixtureStatisticsResponse.FixtureBasic("fixture-1", null, "1H"), null, null)
-        every { cacheDocumentFactory.create(any<FixtureLineupResponse>()) } returns FixtureResponseCacheDocument("lineup", "etag-lineup")
-        every { cacheDocumentFactory.create(any<FixtureEventsResponse>()) } returns FixtureResponseCacheDocument("events", "etag-events")
-        every { cacheDocumentFactory.create(any<FixtureStatisticsResponse>()) } returns FixtureResponseCacheDocument("statistics", "etag-statistics")
+        every { matchDataMapper.toFixtureLineupResponse(any<LocalizedFixtureLineupModel>()) } returns
+            FixtureLineupResponse("fixture-1", FixtureLineupResponse.Lineup(null, null))
+        every { matchDataMapper.toFixtureEventsResponse(any<LocalizedFixtureEventsModel>()) } returns
+            FixtureEventsResponse("fixture-1", emptyList())
+        every { matchDataMapper.toFixtureStatisticsResponse(any<LocalizedFixtureStatisticsModel>()) } returns
+            FixtureStatisticsResponse(FixtureStatisticsResponse.FixtureBasic("fixture-1", null, "1H"), null, null)
+        every { cacheDocumentFactory.create(any<FixtureLineupResponse>()) } returns
+            FixtureResponseCacheDocument("lineup", "etag-lineup")
+        every { cacheDocumentFactory.create(any<FixtureEventsResponse>()) } returns
+            FixtureResponseCacheDocument("events", "etag-events")
+        every { cacheDocumentFactory.create(any<FixtureStatisticsResponse>()) } returns
+            FixtureResponseCacheDocument("statistics", "etag-statistics")
     }
 
     private fun givenCacheSaveSucceeds() {

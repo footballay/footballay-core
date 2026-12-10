@@ -6,8 +6,8 @@ import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.footballay.core.config.JacksonConfig
-import com.footballay.core.infra.apisports.shared.config.ApiSportsProperties
 import com.footballay.core.infra.apisports.shared.config.ApiSportsHeaders
+import com.footballay.core.infra.apisports.shared.config.ApiSportsProperties
 import com.footballay.core.infra.dataquality.raw.ApiSportsRawResponseCollector
 import com.footballay.core.infra.dataquality.raw.DefaultApiSportsRawResponseCollector
 import com.footballay.core.infra.dataquality.raw.RawResponseCanonicalHasher
@@ -22,14 +22,14 @@ import com.footballay.core.infra.dataquality.raw.model.RawResponseParameter
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatCode
 import org.assertj.core.api.Assertions.assertThatThrownBy
-import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.DisplayName
-import org.slf4j.LoggerFactory
+import org.junit.jupiter.api.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.slf4j.LoggerFactory
 import org.springframework.http.MediaType
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
@@ -42,7 +42,6 @@ import org.springframework.web.client.RestClient
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
-import java.util.concurrent.RejectedExecutionException
 
 class ApiSportsV3FetchImplRawCollectionTest {
     private val objectMapper: ObjectMapper = JacksonConfig().objectMapper()
@@ -57,13 +56,15 @@ class ApiSportsV3FetchImplRawCollectionTest {
         fixture.server.expect(requestTo("https://v3.football.api-sports.io/status"))
             .andExpect(method(org.springframework.http.HttpMethod.GET))
             .andExpect(header("x-apisports-key", apiKey))
-            .andRespond(withSuccess(
-                """{"get":"status","parameters":[],"errors":[],"results":1,"paging":{"current":1,"total":1},
+            .andRespond(
+                withSuccess(
+                    """{"get":"status","parameters":[],"errors":[],"results":1,"paging":{"current":1,"total":1},
                     "response":{"account":{"firstname":"Test","lastname":"User","email":"test@example.com"},
                     "subscription":{"plan":"Test","end":"2026-12-31","active":true},
                     "requests":{"current":0,"limit_day":1000}}}""",
-                MediaType.APPLICATION_JSON,
-            ))
+                    MediaType.APPLICATION_JSON,
+                ),
+            )
         val logger = LoggerFactory.getLogger(ApiSportsV3FetchImpl::class.java) as Logger
         val previousLevel = logger.level
         val appender = ListAppender<ILoggingEvent>()
@@ -152,9 +153,8 @@ class ApiSportsV3FetchImplRawCollectionTest {
     fun `collector exception is swallowed and DTO mapping still succeeds`() {
         val collector =
             object : ApiSportsRawResponseCollector {
-                override fun collect(command: RawResponseCollectionCommand) {
+                override fun collect(command: RawResponseCollectionCommand): Unit =
                     throw IllegalStateException("collector failed")
-                }
             }
         val fixture = testFixture(collector = collector)
         fixture.expectGetFixtureSingle(FIXTURE_SINGLE_JSON)

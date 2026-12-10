@@ -4,8 +4,8 @@ import com.footballay.core.common.result.DomainFail
 import com.footballay.core.common.result.DomainResult
 import com.footballay.core.common.result.map
 import com.footballay.core.infra.query.MatchDataQueryService
-import com.footballay.core.logger
 import com.footballay.core.localization.SupportedLocale
+import com.footballay.core.logger
 import com.footballay.core.web.football.cache.FixturePollingEndpoint
 import com.footballay.core.web.football.cache.FixtureWebCacheIdentity
 import com.footballay.core.web.football.cache.FixtureWebCacheManager
@@ -28,35 +28,39 @@ class FixturePollingCacheRefreshUseCase(
     fun refreshAll(trigger: FixtureMatchCacheRefreshTrigger) {
         val fixtureUid = trigger.fixtureUid
 
-        val liveStatus = query(
-            endpoint = FixturePollingEndpoint.STATUS,
-            query = {
-                matchDataQueryService
-                    .getFixtureLiveStatus(fixtureUid)
-                    .map { domain -> matchDataMapper.toFixtureLiveStatusResponse(domain) }
-            },
-        )
-        val lineup = query(
-            endpoint = FixturePollingEndpoint.LINEUP,
-            query = {
-                matchDataQueryService
-                    .getFixtureLineup(fixtureUid)
-            },
-        )
-        val events = query(
-            endpoint = FixturePollingEndpoint.EVENTS,
-            query = {
-                matchDataQueryService
-                    .getFixtureEvents(fixtureUid)
-            },
-        )
-        val statistics = query(
-            endpoint = FixturePollingEndpoint.STATISTICS,
-            query = {
-                matchDataQueryService
-                    .getFixtureStatistics(fixtureUid)
-            },
-        )
+        val liveStatus =
+            query(
+                endpoint = FixturePollingEndpoint.STATUS,
+                query = {
+                    matchDataQueryService
+                        .getFixtureLiveStatus(fixtureUid)
+                        .map { domain -> matchDataMapper.toFixtureLiveStatusResponse(domain) }
+                },
+            )
+        val lineup =
+            query(
+                endpoint = FixturePollingEndpoint.LINEUP,
+                query = {
+                    matchDataQueryService
+                        .getFixtureLineup(fixtureUid)
+                },
+            )
+        val events =
+            query(
+                endpoint = FixturePollingEndpoint.EVENTS,
+                query = {
+                    matchDataQueryService
+                        .getFixtureEvents(fixtureUid)
+                },
+            )
+        val statistics =
+            query(
+                endpoint = FixturePollingEndpoint.STATISTICS,
+                query = {
+                    matchDataQueryService
+                        .getFixtureStatistics(fixtureUid)
+                },
+            )
 
         // Update liveStatus cache ; LiveStatus response doesn't need localization
         liveStatus?.let { response ->

@@ -35,7 +35,9 @@ class QualityResultDocumentModelsTest {
         assertThat(json["maxSeverity"].asText()).isEqualTo("WARN")
         assertThat(json["checkStatus"].asText()).isEqualTo("NEED_CHECK")
         assertThat(json["issues"][0]["issueInstanceId"].asText()).isEqualTo("01JZKT52A2S7KQZ3H8P4D6M1RB")
-        assertThat(json["issues"][0]["inspectionCode"].asText()).isEqualTo("APISPORTS:FIXTURE_SINGLE:FIXTURE:TIMEZONE_NULL")
+        assertThat(
+            json["issues"][0]["inspectionCode"].asText(),
+        ).isEqualTo("APISPORTS:FIXTURE_SINGLE:FIXTURE:TIMEZONE_NULL")
         assertThat(json["issues"][0]["checkStatus"].asText()).isEqualTo("NEED_CHECK")
         assertThat(json["issues"][0]["title"].asText()).isEqualTo("Fixture timezone is null")
         assertThat(json["issues"][0]["responseLocation"]["section"].asText()).isEqualTo("fixture")

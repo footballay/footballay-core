@@ -60,13 +60,15 @@ class PlayerApiSportsWithCoreSyncer(
     override fun syncPlayersOfTeamBySquad(
         teamApiId: Long,
         dtos: List<PlayerApiSportsCreateDto>,
-    ): List<PlayerApiSports> = syncPlayersOfTeam(teamApiId, dtos, TeamMembershipSyncMode.REPLACE, overwriteExistingInfo = true)
+    ): List<PlayerApiSports> =
+        syncPlayersOfTeam(teamApiId, dtos, TeamMembershipSyncMode.REPLACE, overwriteExistingInfo = true)
 
     @Transactional
     override fun syncPlayersOfTeamByLineup(
         teamApiId: Long,
         dtos: List<PlayerApiSportsCreateDto>,
-    ): List<PlayerApiSports> = syncPlayersOfTeam(teamApiId, dtos, TeamMembershipSyncMode.ADD_ONLY, overwriteExistingInfo = false)
+    ): List<PlayerApiSports> =
+        syncPlayersOfTeam(teamApiId, dtos, TeamMembershipSyncMode.ADD_ONLY, overwriteExistingInfo = false)
 
     /**
      * 두 진입점의 공통 핵심 로직.
@@ -129,7 +131,8 @@ class PlayerApiSportsWithCoreSyncer(
     }
 
     @Transactional
-    override fun syncPlayerWithoutTeam(dtos: List<PlayerApiSportsCreateDto>): List<PlayerCore> = syncPlayersWithoutTeam(normalizePositions(dtos))
+    override fun syncPlayerWithoutTeam(dtos: List<PlayerApiSportsCreateDto>): List<PlayerCore> =
+        syncPlayersWithoutTeam(normalizePositions(dtos))
 
     private fun syncPlayersWithoutTeam(dtos: List<PlayerApiSportsCreateDto>): List<PlayerCore> {
         if (dtos.isEmpty()) {
@@ -163,7 +166,10 @@ class PlayerApiSportsWithCoreSyncer(
      * 모든 진입점에서 position을 저장 형태(G/D/M/F)로 맞춥니다.
      * 이후 PlayerApiSports와 PlayerCore 생성·갱신은 정규화된 값만 사용합니다.
      */
-    private fun normalizePositions(dtos: List<PlayerApiSportsCreateDto>): List<PlayerApiSportsCreateDto> = dtos.map { it.copy(position = ApiSportsPlayerPositionPolicy.normalize(it.position)) }
+    private fun normalizePositions(dtos: List<PlayerApiSportsCreateDto>): List<PlayerApiSportsCreateDto> =
+        dtos.map {
+            it.copy(position = ApiSportsPlayerPositionPolicy.normalize(it.position))
+        }
 
     /**
      * 기존 PlayerApiSports 엔티티들을 조회하고 apiId로 매핑하여 반환
@@ -388,7 +394,8 @@ class PlayerApiSportsWithCoreSyncer(
      * @param allPlayerApiSports 모든 PlayerApiSports 엔티티 맵
      * @return 저장된 PlayerApiSports 엔티티 목록
      */
-    private fun saveAllPlayerApiSports(allPlayerApiSports: Map<Long, PlayerApiSports>): List<PlayerApiSports> = playerApiRepository.saveAll(allPlayerApiSports.values)
+    private fun saveAllPlayerApiSports(allPlayerApiSports: Map<Long, PlayerApiSports>): List<PlayerApiSports> =
+        playerApiRepository.saveAll(allPlayerApiSports.values)
 
     /**
      * PlayerApiSports 엔티티 처리와 동시에 PlayerCore를 수집합니다. (N+1 방지용)

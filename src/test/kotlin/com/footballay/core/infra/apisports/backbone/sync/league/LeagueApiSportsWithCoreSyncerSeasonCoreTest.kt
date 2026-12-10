@@ -137,7 +137,11 @@ class LeagueApiSportsWithCoreSyncerSeasonCoreTest {
         assertThat(leagueApiSportsRepository.findAll().map { it.apiId }).containsExactly(39L)
         assertThat(leagueCoreRepository.findAll().map { it.id }).containsExactly(leagueCore.id)
         assertThat(providerSeasons.map { it.seasonYear }).containsExactlyInAnyOrder(2023, 2024)
-        assertThat(providerSeasons.mapNotNull { it.leagueSeasonCore?.id }).containsExactlyInAnyOrderElementsOf(coreSeasons.map { it.id })
+        assertThat(
+            providerSeasons.mapNotNull {
+                it.leagueSeasonCore?.id
+            },
+        ).containsExactlyInAnyOrderElementsOf(coreSeasons.map { it.id })
         assertThat(coreSeasons.map { it.seasonYear }).containsExactlyInAnyOrder(2023, 2024)
         assertThat(coreSeasons.filter { it.current }.map { it.seasonYear }).containsExactly(2024)
     }
@@ -182,7 +186,10 @@ class LeagueApiSportsWithCoreSyncerSeasonCoreTest {
 
     @Test
     fun `league sync creates core season and reuses existing provider season`() {
-        val leagueCore = leagueCoreRepository.save(LeagueCore(uid = "provider-only-season-league", name = "Premier League"))
+        val leagueCore =
+            leagueCoreRepository.save(
+                LeagueCore(uid = "provider-only-season-league", name = "Premier League"),
+            )
         val leagueApiSports = leagueApiSportsRepository.save(createLeagueApiSports(39L, leagueCore))
         val existingProviderSeason =
             leagueApiSportsSeasonRepository.save(
@@ -220,7 +227,10 @@ class LeagueApiSportsWithCoreSyncerSeasonCoreTest {
 
     @Test
     fun `league sync fixes provider season linked to wrong core season`() {
-        val leagueCore = leagueCoreRepository.save(LeagueCore(uid = "wrong-link-season-league", name = "Premier League"))
+        val leagueCore =
+            leagueCoreRepository.save(
+                LeagueCore(uid = "wrong-link-season-league", name = "Premier League"),
+            )
         val leagueApiSports = leagueApiSportsRepository.save(createLeagueApiSports(39L, leagueCore))
         val wrongCoreSeason =
             leagueSeasonCoreRepository.save(
@@ -269,8 +279,14 @@ class LeagueApiSportsWithCoreSyncerSeasonCoreTest {
 
     @Test
     fun `provider season cannot share same core season`() {
-        val leagueCore = leagueCoreRepository.save(LeagueCore(uid = "one-to-one-season-league", name = "Premier League"))
-        val anotherLeagueCore = leagueCoreRepository.save(LeagueCore(uid = "one-to-one-season-another-league", name = "Another League"))
+        val leagueCore =
+            leagueCoreRepository.save(
+                LeagueCore(uid = "one-to-one-season-league", name = "Premier League"),
+            )
+        val anotherLeagueCore =
+            leagueCoreRepository.save(
+                LeagueCore(uid = "one-to-one-season-another-league", name = "Another League"),
+            )
         val firstLeagueApiSports = leagueApiSportsRepository.save(createLeagueApiSports(39L, leagueCore))
         val secondLeagueApiSports = leagueApiSportsRepository.save(createLeagueApiSports(40L, anotherLeagueCore))
         val coreSeason =

@@ -16,7 +16,8 @@ class AdminLocalizationWebService(
     private val leagueFacade: LeagueFacade,
     private val localizationFacade: LocalizationFacade,
 ) {
-    fun getSupportedLocales(): List<SupportedLocaleResponse> = SupportedLocale.entries.map(AdminLocalizationMapper::toSupportedLocaleResponse)
+    fun getSupportedLocales(): List<SupportedLocaleResponse> =
+        SupportedLocale.entries.map(AdminLocalizationMapper::toSupportedLocaleResponse)
 
     fun getAvailableLeagues(locale: SupportedLocale): DomainResult<List<CoreLocalizationResponse>, DomainFail> {
         val leagues =

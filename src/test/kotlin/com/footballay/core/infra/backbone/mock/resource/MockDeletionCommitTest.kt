@@ -22,9 +22,13 @@ import org.springframework.transaction.support.TransactionTemplate
 @ActiveProfiles("test")
 class MockDeletionCommitTest {
     @Autowired private lateinit var events: ApplicationEventPublisher
+
     @Autowired private lateinit var transactions: PlatformTransactionManager
+
     @Autowired private lateinit var scenarios: MockSimpleFixtureScenarioService
+
     @Autowired private lateinit var fixtures: FixtureCoreRepository
+
     @MockitoSpyBean private lateinit var jobs: JobSchedulerService
 
     @Test
@@ -33,7 +37,9 @@ class MockDeletionCommitTest {
         doReturn(FixtureJobCleanupResult(0, emptyList()))
             .whenever(jobs).cleanupFixtureJobs(created.leagueCoreUid, created.fixtureCoreUid)
         TransactionTemplate(transactions).executeWithoutResult {
-            assertThat(scenarios.deleteScenarioByFixtureUid(created.fixtureCoreUid)).isInstanceOf(DomainResult.Success::class.java)
+            assertThat(
+                scenarios.deleteScenarioByFixtureUid(created.fixtureCoreUid),
+            ).isInstanceOf(DomainResult.Success::class.java)
             verify(jobs, never()).cleanupFixtureJobs(created.leagueCoreUid, created.fixtureCoreUid)
         }
         verify(jobs).cleanupFixtureJobs(created.leagueCoreUid, created.fixtureCoreUid)

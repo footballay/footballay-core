@@ -1,11 +1,11 @@
 package com.footballay.core.web.admin.fixture.service
 
+import com.footballay.core.domain.fixture.FixtureStatusCode
 import com.footballay.core.infra.persistence.apisports.entity.FixtureApiSports
 import com.footballay.core.infra.persistence.apisports.entity.LeagueApiSports
 import com.footballay.core.infra.persistence.apisports.repository.FixtureApiSportsRepository
 import com.footballay.core.infra.persistence.apisports.repository.LeagueApiSportsRepository
 import com.footballay.core.infra.persistence.core.entity.FixtureCore
-import com.footballay.core.domain.fixture.FixtureStatusCode
 import com.footballay.core.infra.persistence.core.entity.LeagueCore
 import com.footballay.core.infra.persistence.core.entity.LeagueSeasonCore
 import com.footballay.core.infra.persistence.core.entity.TeamCore
@@ -71,7 +71,8 @@ class AdminFixtureQueryWebServiceImplTest {
     private lateinit var teamCoreRepository: TeamCoreRepository
 
     @Autowired
-    private lateinit var teamApiSportsRepository: com.footballay.core.infra.persistence.apisports.repository.TeamApiSportsRepository
+    private lateinit var teamApiSportsRepository:
+        com.footballay.core.infra.persistence.apisports.repository.TeamApiSportsRepository
 
     @PersistenceContext
     private lateinit var em: EntityManager
@@ -154,7 +155,13 @@ class AdminFixtureQueryWebServiceImplTest {
         inspector.clear()
 
         // When
-        val result = adminFixtureQueryWebService.findFixturesByLeague(testLeagueApiSports.apiId, targetDate, "exact", ZoneOffset.UTC)
+        val result =
+            adminFixtureQueryWebService.findFixturesByLeague(
+                testLeagueApiSports.apiId,
+                targetDate,
+                "exact",
+                ZoneOffset.UTC,
+            )
 
         // Then
         assertThat(result).hasSize(3)
@@ -174,7 +181,13 @@ class AdminFixtureQueryWebServiceImplTest {
         em.clear()
 
         // When: at=null (서버 현재 시간)
-        val result = adminFixtureQueryWebService.findFixturesByLeague(testLeagueApiSports.apiId, null, "exact", ZoneOffset.UTC)
+        val result =
+            adminFixtureQueryWebService.findFixturesByLeague(
+                testLeagueApiSports.apiId,
+                null,
+                "exact",
+                ZoneOffset.UTC,
+            )
 
         // Then: 오늘 날짜의 경기만 반환
         assertThat(result).hasSize(1)
@@ -191,7 +204,13 @@ class AdminFixtureQueryWebServiceImplTest {
         em.clear()
 
         // When
-        val result = adminFixtureQueryWebService.findFixturesByLeague(testLeagueApiSports.apiId, targetDate, "exact", ZoneOffset.UTC)
+        val result =
+            adminFixtureQueryWebService.findFixturesByLeague(
+                testLeagueApiSports.apiId,
+                targetDate,
+                "exact",
+                ZoneOffset.UTC,
+            )
 
         // Then
         assertThat(result).isEmpty()
@@ -210,7 +229,13 @@ class AdminFixtureQueryWebServiceImplTest {
         em.clear()
 
         // When
-        val result = adminFixtureQueryWebService.findFixturesByLeague(testLeagueApiSports.apiId, targetDate, "nearest", ZoneOffset.UTC)
+        val result =
+            adminFixtureQueryWebService.findFixturesByLeague(
+                testLeagueApiSports.apiId,
+                targetDate,
+                "nearest",
+                ZoneOffset.UTC,
+            )
 
         // Then
         assertThat(result).hasSize(2)
@@ -231,7 +256,13 @@ class AdminFixtureQueryWebServiceImplTest {
         em.clear()
 
         // When
-        val result = adminFixtureQueryWebService.findFixturesByLeague(testLeagueApiSports.apiId, requestDate, "nearest", ZoneOffset.UTC)
+        val result =
+            adminFixtureQueryWebService.findFixturesByLeague(
+                testLeagueApiSports.apiId,
+                requestDate,
+                "nearest",
+                ZoneOffset.UTC,
+            )
 
         // Then: 03-07의 모든 경기만 반환
         assertThat(result).hasSize(2)
@@ -259,7 +290,13 @@ class AdminFixtureQueryWebServiceImplTest {
         em.flush()
         em.clear()
 
-        val result = adminFixtureQueryWebService.findFixturesByLeague(testLeagueApiSports.apiId, requestDate, "nearest", ZoneOffset.UTC)
+        val result =
+            adminFixtureQueryWebService.findFixturesByLeague(
+                testLeagueApiSports.apiId,
+                requestDate,
+                "nearest",
+                ZoneOffset.UTC,
+            )
 
         assertThat(result.map { it.uid }).containsExactly("api-backed")
     }
@@ -283,7 +320,13 @@ class AdminFixtureQueryWebServiceImplTest {
         em.flush()
         em.clear()
 
-        val result = adminFixtureQueryWebService.findFixturesByLeague(testLeagueApiSports.apiId, requestDate, "nearest", ZoneOffset.UTC)
+        val result =
+            adminFixtureQueryWebService.findFixturesByLeague(
+                testLeagueApiSports.apiId,
+                requestDate,
+                "nearest",
+                ZoneOffset.UTC,
+            )
 
         assertThat(result).isEmpty()
     }
@@ -294,7 +337,13 @@ class AdminFixtureQueryWebServiceImplTest {
         val requestDate = Instant.parse("2025-03-05T10:00:00Z")
 
         // When
-        val result = adminFixtureQueryWebService.findFixturesByLeague(testLeagueApiSports.apiId, requestDate, "nearest", ZoneOffset.UTC)
+        val result =
+            adminFixtureQueryWebService.findFixturesByLeague(
+                testLeagueApiSports.apiId,
+                requestDate,
+                "nearest",
+                ZoneOffset.UTC,
+            )
 
         // Then
         assertThat(result).isEmpty()
@@ -310,7 +359,13 @@ class AdminFixtureQueryWebServiceImplTest {
         em.clear()
 
         // When
-        val result = adminFixtureQueryWebService.findFixturesByLeague(testLeagueApiSports.apiId, targetDate, "invalid_mode", ZoneOffset.UTC)
+        val result =
+            adminFixtureQueryWebService.findFixturesByLeague(
+                testLeagueApiSports.apiId,
+                targetDate,
+                "invalid_mode",
+                ZoneOffset.UTC,
+            )
 
         // Then
         assertThat(result).isEmpty()
@@ -357,7 +412,13 @@ class AdminFixtureQueryWebServiceImplTest {
         em.clear()
 
         // When
-        val result = adminFixtureQueryWebService.findFixturesByLeague(testLeagueApiSports.apiId, targetDate, "exact", ZoneOffset.UTC)
+        val result =
+            adminFixtureQueryWebService.findFixturesByLeague(
+                testLeagueApiSports.apiId,
+                targetDate,
+                "exact",
+                ZoneOffset.UTC,
+            )
 
         // Then
         assertThat(result).hasSize(1)

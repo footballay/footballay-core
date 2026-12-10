@@ -26,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional
 class MockBackboneCoreRelationIntegrationTest {
     @Autowired
     private lateinit var leagueSeasonCoreRepository: LeagueSeasonCoreRepository
+
     @Autowired
     private lateinit var scenarioService: MockSimpleFixtureScenarioService
 
@@ -113,9 +114,15 @@ class MockBackboneCoreRelationIntegrationTest {
         assertThat(readFixtures.single().homeTeam?.uid).isEqualTo(created.homeTeamCoreUid)
         assertThat(readFixtures.single().awayTeam?.uid).isEqualTo(created.awayTeamCoreUid)
 
-        entityManager.persist(LeagueCoreLocalization(leagueCore = mockLeague.league, locale = SupportedLocale.KO, name = "테스트 리그"))
-        entityManager.persist(TeamCoreLocalization(teamCore = mockHomeTeam.team, locale = SupportedLocale.KO, name = "테스트 홈 팀"))
-        entityManager.persist(TeamCoreLocalization(teamCore = mockAwayTeam.team, locale = SupportedLocale.EN, name = "Test Away Team"))
+        entityManager.persist(
+            LeagueCoreLocalization(leagueCore = mockLeague.league, locale = SupportedLocale.KO, name = "테스트 리그"),
+        )
+        entityManager.persist(
+            TeamCoreLocalization(teamCore = mockHomeTeam.team, locale = SupportedLocale.KO, name = "테스트 홈 팀"),
+        )
+        entityManager.persist(
+            TeamCoreLocalization(teamCore = mockAwayTeam.team, locale = SupportedLocale.EN, name = "Test Away Team"),
+        )
         entityManager.flush()
 
         val deleted = scenarioService.deleteScenarioByFixtureUid(created.fixtureCoreUid).successValue()

@@ -5,10 +5,10 @@ import com.footballay.core.domain.league.MatchCollect
 import com.footballay.core.domain.matchcollect.MatchCollectStatus
 import com.footballay.core.infra.match.FixtureStatusClassifier
 import com.footballay.core.infra.persistence.core.entity.FixtureCore
-import com.footballay.core.infra.persistence.core.read.FixtureWithMatchCollectState
 import com.footballay.core.infra.persistence.core.entity.FixtureMatchCollectState
 import com.footballay.core.infra.persistence.core.entity.LeagueCore
 import com.footballay.core.infra.persistence.core.entity.LeagueSeasonCore
+import com.footballay.core.infra.persistence.core.read.FixtureWithMatchCollectState
 import com.footballay.core.infra.persistence.core.repository.FixtureCoreRepository
 import com.footballay.core.infra.persistence.core.repository.FixtureMatchCollectStateRepository
 import com.footballay.core.infra.scheduler.matchjob.MatchJobIdentity
@@ -167,7 +167,9 @@ class MatchCollectLiveJobReconcilerTest {
     fun `NONE에서 LIVE로 바뀐 리그의 이미 종료된 current season fixture는 post job 대상이다`() {
         val kickoff = now.minus(MatchCollectLiveFixtureReconciler.LIVE_COLLECTION_WINDOW).plusSeconds(60)
         val fixture = fixture(kickoff = kickoff, statusCode = FixtureStatusCode.FT, matchCollect = MatchCollect.LIVE)
-        whenever(fixtureCoreRepository.findMatchCollectLiveJobReconcileFixturesByLeagueUid(leagueUid)).thenReturn(listOf(FixtureWithMatchCollectState(fixture, null)))
+        whenever(
+            fixtureCoreRepository.findMatchCollectLiveJobReconcileFixturesByLeagueUid(leagueUid),
+        ).thenReturn(listOf(FixtureWithMatchCollectState(fixture, null)))
         whenever(jobSchedulerService.registerOrReplaceMatchCollectJob(any(), any(), any(), any(), any()))
             .thenReturn(MatchJobRegistrationResult.Registered)
 
@@ -187,7 +189,8 @@ class MatchCollectLiveJobReconcilerTest {
 
     @Test
     fun `matchCollect가 LIVE가 아니면 existing matchcollect jobs를 삭제한다`() {
-        val fixture = fixture(kickoff = now.plusSeconds(60), statusCode = FixtureStatusCode.NS, matchCollect = MatchCollect.NONE)
+        val fixture =
+            fixture(kickoff = now.plusSeconds(60), statusCode = FixtureStatusCode.NS, matchCollect = MatchCollect.NONE)
         whenever(jobSchedulerService.jobExists(any())).thenReturn(true)
         whenever(jobSchedulerService.removeJob(any())).thenReturn(true)
 

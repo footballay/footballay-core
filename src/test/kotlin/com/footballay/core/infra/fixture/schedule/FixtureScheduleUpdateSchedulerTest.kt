@@ -69,7 +69,9 @@ class FixtureScheduleUpdateSchedulerTest {
     @Test
     fun `등록 실패 시 startup trigger를 실행하지 않는다`() {
         val service = FixtureScheduleUpdateScheduler(scheduler)
-        whenever(scheduler.checkExists(FixtureScheduleUpdateScheduler.JOB_KEY)).thenThrow(RuntimeException("quartz failed"))
+        whenever(
+            scheduler.checkExists(FixtureScheduleUpdateScheduler.JOB_KEY),
+        ).thenThrow(RuntimeException("quartz failed"))
 
         service.registerAndTriggerOnStartup()
 

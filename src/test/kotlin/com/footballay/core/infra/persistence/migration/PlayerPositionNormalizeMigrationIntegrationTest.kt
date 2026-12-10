@@ -47,7 +47,9 @@ class PlayerPositionNormalizeMigrationIntegrationTest {
         DriverManager.getConnection(postgres.jdbcUrl, postgres.username, postgres.password).use { connection ->
             cases.forEachIndexed { index, (position, _) ->
                 connection
-                    .prepareStatement("INSERT INTO player_core(uid, name, position, auto_generated) VALUES (?, ?, ?, true)")
+                    .prepareStatement(
+                        "INSERT INTO player_core(uid, name, position, auto_generated) VALUES (?, ?, ?, true)",
+                    )
                     .use {
                         it.setString(1, "pos-core-$index")
                         it.setString(2, "Player $index")
@@ -55,7 +57,9 @@ class PlayerPositionNormalizeMigrationIntegrationTest {
                         it.executeUpdate()
                     }
                 connection
-                    .prepareStatement("INSERT INTO player_apisports(api_id, name, position, prevent_update) VALUES (?, ?, ?, false)")
+                    .prepareStatement(
+                        "INSERT INTO player_apisports(api_id, name, position, prevent_update) VALUES (?, ?, ?, false)",
+                    )
                     .use {
                         it.setLong(1, 10_000L + index)
                         it.setString(2, "Player $index")
@@ -80,7 +84,9 @@ class PlayerPositionNormalizeMigrationIntegrationTest {
                     it.setLong(1, 10_000L + index)
                     it.executeQuery().use { rs ->
                         check(rs.next())
-                        assertThat(rs.getString(1)).describedAs("player_apisports input=[%s]", input).isEqualTo(expected)
+                        assertThat(
+                            rs.getString(1),
+                        ).describedAs("player_apisports input=[%s]", input).isEqualTo(expected)
                     }
                 }
             }

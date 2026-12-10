@@ -42,7 +42,11 @@ internal class TeamMembershipPlannerTest {
 
     @Test
     fun `일부 겹치면 새 선수는 toAdd, 빠진 선수는 absent로 나뉜다`() {
-        val plan = TeamMembershipPlanner.plan(existingPlayerIds = setOf(1L, 2L, 3L), incomingPlayerIds = setOf(2L, 3L, 4L))
+        val plan =
+            TeamMembershipPlanner.plan(
+                existingPlayerIds = setOf(1L, 2L, 3L),
+                incomingPlayerIds = setOf(2L, 3L, 4L),
+            )
 
         assertThat(plan.toAdd).containsExactly(4L)
         assertThat(plan.absent).containsExactly(1L)

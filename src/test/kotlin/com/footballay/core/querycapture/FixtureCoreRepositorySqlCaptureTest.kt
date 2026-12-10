@@ -1,10 +1,10 @@
 package com.footballay.core.querycapture
 
 import com.fasterxml.jackson.databind.ObjectMapper
-import com.footballay.core.domain.league.MatchCollect
-import com.footballay.core.domain.matchcollect.MatchCollectStatus
-import com.footballay.core.domain.matchcollect.AdminMatchCollectQueryModelMapper
 import com.footballay.core.domain.fixture.FixtureStatusCode
+import com.footballay.core.domain.league.MatchCollect
+import com.footballay.core.domain.matchcollect.AdminMatchCollectQueryModelMapper
+import com.footballay.core.domain.matchcollect.MatchCollectStatus
 import com.footballay.core.infra.persistence.core.entity.FixtureCore
 import com.footballay.core.infra.persistence.core.entity.FixtureMatchCollectState
 import com.footballay.core.infra.persistence.core.entity.LeagueCore
@@ -74,24 +74,26 @@ class FixtureCoreRepositorySqlCaptureTest {
         em.flush()
 
         inspector.clear()
-        val fixture = FixtureCore(
-            uid = "legacy-column-fixture",
-            kickoff = kickoffFrom,
-            statusText = "Not Started",
-            statusCode = FixtureStatusCode.NS,
-            leagueSeason = season,
-            homeTeam = null,
-            awayTeam = null,
-        )
+        val fixture =
+            FixtureCore(
+                uid = "legacy-column-fixture",
+                kickoff = kickoffFrom,
+                statusText = "Not Started",
+                statusCode = FixtureStatusCode.NS,
+                leagueSeason = season,
+                homeTeam = null,
+                awayTeam = null,
+            )
         em.persist(fixture)
         em.flush()
         fixture.statusText = "Updated"
         em.flush()
 
-        val fixtureWrites = inspector.captured().filter { sql ->
-            val normalized = sql.trimStart().lowercase()
-            normalized.startsWith("insert into fixture_core") || normalized.startsWith("update fixture_core")
-        }
+        val fixtureWrites =
+            inspector.captured().filter { sql ->
+                val normalized = sql.trimStart().lowercase()
+                normalized.startsWith("insert into fixture_core") || normalized.startsWith("update fixture_core")
+            }
         assertThat(fixtureWrites).hasSize(2)
         assertThat(fixtureWrites).allSatisfy { sql -> assertThat(sql).doesNotContain("league_id") }
     }
@@ -101,19 +103,21 @@ class FixtureCoreRepositorySqlCaptureTest {
     fun fixtureLeagueReadsDoNotSelectPerFixtureOrSeason() {
         val league = LeagueCore(uid = "n-plus-one-league", name = "N+1 League", available = true)
         em.persist(league)
-        val seasons = listOf(2025, 2026).map { year ->
-            LeagueSeasonCore(league = league, seasonYear = year, current = true).also(em::persist)
-        }
+        val seasons =
+            listOf(2025, 2026).map { year ->
+                LeagueSeasonCore(league = league, seasonYear = year, current = true).also(em::persist)
+            }
         repeat(4) { index ->
-            val fixture = FixtureCore(
-                uid = "n-plus-one-fixture-$index",
-                kickoff = kickoffFrom.plusSeconds(index.toLong()),
-                statusText = "Not Started",
-                statusCode = FixtureStatusCode.NS,
-                leagueSeason = seasons[index % seasons.size],
-                homeTeam = null,
-                awayTeam = null,
-            )
+            val fixture =
+                FixtureCore(
+                    uid = "n-plus-one-fixture-$index",
+                    kickoff = kickoffFrom.plusSeconds(index.toLong()),
+                    statusText = "Not Started",
+                    statusCode = FixtureStatusCode.NS,
+                    leagueSeason = seasons[index % seasons.size],
+                    homeTeam = null,
+                    awayTeam = null,
+                )
             em.persist(fixture)
             em.persist(FixtureMatchCollectState(fixture = fixture, matchCollectStatus = MatchCollectStatus.PENDING))
         }
@@ -319,7 +323,9 @@ class FixtureCoreRepositorySqlCaptureTest {
         writeCapture(
             method = "findAdminStatesByLeagueUidAndStatuses/data",
             sql = statements[0],
-            params = commonParams + parameter("pageable.offset", pageable.offset) + parameter("pageable.pageSize", pageable.pageSize),
+            params =
+                commonParams + parameter("pageable.offset", pageable.offset) +
+                    parameter("pageable.pageSize", pageable.pageSize),
             repositoryClass = FixtureMatchCollectStateRepository::class.qualifiedName,
             repositoryMethod = "findAdminStatesByLeagueUidAndStatuses:data",
         )

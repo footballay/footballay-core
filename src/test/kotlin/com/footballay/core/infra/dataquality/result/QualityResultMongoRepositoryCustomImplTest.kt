@@ -62,7 +62,11 @@ class QualityResultMongoRepositoryCustomImplTest {
         val queryObject = findQueryCaptor.firstValue.queryObject
         val andConditions = queryObject.getList("\$and", Document::class.java)
         val parameterCondition = andConditions.single { it.containsKey("parameters") }
-        val elemMatch = parameterCondition.get("parameters", Document::class.java).get("\$elemMatch", Document::class.java)
+        val elemMatch =
+            parameterCondition.get(
+                "parameters",
+                Document::class.java,
+            ).get("\$elemMatch", Document::class.java)
         assertThat(elemMatch["name"]).isEqualTo("fixtureId")
         assertThat(elemMatch["value"]).isEqualTo("1208397")
         assertThat(andConditions.none { it.containsKey("parameters.name") }).isTrue()

@@ -1,19 +1,19 @@
 package com.footballay.core.infra.query
 
-import com.footballay.core.infra.persistence.apisports.read.FixtureInfoTeamsRow
-import com.footballay.core.infra.persistence.apisports.read.FixturePlayerStatisticsRow
-import com.footballay.core.infra.persistence.apisports.entity.TeamApiSports
-import com.footballay.core.infra.persistence.core.entity.TeamCore
 import com.footballay.core.common.result.DomainFail
 import com.footballay.core.common.result.DomainResult
 import com.footballay.core.domain.model.match.*
 import com.footballay.core.infra.persistence.apisports.entity.FixtureApiSports
+import com.footballay.core.infra.persistence.apisports.entity.TeamApiSports
 import com.footballay.core.infra.persistence.apisports.entity.live.ApiSportsMatchEvent
 import com.footballay.core.infra.persistence.apisports.entity.live.ApiSportsMatchPlayer
 import com.footballay.core.infra.persistence.apisports.entity.live.ApiSportsMatchPlayerStatistics
 import com.footballay.core.infra.persistence.apisports.entity.live.ApiSportsMatchTeam
+import com.footballay.core.infra.persistence.apisports.read.FixtureInfoTeamsRow
+import com.footballay.core.infra.persistence.apisports.read.FixturePlayerStatisticsRow
 import com.footballay.core.infra.persistence.apisports.repository.FixtureApiSportsRepository
 import com.footballay.core.infra.persistence.apisports.repository.live.ApiSportsMatchEventRepository
+import com.footballay.core.infra.persistence.core.entity.TeamCore
 import com.footballay.core.logger
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -42,7 +42,10 @@ class MatchDataQueryServiceImpl(
      * @param fixtureUid Fixture UID
      * @return DomainResult<FixtureInfoModel>
      */
-    override fun getFixtureInfo(fixtureUid: String, zoneId: ZoneId): DomainResult<FixtureInfoModel, DomainFail> {
+    override fun getFixtureInfo(
+        fixtureUid: String,
+        zoneId: ZoneId,
+    ): DomainResult<FixtureInfoModel, DomainFail> {
         val fixtureWithTeams =
             fixtureApiSportsRepository.findInfoWithTeamsByCoreUid(fixtureUid)
                 ?: return DomainResult.Fail(DomainFail.NotFound("Fixture", fixtureUid))
@@ -191,7 +194,10 @@ class MatchDataQueryServiceImpl(
         val backbone: TeamApiSports?,
     )
 
-    private fun toFixtureInfoModel(row: FixtureInfoTeamsRow, zoneId: ZoneId): FixtureInfoModel {
+    private fun toFixtureInfoModel(
+        row: FixtureInfoTeamsRow,
+        zoneId: ZoneId,
+    ): FixtureInfoModel {
         val fixture = row.fixture
         val core = row.core
         val season = fixture.season ?: throw IllegalArgumentException("Season is null")
@@ -416,9 +422,10 @@ class MatchDataQueryServiceImpl(
         val teamApiSports = matchTeam.teamApiSports
         val teamCore = teamApiSports?.teamCore
         val teamStats = matchTeam.teamStatistics
-        val playerStatsByUid = rows.mapNotNull { row ->
-            if (row.player != null && row.statistics != null) row.player.matchPlayerUid to row.statistics else null
-        }.toMap()
+        val playerStatsByUid =
+            rows.mapNotNull { row ->
+                if (row.player != null && row.statistics != null) row.player.matchPlayerUid to row.statistics else null
+            }.toMap()
 
         return FixtureStatisticsModel.TeamWithStatistics(
             team =
@@ -550,7 +557,8 @@ class MatchDataQueryServiceImpl(
             playerStatistics = emptyList(),
         )
 
-    private fun parseIntFromPercentage(percentageStr: String?): Int = percentageStr?.removeSuffix("%")?.toIntOrNull() ?: 0
+    private fun parseIntFromPercentage(percentageStr: String?): Int =
+        percentageStr?.removeSuffix("%")?.toIntOrNull() ?: 0
 
     /**
      * Event type을 PascalCase로 정규화

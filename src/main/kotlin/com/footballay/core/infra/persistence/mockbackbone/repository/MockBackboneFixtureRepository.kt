@@ -1,7 +1,7 @@
 package com.footballay.core.infra.persistence.mockbackbone.repository
 
-import com.footballay.core.infra.persistence.mockbackbone.entity.MockBackboneFixture
 import com.footballay.core.infra.persistence.core.entity.FixtureCore
+import com.footballay.core.infra.persistence.mockbackbone.entity.MockBackboneFixture
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param

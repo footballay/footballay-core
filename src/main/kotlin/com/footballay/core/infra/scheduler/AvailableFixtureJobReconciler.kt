@@ -3,8 +3,8 @@ package com.footballay.core.infra.scheduler
 import com.footballay.core.infra.match.FixtureStatusClassifier
 import com.footballay.core.infra.match.FixtureStatusGroup
 import com.footballay.core.infra.persistence.core.entity.FixtureCore
-import com.footballay.core.infra.persistence.core.repository.FixtureCoreRepository
 import com.footballay.core.infra.persistence.core.read.AvailableFixtureJobInput
+import com.footballay.core.infra.persistence.core.repository.FixtureCoreRepository
 import com.footballay.core.infra.scheduler.matchjob.MatchJobIdentity
 import com.footballay.core.infra.scheduler.matchjob.MatchJobKeyFactory
 import com.footballay.core.infra.scheduler.matchjob.MatchJobOwner
@@ -119,10 +119,11 @@ class AvailableFixtureJobReconciler(
      * Schedule Job을 등록/교체/삭제해 맞춘 뒤 적용 결과를 반환합니다.
      */
     fun reconcileFixture(fixture: FixtureCore): ReconcileResult {
-        val leagueUid = fixture.leagueSeason?.league?.uid ?: run {
-            log.error("FixtureCore has no league season - fixtureUid={}", fixture.uid)
-            error("FixtureCore has no league season: ${fixture.uid}")
-        }
+        val leagueUid =
+            fixture.leagueSeason?.league?.uid ?: run {
+                log.error("FixtureCore has no league season - fixtureUid={}", fixture.uid)
+                error("FixtureCore has no league season: ${fixture.uid}")
+            }
         return reconcileFixture(
             AvailableFixtureJobInput(fixture.uid, fixture.kickoff, fixture.available, fixture.statusCode),
             leagueUid,

@@ -1,5 +1,6 @@
 package com.footballay.core.infra.apisports.match
 
+import com.footballay.core.domain.fixture.FixtureStatusCode
 import com.footballay.core.infra.apisports.match.plan.base.MatchBaseDtoExtractor
 import com.footballay.core.infra.apisports.match.plan.dto.FixtureApiSportsDto
 import com.footballay.core.infra.apisports.match.plan.dto.MatchEventPlanDto
@@ -15,7 +16,6 @@ import com.footballay.core.infra.apisports.syncer.match.persist.result.MatchEven
 import com.footballay.core.infra.apisports.syncer.match.persist.result.MatchPlayerSyncResult
 import com.footballay.core.infra.dispatcher.match.MatchDataSyncResult
 import com.footballay.core.infra.match.FixtureStatusClassifier
-import com.footballay.core.domain.fixture.FixtureStatusCode
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -63,7 +63,9 @@ class ApiSportsMatchEntitySyncFacadeImplTest {
                 fixtureStatusClassifier = FixtureStatusClassifier(),
             )
 
-        whenever(baseDtoExtractor.extractBaseMatch(any())).thenReturn(FixtureApiSportsDto(apiId = 1L, referee = null, date = null, round = null))
+        whenever(
+            baseDtoExtractor.extractBaseMatch(any()),
+        ).thenReturn(FixtureApiSportsDto(apiId = 1L, referee = null, date = null, round = null))
         whenever(lineupDtoExtractor.extractLineup(any(), any())).thenReturn(MatchLineupPlanDto.EMPTY)
         whenever(eventDtoExtractor.extractEvents(any(), any())).thenReturn(MatchEventPlanDto())
         whenever(teamStatExtractor.extractTeamStats(any())).thenReturn(MatchTeamStatPlanDto.empty())
@@ -88,7 +90,9 @@ class ApiSportsMatchEntitySyncFacadeImplTest {
             assertThat(result)
                 .describedAs("statusShort=$statusShort")
                 .isInstanceOf(MatchDataSyncResult.NotPlayed::class.java)
-            assertThat((result as MatchDataSyncResult.NotPlayed).statusCode).isEqualTo(FixtureStatusCode.fromString(statusShort))
+            assertThat(
+                (result as MatchDataSyncResult.NotPlayed).statusCode,
+            ).isEqualTo(FixtureStatusCode.fromString(statusShort))
         }
     }
 
@@ -131,7 +135,13 @@ class ApiSportsMatchEntitySyncFacadeImplTest {
                     timestamp = kickoff.epochSecond,
                     periods = FullMatchSyncDto.FixtureDto.PeriodsDto(first = 0L, second = 0L),
                     venue = FullMatchSyncDto.FixtureDto.VenueDto(id = null, name = null, city = null),
-                    status = FullMatchSyncDto.FixtureDto.StatusDto(long = statusShort, short = statusShort, elapsed = elapsed, extra = null),
+                    status =
+                        FullMatchSyncDto.FixtureDto.StatusDto(
+                            long = statusShort,
+                            short = statusShort,
+                            elapsed = elapsed,
+                            extra = null,
+                        ),
                 ),
             league =
                 FullMatchSyncDto.LeagueDto(

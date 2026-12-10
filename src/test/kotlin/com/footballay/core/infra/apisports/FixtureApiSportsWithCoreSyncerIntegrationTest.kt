@@ -1,5 +1,9 @@
 package com.footballay.core.infra.apisports
 
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import com.footballay.core.infra.apisports.backbone.sync.fixture.FixtureApiSportsWithCoreSyncer
 import com.footballay.core.infra.apisports.shared.dto.FixtureApiSportsSyncDto
 import com.footballay.core.infra.apisports.shared.dto.ScoreOfFixtureApiSportsCreateDto
@@ -7,6 +11,7 @@ import com.footballay.core.infra.apisports.shared.dto.StatusOfFixtureApiSportsCr
 import com.footballay.core.infra.apisports.shared.dto.TeamOfFixtureApiSportsCreateDto
 import com.footballay.core.infra.apisports.shared.dto.VenueOfFixtureApiSportsCreateDto
 import com.footballay.core.infra.persistence.apisports.entity.*
+import com.footballay.core.infra.persistence.apisports.entity.live.ApiSportsMatchTeam
 import com.footballay.core.infra.persistence.apisports.repository.*
 import com.footballay.core.infra.persistence.core.entity.LeagueCore
 import com.footballay.core.infra.persistence.core.entity.LeagueSeasonCore
@@ -16,30 +21,25 @@ import com.footballay.core.infra.persistence.core.repository.LeagueCoreRepositor
 import com.footballay.core.infra.persistence.core.repository.LeagueSeasonCoreRepository
 import com.footballay.core.infra.persistence.core.repository.TeamCoreRepository
 import com.footballay.core.logger
-import com.footballay.core.infra.persistence.apisports.entity.live.ApiSportsMatchTeam
-import ch.qos.logback.classic.Level
-import ch.qos.logback.classic.Logger
-import ch.qos.logback.classic.spi.ILoggingEvent
-import ch.qos.logback.core.read.ListAppender
-import org.slf4j.LoggerFactory
+import com.footballay.core.querycapture.SqlCaptureStatementInspector
+import com.footballay.core.querycapture.SqlCaptureTestConfiguration
 import jakarta.persistence.EntityManager
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
-import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.test.context.ActiveProfiles
-import org.springframework.transaction.annotation.Transactional
-import org.springframework.transaction.annotation.Propagation
-import org.springframework.transaction.PlatformTransactionManager
-import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.context.annotation.Import
-import com.footballay.core.querycapture.SqlCaptureTestConfiguration
-import com.footballay.core.querycapture.SqlCaptureStatementInspector
+import org.springframework.test.context.ActiveProfiles
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.annotation.Propagation
+import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionTemplate
 
 /**
  * FixtureApiSportsWithCoreSyncer 통합 테스트
@@ -63,12 +63,19 @@ import com.footballay.core.querycapture.SqlCaptureStatementInspector
 @Import(SqlCaptureTestConfiguration::class)
 class FixtureApiSportsWithCoreSyncerIntegrationTest {
     @Autowired private lateinit var inspector: SqlCaptureStatementInspector
+
     @ParameterizedTest
     @ValueSource(booleans = [false, true])
     @DisplayName("기존 Core UID 소비와 요청 시즌 연결에 추가 SELECT가 발생하지 않는다")
     fun loadExistingCoreWithoutLazySelects(byIds: Boolean) {
         val ids = listOf(90101L, 90102L)
-        val savedFixtures = fixtureApiSportsSyncer.saveFixturesOfLeague(TEST_LEAGUE_API_ID, ids.map { createBasicFixtureDto(it) })
+        val savedFixtures =
+            fixtureApiSportsSyncer.saveFixturesOfLeague(
+                TEST_LEAGUE_API_ID,
+                ids.map {
+                    createBasicFixtureDto(it)
+                },
+            )
         savedFixtures.values.forEach {
             it.homeTeam = ApiSportsMatchTeam(teamApiSports = teamApiSportsRepository.findByApiId(TEST_ARSENAL_API_ID))
             it.awayTeam = ApiSportsMatchTeam(teamApiSports = teamApiSportsRepository.findByApiId(TEST_CHELSEA_API_ID))
@@ -77,24 +84,30 @@ class FixtureApiSportsWithCoreSyncerIntegrationTest {
         if (byIds) {
             createTargetSeason(sameLeague = true)
             fixtureApiSportsSyncer.saveFixturesOfLeague(
-                TEST_LEAGUE_API_ID, listOf(createBasicFixtureDto(ids.last()).copy(seasonYear = "2025")),
+                TEST_LEAGUE_API_ID,
+                listOf(createBasicFixtureDto(ids.last()).copy(seasonYear = "2025")),
             )
         }
         em.flush()
         em.clear()
-        val target = leagueApiSportsSeasonRepository.findByLeagueApiIdAndSeasonYearWithCoreSeason(TEST_LEAGUE_API_ID, TEST_SEASON_YEAR)!!
+        val target =
+            leagueApiSportsSeasonRepository.findByLeagueApiIdAndSeasonYearWithCoreSeason(
+                TEST_LEAGUE_API_ID,
+                TEST_SEASON_YEAR,
+            )!!
         val targetCore = target.leagueSeasonCore!!
         inspector.clear()
-        val fixtures = if (byIds) {
-            fixtureApiSportsRepository.findAllByApiIdIn(ids)
-        } else {
-            val league = leagueApiSportsRepository.findForFixtureSync(TEST_LEAGUE_API_ID, TEST_SEASON_YEAR)!!
-            assertEquals("Premier League", league.leagueCore!!.name)
-            val season = league.seasons.distinctBy { it.id }.single()
-            assertEquals(TEST_SEASON_YEAR, season.seasonYear)
-            assertEquals(targetCore.id, season.leagueSeasonCore!!.id)
-            season.fixtures.values.toList()
-        }
+        val fixtures =
+            if (byIds) {
+                fixtureApiSportsRepository.findAllByApiIdIn(ids)
+            } else {
+                val league = leagueApiSportsRepository.findForFixtureSync(TEST_LEAGUE_API_ID, TEST_SEASON_YEAR)!!
+                assertEquals("Premier League", league.leagueCore!!.name)
+                val season = league.seasons.distinctBy { it.id }.single()
+                assertEquals(TEST_SEASON_YEAR, season.seasonYear)
+                assertEquals(targetCore.id, season.leagueSeasonCore!!.id)
+                season.fixtures.values.toList()
+            }
         val loadedCount = inspector.captured().size
         assertThat(fixtures).hasSize(2)
         fixtures.forEach {
@@ -104,7 +117,11 @@ class FixtureApiSportsWithCoreSyncerIntegrationTest {
             it.season = target
             it.core!!.leagueSeason = targetCore
         }
-        assertEquals(loadedCount, inspector.captured().size, "Core reuse and season assignment must not issue lazy SELECTs")
+        assertEquals(
+            loadedCount,
+            inspector.captured().size,
+            "Core reuse and season assignment must not issue lazy SELECTs",
+        )
     }
 
     @Autowired
@@ -184,12 +201,16 @@ class FixtureApiSportsWithCoreSyncerIntegrationTest {
     @DisplayName("Core가 없는 provider 경기의 ID를 유지하고 요청 시즌의 Core를 생성한다")
     fun rebindProviderOnlyLeagueMove() {
         val originalSeason = leagueApiSportsSeasonRepository.findAll().single()
-        val originalId = fixtureApiSportsRepository.saveAndFlush(FixtureApiSports(apiId = 90004L, season = originalSeason)).id
+        val originalId =
+            fixtureApiSportsRepository.saveAndFlush(
+                FixtureApiSports(apiId = 90004L, season = originalSeason),
+            ).id
         val targetId = createTargetSeason(sameLeague = false).id
         em.flush()
         em.clear()
         fixtureApiSportsSyncer.saveFixturesOfLeague(
-            40L, listOf(createBasicFixtureDto(90004L).copy(leagueApiId = 40L, seasonYear = "2025")),
+            40L,
+            listOf(createBasicFixtureDto(90004L).copy(leagueApiId = 40L, seasonYear = "2025")),
         )
         em.flush()
         em.clear()
@@ -216,7 +237,11 @@ class FixtureApiSportsWithCoreSyncerIntegrationTest {
                 fixtureApiSportsSyncer.saveFixturesOfLeague(
                     40L,
                     listOf(
-                        createFixtureWithVenue(90006L, 99999L, "Must Not Persist").copy(leagueApiId = 40L, seasonYear = "2025"),
+                        createFixtureWithVenue(
+                            90006L,
+                            99999L,
+                            "Must Not Persist",
+                        ).copy(leagueApiId = 40L, seasonYear = "2025"),
                         dto.copy(leagueApiId = 40L, seasonYear = "2024"),
                     ),
                 )
@@ -236,15 +261,17 @@ class FixtureApiSportsWithCoreSyncerIntegrationTest {
     }
 
     private fun createTargetSeason(sameLeague: Boolean): LeagueApiSportsSeason {
-        val providerLeague = if (sameLeague) {
-            leagueApiSportsRepository.findByApiId(TEST_LEAGUE_API_ID)!!
-        } else {
-            val league = leagueCoreRepository.save(LeagueCore(uid = "other-target-league", name = "Other"))
-            leagueApiSportsRepository.save(LeagueApiSports(leagueCore = league, apiId = 40L, name = "Other"))
-        }
-        val season = leagueSeasonCoreRepository.save(
-            LeagueSeasonCore(league = providerLeague.leagueCore!!, seasonYear = 2025),
-        )
+        val providerLeague =
+            if (sameLeague) {
+                leagueApiSportsRepository.findByApiId(TEST_LEAGUE_API_ID)!!
+            } else {
+                val league = leagueCoreRepository.save(LeagueCore(uid = "other-target-league", name = "Other"))
+                leagueApiSportsRepository.save(LeagueApiSports(leagueCore = league, apiId = 40L, name = "Other"))
+            }
+        val season =
+            leagueSeasonCoreRepository.save(
+                LeagueSeasonCore(league = providerLeague.leagueCore!!, seasonYear = 2025),
+            )
         return leagueApiSportsSeasonRepository.save(
             LeagueApiSportsSeason(leagueApiSports = providerLeague, seasonYear = 2025, leagueSeasonCore = season),
         )
@@ -256,18 +283,34 @@ class FixtureApiSportsWithCoreSyncerIntegrationTest {
     fun ensureRequestSeason(state: String) {
         val league = leagueApiSportsRepository.findByApiId(TEST_LEAGUE_API_ID)!!
         val year = 2026
-        val existingCore = if (state == "core-only" || state == "unlinked" || state == "wrong-link") {
-            leagueSeasonCoreRepository.save(LeagueSeasonCore(league = league.leagueCore!!, seasonYear = year))
-        } else null
+        val existingCore =
+            if (state == "core-only" || state == "unlinked" || state == "wrong-link") {
+                leagueSeasonCoreRepository.save(LeagueSeasonCore(league = league.leagueCore!!, seasonYear = year))
+            } else {
+                null
+            }
         val start = java.time.LocalDate.of(year, 8, 1)
-        val existingProvider = if (state == "provider-only" || state == "unlinked" || state == "wrong-link") {
-            val wrongCore = if (state == "wrong-link") {
-                leagueSeasonCoreRepository.save(LeagueSeasonCore(league = league.leagueCore!!, seasonYear = 2023))
-            } else null
-            leagueApiSportsSeasonRepository.save(
-                LeagueApiSportsSeason(leagueApiSports = league, seasonYear = year, seasonStart = start, leagueSeasonCore = wrongCore),
-            )
-        } else null
+        val existingProvider =
+            if (state == "provider-only" || state == "unlinked" || state == "wrong-link") {
+                val wrongCore =
+                    if (state == "wrong-link") {
+                        leagueSeasonCoreRepository.save(
+                            LeagueSeasonCore(league = league.leagueCore!!, seasonYear = 2023),
+                        )
+                    } else {
+                        null
+                    }
+                leagueApiSportsSeasonRepository.save(
+                    LeagueApiSportsSeason(
+                        leagueApiSports = league,
+                        seasonYear = year,
+                        seasonStart = start,
+                        leagueSeasonCore = wrongCore,
+                    ),
+                )
+            } else {
+                null
+            }
         val existingCoreId = existingCore?.id
         val existingProviderId = existingProvider?.id
         em.flush()
@@ -309,8 +352,10 @@ class FixtureApiSportsWithCoreSyncerIntegrationTest {
         val initial = createBasicFixtureDto(90201L)
         val fixture = fixtureApiSportsSyncer.saveFixturesOfLeague(TEST_LEAGUE_API_ID, listOf(initial)).getValue(90201L)
         if (hasMatchTeam) {
-            fixture.homeTeam = ApiSportsMatchTeam(teamApiSports = teamApiSportsRepository.findByApiId(TEST_ARSENAL_API_ID))
-            fixture.awayTeam = ApiSportsMatchTeam(teamApiSports = teamApiSportsRepository.findByApiId(TEST_CHELSEA_API_ID))
+            fixture.homeTeam =
+                ApiSportsMatchTeam(teamApiSports = teamApiSportsRepository.findByApiId(TEST_ARSENAL_API_ID))
+            fixture.awayTeam =
+                ApiSportsMatchTeam(teamApiSports = teamApiSportsRepository.findByApiId(TEST_CHELSEA_API_ID))
             fixtureApiSportsRepository.saveAndFlush(fixture)
         }
         val coreUid = fixture.core!!.uid
@@ -362,14 +407,17 @@ class FixtureApiSportsWithCoreSyncerIntegrationTest {
     @Test
     @DisplayName("갱신 금지 경기는 요청 팀이 달라도 기존 Core 참가 팀을 보존한다")
     fun preserveScheduleTeamsWhenUpdatePrevented() {
-        val fixture = fixtureApiSportsSyncer.saveFixturesOfLeague(
-            TEST_LEAGUE_API_ID, listOf(createBasicFixtureDto(90203L)),
-        ).getValue(90203L)
+        val fixture =
+            fixtureApiSportsSyncer.saveFixturesOfLeague(
+                TEST_LEAGUE_API_ID,
+                listOf(createBasicFixtureDto(90203L)),
+            ).getValue(90203L)
         fixture.preventUpdate = true
         em.flush()
         em.clear()
         fixtureApiSportsSyncer.saveFixturesOfLeague(
-            TEST_LEAGUE_API_ID, listOf(createBasicFixtureDto(90203L, TEST_CHELSEA_API_ID, TEST_ARSENAL_API_ID)),
+            TEST_LEAGUE_API_ID,
+            listOf(createBasicFixtureDto(90203L, TEST_CHELSEA_API_ID, TEST_ARSENAL_API_ID)),
         )
         em.flush()
         em.clear()
@@ -384,24 +432,39 @@ class FixtureApiSportsWithCoreSyncerIntegrationTest {
     @ValueSource(strings = ["matching", "changed", "missing-provider", "prevented", "unknown-request", "no-match"])
     @DisplayName("저장된 매치 팀과 갱신할 일정 팀이 불일치할 때만 ERROR로 알린다")
     fun logScheduleMatchTeamMismatch(state: String) {
-        val fixture = fixtureApiSportsSyncer.saveFixturesOfLeague(
-            TEST_LEAGUE_API_ID, listOf(createBasicFixtureDto(90204L)),
-        ).getValue(90204L)
+        val fixture =
+            fixtureApiSportsSyncer.saveFixturesOfLeague(
+                TEST_LEAGUE_API_ID,
+                listOf(createBasicFixtureDto(90204L)),
+            ).getValue(90204L)
         if (state != "no-match") {
-            fixture.homeTeam = ApiSportsMatchTeam(
-                teamApiSports = if (state == "missing-provider") null else teamApiSportsRepository.findByApiId(TEST_ARSENAL_API_ID),
-            )
+            fixture.homeTeam =
+                ApiSportsMatchTeam(
+                    teamApiSports =
+                        if (state ==
+                            "missing-provider"
+                        ) {
+                            null
+                        } else {
+                            teamApiSportsRepository.findByApiId(TEST_ARSENAL_API_ID)
+                        },
+                )
         }
         fixture.preventUpdate = state == "prevented"
         fixtureApiSportsRepository.saveAndFlush(fixture)
         em.clear()
-        val request = when (state) {
-            "changed", "prevented" -> createBasicFixtureDto(90204L, TEST_CHELSEA_API_ID)
-            "unknown-request" -> createBasicFixtureDto(90204L).copy(homeTeam = null)
-            else -> createBasicFixtureDto(90204L)
-        }
+        val request =
+            when (state) {
+                "changed", "prevented" -> createBasicFixtureDto(90204L, TEST_CHELSEA_API_ID)
+                "unknown-request" -> createBasicFixtureDto(90204L).copy(homeTeam = null)
+                else -> createBasicFixtureDto(90204L)
+            }
         val logger = LoggerFactory.getLogger(FixtureApiSportsWithCoreSyncer::class.java) as Logger
-        val appender = ListAppender<ILoggingEvent>().also { it.start(); logger.addAppender(it) }
+        val appender =
+            ListAppender<ILoggingEvent>().also {
+                it.start()
+                logger.addAppender(it)
+            }
         inspector.clear()
         try {
             fixtureApiSportsSyncer.saveFixturesOfLeague(TEST_LEAGUE_API_ID, listOf(request))
@@ -410,10 +473,16 @@ class FixtureApiSportsWithCoreSyncerIntegrationTest {
             logger.detachAppender(appender)
             appender.stop()
         }
-        val errors = appender.list.filter { it.level == Level.ERROR && it.formattedMessage.startsWith("Schedule/match team mismatch:") }
+        val errors =
+            appender.list.filter {
+                it.level == Level.ERROR &&
+                    it.formattedMessage.startsWith("Schedule/match team mismatch:")
+            }
         if (state in listOf("changed", "missing-provider", "unknown-request")) {
             assertThat(errors).hasSize(1)
-            assertThat(errors.single().formattedMessage).contains("fixtureApiId=90204", "side=home", "fixtureUid=", "storedTeamApiId=", "requestedTeamApiId=")
+            assertThat(
+                errors.single().formattedMessage,
+            ).contains("fixtureApiId=90204", "side=home", "fixtureUid=", "storedTeamApiId=", "requestedTeamApiId=")
         } else {
             assertThat(errors).isEmpty()
         }
@@ -458,11 +527,13 @@ class FixtureApiSportsWithCoreSyncerIntegrationTest {
     private lateinit var em: EntityManager
 
     // Test Data Constants
-    private val TEST_LEAGUE_API_ID = 39L
-    private val TEST_SEASON_YEAR = 2024
-    private val TEST_ARSENAL_API_ID = 101L
-    private val TEST_CHELSEA_API_ID = 102L
-    private val TEST_VENUE_API_ID = 201L
+    private companion object {
+        private const val TEST_LEAGUE_API_ID = 39L
+        private const val TEST_SEASON_YEAR = 2024
+        private const val TEST_ARSENAL_API_ID = 101L
+        private const val TEST_CHELSEA_API_ID = 102L
+        private const val TEST_VENUE_API_ID = 201L
+    }
 
     @BeforeEach
     fun setUp() {

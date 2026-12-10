@@ -58,7 +58,10 @@ class RedisFixtureWebCacheManagerTest {
             )
         } returns listOf("""{"fixtureUid":"fixture-1"}""", "etag-1")
 
-        val result = cacheManager.findSnapshot(FixtureWebCacheIdentity("fixture-1", FixturePollingEndpoint.STATUS, null))
+        val result =
+            cacheManager.findSnapshot(
+                FixtureWebCacheIdentity("fixture-1", FixturePollingEndpoint.STATUS, null),
+            )
 
         assertThat(result).isNotNull
         assertThat(result!!.snapshotJson).isEqualTo("""{"fixtureUid":"fixture-1"}""")
@@ -69,7 +72,10 @@ class RedisFixtureWebCacheManagerTest {
     fun `findEtagHash - etag 필드만 가져온다`() {
         every { hashOperations.get("footballay:fixture:web:fixture-1:status", "etagHash") } returns "etag-1"
 
-        val result = cacheManager.findEtagHash(FixtureWebCacheIdentity("fixture-1", FixturePollingEndpoint.STATUS, null))
+        val result =
+            cacheManager.findEtagHash(
+                FixtureWebCacheIdentity("fixture-1", FixturePollingEndpoint.STATUS, null),
+            )
 
         assertThat(result).isEqualTo("etag-1")
     }
@@ -77,7 +83,10 @@ class RedisFixtureWebCacheManagerTest {
     @Test
     fun `save - snapshot 과 etag 와 updatedAt 을 같은 key 에 저장하고 ttl 을 건다`() {
         every { hashOperations.putAll(any(), any<Map<String, String>>()) } just runs
-        every { stringRedisTemplate.expire("footballay:fixture:web:fixture-2:events:en", Duration.ofMinutes(3)) } returns true
+        every {
+            stringRedisTemplate.expire("footballay:fixture:web:fixture-2:events:en", Duration.ofMinutes(3))
+        } returns
+            true
 
         cacheManager.save(
             identity = FixtureWebCacheIdentity("fixture-2", FixturePollingEndpoint.EVENTS, SupportedLocale.EN),
@@ -105,7 +114,11 @@ class RedisFixtureWebCacheManagerTest {
     fun `localized endpoint - locale별 key를 사용한다`() {
         every { hashOperations.get(any(), "etagHash") } returns "etag"
 
-        for (endpoint in listOf(FixturePollingEndpoint.EVENTS, FixturePollingEndpoint.LINEUP, FixturePollingEndpoint.STATISTICS)) {
+        for (endpoint in listOf(
+            FixturePollingEndpoint.EVENTS,
+            FixturePollingEndpoint.LINEUP,
+            FixturePollingEndpoint.STATISTICS,
+        )) {
             cacheManager.findEtagHash(FixtureWebCacheIdentity("fixture-1", endpoint, SupportedLocale.EN))
             cacheManager.findEtagHash(FixtureWebCacheIdentity("fixture-1", endpoint, SupportedLocale.KO))
 

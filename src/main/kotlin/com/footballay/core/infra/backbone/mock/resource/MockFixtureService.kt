@@ -41,10 +41,11 @@ class MockFixtureService(
         val mockLeague =
             mockLeagueRepository.findByLeagueCoreUid(command.leagueCoreUid)
                 ?: return DomainResult.Fail(DomainFail.NotFound("MOCK_BACKBONE_LEAGUE", command.leagueCoreUid))
-        val season = leagueSeasonCoreRepository.findByLeagueAndCurrentTrue(mockLeague.league).singleOrNull()
-            ?: return DomainResult.Fail(
-                validationFail("MOCK_LEAGUE_SEASON_INVALID", "Mock 리그에는 기본 current 시즌이 하나 필요합니다.", "leagueCoreUid"),
-            )
+        val season =
+            leagueSeasonCoreRepository.findByLeagueAndCurrentTrue(mockLeague.league).singleOrNull()
+                ?: return DomainResult.Fail(
+                    validationFail("MOCK_LEAGUE_SEASON_INVALID", "Mock 리그에는 기본 current 시즌이 하나 필요합니다.", "leagueCoreUid"),
+                )
         val mockHomeTeam =
             command.homeTeamCoreUid?.let {
                 mockTeamRepository.findByTeamCoreUid(it)
@@ -105,8 +106,7 @@ class MockFixtureService(
         return DomainResult.Success(result)
     }
 
-    fun toModel(mockFixture: MockBackboneFixture): FixtureModel =
-        modelMapper.toFixtureModel(mockFixture.fixture)
+    fun toModel(mockFixture: MockBackboneFixture): FixtureModel = modelMapper.toFixtureModel(mockFixture.fixture)
 
     private fun validate(command: MockFixtureCreateCommand): DomainFail.Validation? {
         if (command.homeTeamCoreUid != null && command.homeTeamCoreUid == command.awayTeamCoreUid) {

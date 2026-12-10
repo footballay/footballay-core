@@ -4,21 +4,21 @@ import com.footballay.core.MatchConfig
 import com.footballay.core.MatchEntityGenerator
 import com.footballay.core.common.result.DomainFail
 import com.footballay.core.common.result.DomainResult
+import com.footballay.core.infra.persistence.apisports.entity.FixtureApiSports
+import com.footballay.core.infra.persistence.core.entity.LeagueCore
 import jakarta.persistence.EntityManager
 import jakarta.persistence.PersistenceContext
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.DisplayName
 import org.hibernate.Hibernate
 import org.hibernate.proxy.HibernateProxy
-import com.footballay.core.infra.persistence.apisports.entity.FixtureApiSports
-import com.footballay.core.infra.persistence.core.entity.LeagueCore
-import java.lang.reflect.Modifier
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.transaction.annotation.Transactional
+import java.lang.reflect.Modifier
 import java.time.Instant
 import java.time.ZoneId
 
@@ -45,11 +45,26 @@ class MatchDataQueryServiceImplTest {
     @Test
     @DisplayName("Kotlin 엔티티와 영속 프로퍼티 접근자는 프록시 상속이 가능하다.")
     fun kotlinEntitiesHaveProxyableClassesAndPersistentAccessors() {
-        entityManager.metamodel.entities.filter { it.javaType.getAnnotation(Metadata::class.java) != null }.forEach { entity ->
+        entityManager.metamodel.entities.filter {
+            it.javaType.getAnnotation(
+                Metadata::class.java,
+            ) != null
+        }.forEach { entity ->
             assertThat(Modifier.isFinal(entity.javaType.modifiers)).describedAs(entity.name).isFalse()
             entity.attributes.forEach { attribute ->
-                val getter = entity.javaType.methods.firstOrNull { it.name == "get${attribute.name.replaceFirstChar(Char::uppercaseChar)}" && it.parameterCount == 0 }
-                if (getter != null) assertThat(Modifier.isFinal(getter.modifiers)).describedAs("${entity.name}.${getter.name}").isFalse()
+                val getter =
+                    entity.javaType.methods.firstOrNull {
+                        it.name ==
+                            "get${attribute.name.replaceFirstChar(Char::uppercaseChar)}" &&
+                            it.parameterCount == 0
+                    }
+                if (getter !=
+                    null
+                ) {
+                    assertThat(
+                        Modifier.isFinal(getter.modifiers),
+                    ).describedAs("${entity.name}.${getter.name}").isFalse()
+                }
             }
         }
     }
@@ -96,10 +111,14 @@ class MatchDataQueryServiceImplTest {
     @DisplayName("기존 ID 기반 엔티티의 프록시 비교는 연관 조회 없이 대칭성과 해시를 유지한다.")
     fun existingIdEqualityHandlesUninitializedProxies() {
         val entities = entityGenerator.createCompleteMatchEntities()
-        val targets = listOfNotNull(
-            entities.fixtureCore, entities.playersApiSports.first(), entities.homeMatchTeam,
-            entities.homeTeamStatistics, entities.playerStatistics.first(),
-        )
+        val targets =
+            listOfNotNull(
+                entities.fixtureCore,
+                entities.playersApiSports.first(),
+                entities.homeMatchTeam,
+                entities.homeTeamStatistics,
+                entities.playerStatistics.first(),
+            )
         entityManager.flush()
         val identifiers = targets.map { entityManager.entityManagerFactory.persistenceUnitUtil.getIdentifier(it) }
         entityManager.clear()
@@ -149,7 +168,12 @@ class MatchDataQueryServiceImplTest {
 
         assertThat(queryService.getFixtureInfo(entities.fixtureCore.uid, ZoneId.of("UTC")))
             .isInstanceOf(DomainResult.Success::class.java)
-        assertThat(inspector.captured().filter { it.contains("where") && Regex("where .*team_core_id=\\?").containsMatchIn(it) })
+        assertThat(
+            inspector.captured().filter {
+                it.contains("where") &&
+                    Regex("where .*team_core_id=\\?").containsMatchIn(it)
+            },
+        )
             .isEmpty()
         assertThat(inspector.captured().count { it.contains("join team_apisports") }).isGreaterThanOrEqualTo(1)
     }
@@ -157,7 +181,11 @@ class MatchDataQueryServiceImplTest {
     @Test
     fun fixtureInfoPreservesCoreTeamWithoutProvider() {
         val entities = entityGenerator.createCompleteMatchEntities()
-        val home = com.footballay.core.infra.persistence.core.entity.TeamCore(uid = "core-only-home", name = "Core Home")
+        val home =
+            com.footballay.core.infra.persistence.core.entity.TeamCore(
+                uid = "core-only-home",
+                name = "Core Home",
+            )
         entityManager.persist(home)
         entities.fixtureCore.homeTeam = home
         entityManager.flush()
@@ -167,6 +195,7 @@ class MatchDataQueryServiceImplTest {
         assertThat(result.value.home?.teamUid).isEqualTo(home.uid)
         assertThat(result.value.home?.logo).isNull()
     }
+
     @Autowired
     private lateinit var queryService: MatchDataQueryServiceImpl
 
@@ -214,9 +243,27 @@ class MatchDataQueryServiceImplTest {
                 MatchConfig(kickoffTime = Instant.parse("2026-08-20T23:00:00Z")),
             )
 
-        val seoul = (queryService.getFixtureInfo(entities.fixtureCore.uid, ZoneId.of("Asia/Seoul")) as DomainResult.Success).value
-        val utc = (queryService.getFixtureInfo(entities.fixtureCore.uid, ZoneId.of("UTC")) as DomainResult.Success).value
-        val london = (queryService.getFixtureInfo(entities.fixtureCore.uid, ZoneId.of("Europe/London")) as DomainResult.Success).value
+        val seoul =
+            (
+                queryService.getFixtureInfo(
+                    entities.fixtureCore.uid,
+                    ZoneId.of("Asia/Seoul"),
+                ) as DomainResult.Success
+            ).value
+        val utc =
+            (
+                queryService.getFixtureInfo(
+                    entities.fixtureCore.uid,
+                    ZoneId.of("UTC"),
+                ) as DomainResult.Success
+            ).value
+        val london =
+            (
+                queryService.getFixtureInfo(
+                    entities.fixtureCore.uid,
+                    ZoneId.of("Europe/London"),
+                ) as DomainResult.Success
+            ).value
 
         assertThat(seoul.date).isEqualTo("2026-08-21 08:00")
         assertThat(utc.date).isEqualTo("2026-08-20 23:00")

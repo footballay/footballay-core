@@ -1,9 +1,9 @@
 package com.footballay.core.infra.persistence.apisports.entity.live
 
 import jakarta.persistence.*
-import org.hibernate.proxy.HibernateProxy
 import org.hibernate.annotations.OnDelete
 import org.hibernate.annotations.OnDeleteAction
+import org.hibernate.proxy.HibernateProxy
 
 @Entity
 @Table(name = "apisports_match_player_stat")

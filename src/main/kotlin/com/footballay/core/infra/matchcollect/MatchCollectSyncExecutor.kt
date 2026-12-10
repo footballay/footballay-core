@@ -102,7 +102,11 @@ class MatchCollectSyncExecutorImpl(
         val fixtureUid = fixture.uid
         return when (val syncResult = dispatcher.syncByFixtureUid(fixtureUid)) {
             is MatchDataSyncResult.Error -> {
-                log.warn("Match collect FINISHED sync failed - fixtureUid={}, message={}", fixtureUid, syncResult.message)
+                log.warn(
+                    "Match collect FINISHED sync failed - fixtureUid={}, message={}",
+                    fixtureUid,
+                    syncResult.message,
+                )
                 if (isFinalCheckpointReached(kickoff, now)) {
                     upsertState(fixture, state, MatchCollectStatus.FAIL_END, now)
                 }
@@ -160,7 +164,12 @@ class MatchCollectSyncExecutorImpl(
 
         return when (val syncResult = dispatcher.syncByFixtureUid(fixtureUid)) {
             is MatchDataSyncResult.Error -> {
-                log.warn("Match collect LIVE sync failed - fixtureUid={}, phase={}, message={}", fixtureUid, phase, syncResult.message)
+                log.warn(
+                    "Match collect LIVE sync failed - fixtureUid={}, phase={}, message={}",
+                    fixtureUid,
+                    phase,
+                    syncResult.message,
+                )
                 MatchCollectExecutionResult.Failed(fixtureUid, syncResult.message)
             }
 
@@ -223,15 +232,17 @@ class MatchCollectSyncExecutorImpl(
             fixture.kickoff == null -> "Fixture kickoff is null"
             state?.matchCollectStatus == MatchCollectStatus.SUCCESS -> "Match collect already succeeded"
             state?.matchCollectStatus == MatchCollectStatus.NOT_PLAYED -> "Fixture is not played"
-            state?.matchCollectStatus == MatchCollectStatus.DATA_INCOMPLETE_NEEDS_ADMIN -> "Fixture match data incomplete needs admin"
+            state?.matchCollectStatus == MatchCollectStatus.DATA_INCOMPLETE_NEEDS_ADMIN ->
+                "Fixture match data incomplete needs admin"
             else -> null
         }
     }
 
-    private fun requireLeagueSeason(fixture: FixtureCore): LeagueSeasonCore = fixture.leagueSeason ?: run {
-        log.error("FixtureCore has no league season - fixtureUid={}", fixture.uid)
-        error("FixtureCore has no league season: ${fixture.uid}")
-    }
+    private fun requireLeagueSeason(fixture: FixtureCore): LeagueSeasonCore =
+        fixture.leagueSeason ?: run {
+            log.error("FixtureCore has no league season - fixtureUid={}", fixture.uid)
+            error("FixtureCore has no league season: ${fixture.uid}")
+        }
 
     private fun liveSuccessStatus(
         phase: MatchCollectLivePhase,
@@ -250,7 +261,8 @@ class MatchCollectSyncExecutorImpl(
         kickoff: Instant,
         now: Instant,
     ): MatchCollectStatus {
-        val reachedCheckpointAt = finishedPolicy.requiredCheckpointAt(kickoff, now) ?: return MatchCollectStatus.EARLY_SYNCED
+        val reachedCheckpointAt =
+            finishedPolicy.requiredCheckpointAt(kickoff, now) ?: return MatchCollectStatus.EARLY_SYNCED
         val finalCheckpointAt =
             finishedPolicy.checkpointOffsets
                 .maxOrNull()

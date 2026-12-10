@@ -14,12 +14,12 @@ import com.footballay.core.infra.dataquality.result.model.QualityResultParameter
 import com.footballay.core.web.admin.dataquality.dto.AdminQualityIssueEvidenceResponse
 import com.footballay.core.web.admin.dataquality.dto.AdminQualityIssueResponse
 import com.footballay.core.web.admin.dataquality.dto.AdminQualityIssueResponseLocationResponse
-import com.footballay.core.web.admin.dataquality.dto.AdminRawJsonDownloadUrlResponse
 import com.footballay.core.web.admin.dataquality.dto.AdminQualityResultArchiveResponse
 import com.footballay.core.web.admin.dataquality.dto.AdminQualityResultDetailResponse
 import com.footballay.core.web.admin.dataquality.dto.AdminQualityResultPageResponse
 import com.footballay.core.web.admin.dataquality.dto.AdminQualityResultParameterResponse
 import com.footballay.core.web.admin.dataquality.dto.AdminQualityResultSummaryResponse
+import com.footballay.core.web.admin.dataquality.dto.AdminRawJsonDownloadUrlResponse
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.http.HttpStatus

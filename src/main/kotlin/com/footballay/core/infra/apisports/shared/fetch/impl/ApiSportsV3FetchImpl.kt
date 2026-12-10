@@ -1,13 +1,13 @@
 package com.footballay.core.infra.apisports.shared.fetch.impl
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.footballay.core.infra.apisports.shared.config.ApiSportsProperties
+import com.footballay.core.infra.apisports.shared.fetch.ApiSportsV3Fetcher
+import com.footballay.core.infra.apisports.shared.fetch.response.*
 import com.footballay.core.infra.dataquality.raw.ApiSportsRawResponseCollector
 import com.footballay.core.infra.dataquality.raw.model.FootballDataProvider
 import com.footballay.core.infra.dataquality.raw.model.RawResponseCollectionCommand
 import com.footballay.core.infra.dataquality.raw.model.RawResponseParameter
-import com.footballay.core.infra.apisports.shared.config.ApiSportsProperties
-import com.footballay.core.infra.apisports.shared.fetch.ApiSportsV3Fetcher
-import com.footballay.core.infra.apisports.shared.fetch.response.*
 import com.footballay.core.logger
 import com.footballay.core.parameterizedTypeReference
 import org.springframework.context.annotation.Profile
@@ -37,7 +37,7 @@ class ApiSportsV3FetchImpl(
     override fun fetchStatus(): ApiSportsV3LiveStatusEnvelope<ApiSportsAccountStatus> {
         val uri: URI =
             ApiSportsUriBuilder()
-                .path(ApiSportsPaths.status)
+                .path(ApiSportsPaths.STATUS)
                 .build()
                 .toUri()
         logNameAndUri("status", uri)
@@ -50,7 +50,7 @@ class ApiSportsV3FetchImpl(
     override fun fetchLeaguesCurrent(): ApiSportsV3Envelope<ApiSportsLeague.Current> {
         val uri: URI =
             ApiSportsUriBuilder()
-                .path(ApiSportsPaths.leaguesCurrent)
+                .path(ApiSportsPaths.LEAGUES_CURRENT)
                 .queryParam("current", true)
                 .build()
                 .toUri()
@@ -67,7 +67,7 @@ class ApiSportsV3FetchImpl(
     ): ApiSportsV3Envelope<ApiSportsTeam.OfLeague> {
         val uri: URI =
             ApiSportsUriBuilder()
-                .path(ApiSportsPaths.teamsOfLeague)
+                .path(ApiSportsPaths.TEAMS_OF_LEAGUE)
                 .queryParam("league", leagueApiId)
                 .queryParam("season", season)
                 .build()
@@ -82,7 +82,7 @@ class ApiSportsV3FetchImpl(
     override fun fetchSquadOfTeam(teamApiId: Long): ApiSportsV3Envelope<ApiSportsPlayer.OfTeam> {
         val uri: URI =
             ApiSportsUriBuilder()
-                .path(ApiSportsPaths.squadOfTeam)
+                .path(ApiSportsPaths.SQUAD_OF_TEAM)
                 .queryParam("team", teamApiId)
                 .build()
                 .toUri()
@@ -99,7 +99,7 @@ class ApiSportsV3FetchImpl(
     ): ApiSportsV3Envelope<ApiSportsFixture.OfLeague> {
         val uri: URI =
             ApiSportsUriBuilder()
-                .path(ApiSportsPaths.fixturesOfLeague)
+                .path(ApiSportsPaths.FIXTURES_OF_LEAGUE)
                 .queryParam("league", leagueApiId)
                 .queryParam("season", season)
                 .build()
@@ -124,7 +124,7 @@ class ApiSportsV3FetchImpl(
     override fun fetchFixtureSingle(fixtureApiId: Long): ApiSportsV3Envelope<ApiSportsFixture.Single> {
         val uri: URI =
             ApiSportsUriBuilder()
-                .path(ApiSportsPaths.fixtureSingle)
+                .path(ApiSportsPaths.FIXTURE_SINGLE)
                 .queryParam("id", fixtureApiId)
                 .build()
                 .toUri()

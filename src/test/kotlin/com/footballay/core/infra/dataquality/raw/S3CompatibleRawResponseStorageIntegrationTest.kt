@@ -85,7 +85,10 @@ class S3CompatibleRawResponseStorageIntegrationTest {
         val endpoint: URI
             get() = URI.create("http://${seaweedFs.host}:${seaweedFs.getMappedPort(8333)}")
 
-        val credentials = StaticCredentialsProvider.create(AwsBasicCredentials.create("seaweedfsadmin", "seaweedfsadmin"))
+        val credentials =
+            StaticCredentialsProvider.create(
+                AwsBasicCredentials.create("seaweedfsadmin", "seaweedfsadmin"),
+            )
 
         val s3Client: S3Client by lazy {
             S3Client

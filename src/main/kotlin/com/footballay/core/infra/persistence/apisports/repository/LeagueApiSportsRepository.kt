@@ -15,7 +15,9 @@ interface LeagueApiSportsRepository : JpaRepository<LeagueApiSports, Long> {
     fun findByAvailableCore(): List<LeagueApiSports>
 
     @Query("SELECT a FROM LeagueApiSports a JOIN FETCH a.leagueCore c WHERE c.id IN :coreIds")
-    fun findByLeagueCoreIds(@Param("coreIds") coreIds: Collection<Long>): List<LeagueApiSports>
+    fun findByLeagueCoreIds(
+        @Param("coreIds") coreIds: Collection<Long>,
+    ): List<LeagueApiSports>
 
     // findAllByApiIdIn
     fun findAllByApiIdIn(apiIds: List<Long>): List<LeagueApiSports>
@@ -43,7 +45,9 @@ interface LeagueApiSportsRepository : JpaRepository<LeagueApiSports, Long> {
         WHERE l.id IN :ids
     """,
     )
-    fun findAllByIdInWithLeagueCore(@Param("ids") ids: Collection<Long>): List<LeagueApiSports>
+    fun findAllByIdInWithLeagueCore(
+        @Param("ids") ids: Collection<Long>,
+    ): List<LeagueApiSports>
 
     fun findLeagueApiSportsByApiId(apiId: Long): LeagueApiSports?
 

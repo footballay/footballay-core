@@ -31,9 +31,7 @@ class LeagueMatchCollectManager(
     private val log = logger()
     private val finishedPolicy = FinishedMatchCollectPolicy()
 
-    fun collectDueFinishedFixtures(
-        batchSize: Int = DEFAULT_BATCH_SIZE,
-    ): FinishedMatchCollectBatchResult {
+    fun collectDueFinishedFixtures(batchSize: Int = DEFAULT_BATCH_SIZE): FinishedMatchCollectBatchResult {
         val now = Instant.now(clock)
         return collectDueFinishedFixtures(now, batchSize)
     }
@@ -44,12 +42,16 @@ class LeagueMatchCollectManager(
     ): FinishedMatchCollectBatchResult {
         val candidates = findFinishedCandidates(now, batchSize)
         val statesByFixtureUid =
-            if (candidates.isEmpty()) emptyMap()
-            else stateRepository.findAllByFixtureUids(candidates.map { it.uid }).associateBy { it.fixture.uid }
+            if (candidates.isEmpty()) {
+                emptyMap()
+            } else {
+                stateRepository.findAllByFixtureUids(candidates.map { it.uid }).associateBy { it.fixture.uid }
+            }
         val dueFixtures =
             candidates.filter { fixture ->
                 val kickoff = fixture.kickoff
-                kickoff != null && finishedPolicy.shouldCollect(kickoff, statesByFixtureUid[fixture.uid]?.lastCollectedAt, now)
+                kickoff != null &&
+                    finishedPolicy.shouldCollect(kickoff, statesByFixtureUid[fixture.uid]?.lastCollectedAt, now)
             }
 
         val results = dueFixtures.map { matchCollectSyncExecutor.collectFinished(it.uid, now) }

@@ -70,13 +70,13 @@ object MatchPlayerChangePlanner {
         )
 
         // Step 1: 키 기반 정확 매칭
-        val exactMatches = mutableMapOf<String, MatchedPair>()
+        val exactMatches = mutableMapOf<String, PlannedMatchPlayer>()
         val unmatchedDtos = dtoPlayers.toMutableMap()
         val unmatchedEntities = entityPlayers.toMutableMap()
 
         dtoPlayers.forEach { (dtoKey, dto) ->
             if (entityPlayers.containsKey(dtoKey)) {
-                exactMatches[dtoKey] = MatchedPair(dto, entityPlayers[dtoKey]!!)
+                exactMatches[dtoKey] = PlannedMatchPlayer(dto, entityPlayers[dtoKey]!!)
                 unmatchedDtos.remove(dtoKey)
                 unmatchedEntities.remove(dtoKey)
                 log.debug("Exact match found: key={}, name={}", dtoKey, dto.name)
@@ -86,13 +86,13 @@ object MatchPlayerChangePlanner {
         log.info("Exact matches: {}", exactMatches.size)
 
         // Step 2: Name 기반 Fallback 매칭 (apiId 불일치 시)
-        val fallbackMatches = mutableMapOf<String, MatchedPair>()
+        val fallbackMatches = mutableMapOf<String, PlannedMatchPlayer>()
         val nameToEntityMap = unmatchedEntities.values.associateBy { it.name!! }
 
         unmatchedDtos.entries.toList().forEach { (dtoKey, dto) ->
             val matchedEntity = nameToEntityMap[dto.name]
             if (matchedEntity != null) {
-                fallbackMatches[dtoKey] = MatchedPair(dto, matchedEntity)
+                fallbackMatches[dtoKey] = PlannedMatchPlayer(dto, matchedEntity)
                 unmatchedDtos.remove(dtoKey)
                 unmatchedEntities.remove(
                     MatchPlayerKeyGenerator.generateMatchPlayerKey(
@@ -167,7 +167,7 @@ object MatchPlayerChangePlanner {
         uidGenerator: UidGenerator,
         homeTeam: ApiSportsMatchTeam?,
         awayTeam: ApiSportsMatchTeam?,
-    ): List<ApiSportsMatchPlayer> =
+    ): List<PlannedMatchPlayer> =
         unmatchedDtos.map { dto ->
             val uid = dto.matchPlayerUid ?: uidGenerator.generateUid()
 
@@ -179,43 +179,42 @@ object MatchPlayerChangePlanner {
                     else -> null
                 }
 
-            ApiSportsMatchPlayer(
-                matchPlayerUid = uid,
-                playerApiSports = null, // TODO: PlayerApiSports 연결 로직 필요
-                name = dto.name,
-                number = dto.number,
-                position = dto.position ?: "Unknown",
-                grid = dto.grid,
-                substitute = dto.substitute,
-                matchTeam = matchTeam,
-            ).also {
-                log.debug("Planned creation: {}", dto.name)
-            }
+            val entity =
+                ApiSportsMatchPlayer(
+                    matchPlayerUid = uid,
+                    playerApiSports = null,
+                    name = dto.name,
+                    number = dto.number,
+                    position = dto.position ?: "Unknown",
+                    grid = dto.grid,
+                    substitute = dto.substitute,
+                    matchTeam = matchTeam,
+                )
+            log.debug("Planned creation: {}", dto.name)
+            PlannedMatchPlayer(dto, entity)
         }
 
     /**
-     * 매칭된 쌍의 엔티티를 반환합니다.
+     * 매칭된 DTO-엔티티 짝을 반환합니다.
      * 변경사항이 있으면 업데이트하고, 없으면 그대로 유지합니다.
      */
-    private fun buildRetainedEntities(matched: Map<String, MatchedPair>): List<ApiSportsMatchPlayer> =
+    private fun buildRetainedEntities(matched: Map<String, PlannedMatchPlayer>): List<PlannedMatchPlayer> =
         matched.values.map { pair ->
             if (hasFieldChanges(pair.entity, pair.dto)) {
                 // 직접 필드 업데이트
-                pair.entity
-                    .apply {
-                        name = pair.dto.name
-                        number = pair.dto.number
-                        position = pair.dto.position ?: position
-                        grid = pair.dto.grid
-                        substitute = pair.dto.substitute
-                    }.also {
-                        log.debug("Planned update: {}", pair.dto.name)
-                    }
+                pair.entity.apply {
+                    name = pair.dto.name
+                    number = pair.dto.number
+                    position = pair.dto.position ?: position
+                    grid = pair.dto.grid
+                    substitute = pair.dto.substitute
+                }
+                log.debug("Planned update: {}", pair.dto.name)
             } else {
                 // 변경사항 없어도 엔티티 유지
                 log.debug("No changes detected, keeping entity: {}", pair.dto.name)
-                pair.entity
             }
+            pair
         }
 
     /**
@@ -230,12 +229,4 @@ object MatchPlayerChangePlanner {
             entity.position != (dto.position ?: entity.position) ||
             entity.grid != dto.grid ||
             entity.substitute != dto.substitute
-
-    /**
-     * 매칭된 DTO-엔티티 쌍
-     */
-    private data class MatchedPair(
-        val dto: MatchPlayerDto,
-        val entity: ApiSportsMatchPlayer,
-    )
 }

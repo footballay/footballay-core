@@ -5,7 +5,10 @@ import com.footballay.core.infra.apisports.match.plan.context.MatchEntityBundle
 import com.footballay.core.infra.apisports.match.plan.context.MatchPlayerContext
 import com.footballay.core.infra.apisports.match.plan.dto.MatchLineupPlanDto
 import com.footballay.core.infra.apisports.match.plan.dto.MatchPlayerDto
+import com.footballay.core.infra.persistence.apisports.entity.FixtureApiSports
 import com.footballay.core.infra.persistence.apisports.entity.PlayerApiSports
+import com.footballay.core.infra.persistence.apisports.entity.TeamApiSports
+import com.footballay.core.infra.persistence.apisports.entity.live.ApiSportsMatchEvent
 import com.footballay.core.infra.persistence.apisports.entity.live.ApiSportsMatchPlayer
 import com.footballay.core.infra.persistence.apisports.entity.live.ApiSportsMatchTeam
 import com.footballay.core.infra.persistence.apisports.entity.live.UniformColor
@@ -18,6 +21,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.Mock
 import org.mockito.junit.jupiter.MockitoExtension
@@ -171,6 +175,57 @@ class MatchPlayerManagerTest {
         assertThat(result.deletedCount).isEqualTo(1)
         assertThat(result.totalPlayers).isEqualTo(0)
         verify(matchPlayerRepository).deleteAll(any<List<ApiSportsMatchPlayer>>())
+    }
+
+    @Test
+    @DisplayName("삭제할 MatchPlayer를 가리키는 이벤트의 선수, 어시스트 연결을 삭제 전에 끊고, 다른 선수를 가리키는 연결은 그대로 둡니다")
+    fun testDetachEventsBeforeDeletingMatchPlayer() {
+        // given
+        val context = MatchPlayerContext() // 빈 컨텍스트: 기존 선수는 모두 삭제 대상
+        val orphan = createMockMatchPlayerEntity(apiId = 123L, name = "Orphaned Player")
+        val untouched = createMockMatchPlayerEntity(apiId = 999L, name = "Other Player")
+        val goal = createMatchEvent(sequence = 0, player = orphan, assist = untouched)
+        val subst = createMatchEvent(sequence = 1, player = untouched, assist = orphan)
+        val entityBundle =
+            MatchEntityBundle.createEmpty().apply {
+                this.homeTeam = mock<ApiSportsMatchTeam>()
+                this.allMatchPlayers = mapOf(createMpKey(123L, orphan.name) to orphan)
+                this.allEvents = listOf(goal, subst)
+            }
+
+        // 삭제 시점에 이미 연결이 끊겨 있어야 한다 (남아 있으면 다음 flush에서 TransientObjectException)
+        var referencesAtDelete: List<ApiSportsMatchPlayer?>? = null
+        doAnswer { referencesAtDelete = listOf(goal.player, goal.assist, subst.player, subst.assist) }
+            .whenever(matchPlayerRepository)
+            .deleteAll(any<List<ApiSportsMatchPlayer>>())
+
+        // when
+        matchPlayerManager.processMatchTeamAndPlayers(context, MatchLineupPlanDto.EMPTY, entityBundle)
+
+        // then
+        assertThat(referencesAtDelete).containsExactly(null, untouched, untouched, null)
+    }
+
+    @Test
+    @DisplayName("PlayerApiSports 일괄 조회가 실패하면 빈 연결로 대체하지 않고 원래 예외를 그대로 던집니다")
+    fun testPlayerApiSportsLookupFailurePropagates() {
+        // given
+        val context = MatchPlayerContext()
+        context.lineupMpDtoMap[createMpKey(123L, "New Player")] = createMockPlayerDto(apiId = 123L, name = "New Player")
+        val entityBundle = MatchEntityBundle.createEmpty().apply { this.homeTeam = mock<ApiSportsMatchTeam>() }
+        whenever(uidGenerator.generateUid()).thenReturn("mp_123")
+        val failure = IllegalStateException("lookup failed")
+        whenever(playerApiSportsRepository.findPlayerApiSportsByApiIdsWithPlayerCore(any())).thenThrow(failure)
+
+        // when
+        val thrown =
+            assertThrows<IllegalStateException> {
+                matchPlayerManager.processMatchTeamAndPlayers(context, MatchLineupPlanDto.EMPTY, entityBundle)
+            }
+
+        // then: repository를 지난 예외는 트랜잭션을 rollback-only로 만들므로, 연결 없는 선수를 저장하며 계속하지 않는다
+        assertThat(thrown).isSameAs(failure)
+        verify(matchPlayerRepository, never()).saveAll(any<List<ApiSportsMatchPlayer>>())
     }
 
     @Test
@@ -499,6 +554,110 @@ class MatchPlayerManagerTest {
     }
 
     // Helper methods
+    @Test
+    @DisplayName("양 팀에 이름이 같은 선수가 있어도 각자의 PlayerApiSports와 라인업 정보가 연결되고, 다음 동기화에서 새로 생성되지 않습니다")
+    fun testSameNamePlayersInBothTeams() {
+        // given: fixture 1507026 raw 응답 축약. 팀 2761의 Italo(301229)와 팀 2762의 Italo(410229)
+        val homeTeam = ApiSportsMatchTeam(teamApiSports = TeamApiSports(apiId = 2761L))
+        val awayTeam = ApiSportsMatchTeam(teamApiSports = TeamApiSports(apiId = 2762L))
+        val homeItalo = createLineupPlayerDto(301229L, "Italo", 2761L, number = 5, position = "M", substitute = false)
+        val awayItalo = createLineupPlayerDto(410229L, "Italo", 2762L, number = 95, position = "F", substitute = true)
+        val lineup = createLineupDto(home = 2761L to homeItalo, away = 2762L to awayItalo)
+
+        val pas301229 = PlayerApiSports(apiId = 301229L)
+        val pas410229 = PlayerApiSports(apiId = 410229L)
+        whenever(playerApiSportsRepository.findPlayerApiSportsByApiIdsWithPlayerCore(any()))
+            .thenReturn(listOf(pas301229, pas410229))
+        whenever(matchPlayerRepository.saveAll(any<List<ApiSportsMatchPlayer>>()))
+            .thenAnswer { it.getArgument<List<ApiSportsMatchPlayer>>(0) }
+        var uidSeq = 0
+        whenever(uidGenerator.generateUid()).thenAnswer { "uid-${++uidSeq}" }
+
+        val entityBundle =
+            MatchEntityBundle.createEmpty().apply {
+                this.homeTeam = homeTeam
+                this.awayTeam = awayTeam
+            }
+
+        // when: 첫 번째 동기화
+        val first =
+            matchPlayerManager.processMatchTeamAndPlayers(
+                createLineupContext(homeItalo, awayItalo),
+                lineup,
+                entityBundle,
+            )
+
+        // then: 팀별로 자기 선수의 정보가 연결된다
+        assertThat(first.createdCount).isEqualTo(2)
+        val home = first.savedPlayers.single { it.matchTeam === homeTeam }
+        val away = first.savedPlayers.single { it.matchTeam === awayTeam }
+        assertThat(home.playerApiSports).isSameAs(pas301229)
+        assertThat(away.playerApiSports).isSameAs(pas410229)
+        assertThat(home.number).isEqualTo(5)
+        assertThat(away.number).isEqualTo(95)
+        assertThat(home.position).isEqualTo("M")
+        assertThat(away.position).isEqualTo("F")
+        assertThat(home.substitute).isFalse()
+        assertThat(away.substitute).isTrue()
+
+        // when: 같은 응답으로 두 번째 동기화
+        val second =
+            matchPlayerManager.processMatchTeamAndPlayers(
+                createLineupContext(homeItalo, awayItalo),
+                lineup,
+                entityBundle,
+            )
+
+        // then: 기존 두 선수가 그대로 유지된다
+        assertThat(second.createdCount).isEqualTo(0)
+        assertThat(second.deletedCount).isEqualTo(0)
+        assertThat(second.savedPlayers.map { it.matchPlayerUid })
+            .containsExactlyInAnyOrderElementsOf(first.savedPlayers.map { it.matchPlayerUid })
+    }
+
+    private fun createLineupPlayerDto(
+        apiId: Long?,
+        name: String,
+        teamApiId: Long,
+        number: Int,
+        position: String,
+        substitute: Boolean,
+    ): MatchPlayerDto =
+        MatchPlayerDto(
+            apiId = apiId,
+            name = name,
+            number = number,
+            position = position,
+            substitute = substitute,
+            teamApiId = teamApiId,
+            playerApiSportsInfo = null,
+        )
+
+    private fun createLineupContext(vararg players: MatchPlayerDto): MatchPlayerContext =
+        MatchPlayerContext().apply {
+            players.forEach { lineupMpDtoMap[it.matchPlayerKey] = it }
+        }
+
+    private fun createLineupDto(
+        home: Pair<Long, MatchPlayerDto>,
+        away: Pair<Long, MatchPlayerDto>,
+    ): MatchLineupPlanDto {
+        fun lineupOf(
+            teamApiId: Long,
+            player: MatchPlayerDto,
+        ) = MatchLineupPlanDto.Lineup(
+            teamApiId = teamApiId,
+            teamName = "Team $teamApiId",
+            teamLogo = null,
+            playerColor = MatchLineupPlanDto.Color(primary = null, number = null, border = null),
+            goalkeeperColor = MatchLineupPlanDto.Color(primary = null, number = null, border = null),
+            formation = "4-4-2",
+            startMpKeys = if (player.substitute) emptyList() else listOf(player.matchPlayerKey),
+            subMpKeys = if (player.substitute) listOf(player.matchPlayerKey) else emptyList(),
+        )
+        return MatchLineupPlanDto(home = lineupOf(home.first, home.second), away = lineupOf(away.first, away.second))
+    }
+
     private fun createMockPlayerDto(
         apiId: Long?,
         name: String,
@@ -517,6 +676,20 @@ class MatchPlayerManagerTest {
             nonLineupPlayer = false,
             teamApiId = 1L,
             playerApiSportsInfo = null,
+        )
+
+    private fun createMatchEvent(
+        sequence: Int,
+        player: ApiSportsMatchPlayer?,
+        assist: ApiSportsMatchPlayer?,
+    ): ApiSportsMatchEvent =
+        ApiSportsMatchEvent(
+            fixtureApi = mock<FixtureApiSports>(),
+            player = player,
+            assist = assist,
+            sequence = sequence,
+            elapsedTime = 10,
+            eventType = "Goal",
         )
 
     private fun createMockMatchPlayerEntity(

@@ -170,4 +170,34 @@ class ApiSportsFixtureResponseTest {
         assertThat(response.fixture.venue).isNotNull
         assertThat(response.fixture.venue!!.id).isZero()
     }
+
+    @ParameterizedTest
+    @ValueSource(longs = [0L, -1L])
+    @DisplayName("라인업, 이벤트, 통계의 선수 id가 0 이하이면 동기화 DTO 변환에서 id 없음(null)으로 바꿉니다")
+    fun nonPositivePlayerIdsBecomeNull(rawId: Long) {
+        // given: 1557439, 1489379 사례처럼 id 없는 선수가 null 대신 0 등으로 오는 응답
+        val baseline = ApiSportsV3MockFetcher(objectMapper).fetchFixtureSingle(1208397L)
+        val tree = objectMapper.valueToTree<ObjectNode>(baseline)
+        val fixture = tree["response"][0]
+        (fixture["lineups"][0]["startXI"][0]["player"] as ObjectNode).put("id", rawId)
+        (fixture["lineups"][0]["substitutes"][0]["player"] as ObjectNode).put("id", rawId)
+        (fixture["players"][0]["players"][0]["player"] as ObjectNode).put("id", rawId)
+        val event = fixture["events"].first { !it["assist"]["id"].isNull }
+        (event["player"] as ObjectNode).put("id", rawId)
+        (event["assist"] as ObjectNode).put("id", rawId)
+        val parsed = objectMapper.readValue<ApiSportsFixtureSingle>(tree.toString())
+
+        // when
+        val converted = FullMatchSyncDto.of(parsed)
+
+        // then
+        val homeLineup = converted.lineups[0]
+        val homeStats = converted.players[0]
+        assertThat(homeLineup.startXI[0].player.id).isNull()
+        assertThat(homeLineup.substitutes[0].player.id).isNull()
+        assertThat(homeStats.players[0].player.id).isNull()
+        val convertedEvent = converted.events.first { it.assist?.name == event["assist"]["name"].asText() }
+        assertThat(convertedEvent.player?.id).isNull()
+        assertThat(convertedEvent.assist?.id).isNull()
+    }
 }

@@ -2,12 +2,9 @@ package com.footballay.core.infra.apisports.match
 
 import com.footballay.core.infra.apisports.match.persist.base.BaseMatchEntityManager
 import com.footballay.core.infra.apisports.match.persist.event.manager.MatchEventManager
-import com.footballay.core.infra.apisports.match.persist.event.manager.MatchEventProcessResult
 import com.footballay.core.infra.apisports.match.persist.player.manager.MatchPlayerManager
 import com.footballay.core.infra.apisports.match.persist.playerstat.manager.PlayerStatsManager
-import com.footballay.core.infra.apisports.match.persist.playerstat.result.PlayerStatsProcessResult
 import com.footballay.core.infra.apisports.match.persist.teamstat.manager.TeamStatsManager
-import com.footballay.core.infra.apisports.match.persist.teamstat.result.TeamStatsProcessResult
 import com.footballay.core.infra.apisports.match.plan.context.MatchEntityBundle
 import com.footballay.core.infra.apisports.match.plan.context.MatchPlayerContext
 import com.footballay.core.infra.apisports.match.plan.dto.FixtureApiSportsDto
@@ -115,43 +112,22 @@ class MatchEntityPersistManagerImpl(
             }
 
         // 4. Event 처리
-        val matchEventResult =
-            try {
-                val result = matchEventManager.processMatchEvents(eventDto, entityBundle)
-                log.info(
-                    "MatchEvent processing completed - Total: ${result.totalEvents}, Created: ${result.createdCount}, Retained: ${result.retainedCount}, Deleted: ${result.deletedCount}",
-                )
-                result
-            } catch (e: Exception) {
-                log.error("Failed to process match events: {}", e.message, e)
-                MatchEventProcessResult(0, 0, 0, 0, emptyList())
-            }
+        val matchEventResult = matchEventManager.processMatchEvents(eventDto, entityBundle)
+        log.info(
+            "MatchEvent processing completed - Total: ${matchEventResult.totalEvents}, Created: ${matchEventResult.createdCount}, Retained: ${matchEventResult.retainedCount}, Deleted: ${matchEventResult.deletedCount}",
+        )
 
         // 5. PlayerStats 처리
-        val playerStatsResult =
-            try {
-                val result = playerStatsManager.processPlayerStats(playerStatDto, entityBundle)
-                log.info(
-                    "PlayerStats processing completed - Total: ${result.totalStats}, Created: ${result.createdCount}, Retained: ${result.retainedCount}, Deleted: ${result.deletedCount}",
-                )
-                result
-            } catch (e: Exception) {
-                log.error("Failed to process player stats: {}", e.message, e)
-                PlayerStatsProcessResult(0, 0, 0, 0, emptyList())
-            }
+        val playerStatsResult = playerStatsManager.processPlayerStats(playerStatDto, entityBundle)
+        log.info(
+            "PlayerStats processing completed - Total: ${playerStatsResult.totalStats}, Created: ${playerStatsResult.createdCount}, Retained: ${playerStatsResult.retainedCount}, Deleted: ${playerStatsResult.deletedCount}",
+        )
 
         // 6. TeamStats 처리
-        val teamStatsResult =
-            try {
-                val result = teamStatsManager.processTeamStats(teamStatDto, entityBundle)
-                log.info(
-                    "TeamStats processing completed - Home: ${result.hasHome}, Away: ${result.hasAway}, Created: ${result.createdCount}, Retained: ${result.retainedCount}",
-                )
-                result
-            } catch (e: Exception) {
-                log.error("Failed to process team stats: {}", e.message, e)
-                TeamStatsProcessResult(false, false, 0, 0, null, null)
-            }
+        val teamStatsResult = teamStatsManager.processTeamStats(teamStatDto, entityBundle)
+        log.info(
+            "TeamStats processing completed - Home: ${teamStatsResult.hasHome}, Away: ${teamStatsResult.hasAway}, Created: ${teamStatsResult.createdCount}, Retained: ${teamStatsResult.retainedCount}",
+        )
 
         log.info("All entities persisted successfully for fixture: {}", fixtureApiId)
 

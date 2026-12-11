@@ -247,7 +247,14 @@ class MatchPlayerChangePlannerTest {
         val entityPlayers = mapOf("mp_id_301229" to existingHomeItalo)
 
         // when
-        val changeSet = MatchPlayerChangePlanner.planChanges(dtoPlayers, entityPlayers, createMockUidGenerator(), null, null)
+        val changeSet =
+            MatchPlayerChangePlanner.planChanges(
+                dtoPlayers,
+                entityPlayers,
+                createMockUidGenerator(),
+                null,
+                null,
+            )
 
         // then
         assertThat(changeSet.toRetain).hasSize(1)

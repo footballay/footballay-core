@@ -1,7 +1,7 @@
 package com.footballay.core.infra.apisports.match
 
-import java.time.OffsetDateTime
 import com.footballay.core.infra.apisports.shared.ApiSportsPlayerIdNormalizer
+import java.time.OffsetDateTime
 
 /**
  * ApiSports Fixture Single 응답의 DTO 버전
@@ -377,8 +377,14 @@ data class FullMatchSyncDto(
                                     name = event.team.name,
                                     logo = event.team.logo,
                                 ),
-                            player = event.player?.let { EventDto.EventPlayerDto(ApiSportsPlayerIdNormalizer.normalize(it.id), it.name) },
-                            assist = event.assist?.let { EventDto.EventPlayerDto(ApiSportsPlayerIdNormalizer.normalize(it.id), it.name) },
+                            player =
+                                event.player?.let {
+                                    EventDto.EventPlayerDto(ApiSportsPlayerIdNormalizer.normalize(it.id), it.name)
+                                },
+                            assist =
+                                event.assist?.let {
+                                    EventDto.EventPlayerDto(ApiSportsPlayerIdNormalizer.normalize(it.id), it.name)
+                                },
                             type = event.type,
                             detail = event.detail,
                             comments = event.comments,

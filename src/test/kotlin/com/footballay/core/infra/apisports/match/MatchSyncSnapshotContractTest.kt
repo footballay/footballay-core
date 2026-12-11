@@ -3,8 +3,8 @@ package com.footballay.core.infra.apisports.match
 import com.fasterxml.jackson.databind.node.ArrayNode
 import com.fasterxml.jackson.databind.node.ObjectNode
 import com.fasterxml.jackson.module.kotlin.readValue
-import com.footballay.core.MatchEntityGenerator
 import com.footballay.core.MatchConfig
+import com.footballay.core.MatchEntityGenerator
 import com.footballay.core.TeamStatisticsConfig
 import com.footballay.core.config.JacksonConfig
 import com.footballay.core.infra.apisports.backbone.extractor.ApiSportsFixturePlayerCollector
@@ -111,7 +111,11 @@ class MatchSyncSnapshotContractTest {
         assertThat(result).isNotInstanceOf(MatchDataSyncResult.Error::class.java)
         val state = dbState()
 
-        assertThat(state.players.map { PlayerSummary(it.name, it.apiId, it.teamApiId, it.number, it.position, it.substitute) })
+        assertThat(
+            state.players.map {
+                PlayerSummary(it.name, it.apiId, it.teamApiId, it.number, it.position, it.substitute)
+            },
+        )
             .containsExactlyInAnyOrder(
                 PlayerSummary("Home Keeper", 101, HOME, 1, "G", false),
                 PlayerSummary("Home Striker", 102, HOME, 9, "F", false),
@@ -133,10 +137,16 @@ class MatchSyncSnapshotContractTest {
         assertThat(card.assistUid).isNull()
         val subst = state.events[2]
         assertThat(subst.type).isEqualTo("subst")
-        assertThat(setOf(subst.playerUid, subst.assistUid)).containsExactlyInAnyOrder(state.uidOf(102), state.uidOf(103))
+        assertThat(
+            setOf(subst.playerUid, subst.assistUid),
+        ).containsExactlyInAnyOrder(state.uidOf(102), state.uidOf(103))
 
         // 선수 통계는 선수마다 하나씩, 자기 선수에 연결된다 (통계의 등번호와 포지션으로 확인)
-        assertThat(state.stats).containsExactlyInAnyOrderElementsOf(state.players.map { StatRow(it.uid, it.number, it.position) })
+        assertThat(state.stats).containsExactlyInAnyOrderElementsOf(
+            state.players.map {
+                StatRow(it.uid, it.number, it.position)
+            },
+        )
         assertThat(state.teamStats).containsExactlyInAnyOrder(HOME to "55%", AWAY to templateAwayBallPossession())
     }
 
@@ -189,7 +199,11 @@ class MatchSyncSnapshotContractTest {
 
         // when
         val withNewGoal =
-            baseSnapshot().copy(events = baseSnapshot().events + SnapEvent(AWAY, 203, "Away Sub", type = "Goal", detail = "Normal Goal", elapsed = 75))
+            baseSnapshot().copy(
+                events =
+                    baseSnapshot().events +
+                        SnapEvent(AWAY, 203, "Away Sub", type = "Goal", detail = "Normal Goal", elapsed = 75),
+            )
         assertSuccess(sync(withNewGoal))
 
         // then
@@ -227,7 +241,16 @@ class MatchSyncSnapshotContractTest {
         // when: 1번 이벤트(카드)의 대상이 Away Midfielder(202)에서 Away Keeper(201)로 정정됨
         val corrected =
             baseSnapshot().copy(
-                events = baseSnapshot().events.mapIndexed { i, e -> if (i == 1) e.copy(playerId = 201, playerName = "Away Keeper") else e },
+                events =
+                    baseSnapshot().events.mapIndexed { i, e ->
+                        if (i ==
+                            1
+                        ) {
+                            e.copy(playerId = 201, playerName = "Away Keeper")
+                        } else {
+                            e
+                        }
+                    },
             )
         assertSuccess(sync(corrected))
 
@@ -264,7 +287,16 @@ class MatchSyncSnapshotContractTest {
         // given: 1557439 Callum 사례처럼 라인업에는 id가 null, 통계에는 0으로 오는 선수
         val snapshot =
             baseSnapshot().copy(
-                home = baseSnapshot().home + SnapPlayer(id = null, name = "Idless Youth", number = 70, pos = "M", starter = false, statId = 0),
+                home =
+                    baseSnapshot().home +
+                        SnapPlayer(
+                            id = null,
+                            name = "Idless Youth",
+                            number = 70,
+                            pos = "M",
+                            starter = false,
+                            statId = 0,
+                        ),
             )
 
         // when
@@ -286,8 +318,12 @@ class MatchSyncSnapshotContractTest {
         // given: 1507026 Italo 사례
         val snapshot =
             baseSnapshot().copy(
-                home = baseSnapshot().home + SnapPlayer(id = 301229, name = "Italo", number = 5, pos = "M", starter = false),
-                away = baseSnapshot().away + SnapPlayer(id = 410229, name = "Italo", number = 95, pos = "F", starter = false),
+                home =
+                    baseSnapshot().home +
+                        SnapPlayer(id = 301229, name = "Italo", number = 5, pos = "M", starter = false),
+                away =
+                    baseSnapshot().away +
+                        SnapPlayer(id = 410229, name = "Italo", number = 95, pos = "F", starter = false),
             )
 
         // when
@@ -315,7 +351,9 @@ class MatchSyncSnapshotContractTest {
         // given: Away Sub(203)의 카드가 마지막 이벤트로 있음
         val withCard =
             baseSnapshot().copy(
-                events = baseSnapshot().events + SnapEvent(AWAY, 203, "Away Sub", type = "Card", detail = "Yellow Card", elapsed = 70),
+                events =
+                    baseSnapshot().events +
+                        SnapEvent(AWAY, 203, "Away Sub", type = "Card", detail = "Yellow Card", elapsed = 70),
             )
         assertSuccess(sync(withCard))
         val before = dbState()
@@ -346,7 +384,13 @@ class MatchSyncSnapshotContractTest {
             baseSnapshot().copy(
                 away =
                     baseSnapshot().away.map {
-                        if (it.id == 202L) SnapPlayer(id = 205, name = "Away Replacement", number = 18, pos = "M", starter = true) else it
+                        if (it.id ==
+                            202L
+                        ) {
+                            SnapPlayer(id = 205, name = "Away Replacement", number = 18, pos = "M", starter = true)
+                        } else {
+                            it
+                        }
                     },
                 events =
                     baseSnapshot().events.mapIndexed { i, e ->
@@ -362,7 +406,12 @@ class MatchSyncSnapshotContractTest {
         assertThat(newPlayer.name).isEqualTo("Away Replacement")
         assertThat(newPlayer.teamApiId).isEqualTo(AWAY)
         assertThat(after.players.map { it.uid }).doesNotContain(replacedUid)
-        assertThat(after.players.filterNot { it.uid == newPlayer.uid }).isEqualTo(before.players.filterNot { it.uid == replacedUid })
+        assertThat(after.players.filterNot { it.uid == newPlayer.uid }).isEqualTo(
+            before.players.filterNot {
+                it.uid ==
+                    replacedUid
+            },
+        )
         assertThat(after.stats.map { it.playerUid }).doesNotContain(replacedUid).contains(newPlayer.uid)
 
         assertThat(after.events[1].id).isEqualTo(before.events[1].id)
@@ -436,8 +485,20 @@ class MatchSyncSnapshotContractTest {
         // when: 새 선수와, 컬럼 길이를 넘는 comments를 가진 새 이벤트가 함께 들어옴
         val broken =
             baseSnapshot().copy(
-                away = baseSnapshot().away + SnapPlayer(id = 205, name = "Away Late Sub", number = 30, pos = "F", starter = false),
-                events = baseSnapshot().events + SnapEvent(AWAY, 205, "Away Late Sub", type = "Card", detail = "Yellow Card", elapsed = 80, comments = TOO_LONG),
+                away =
+                    baseSnapshot().away +
+                        SnapPlayer(id = 205, name = "Away Late Sub", number = 30, pos = "F", starter = false),
+                events =
+                    baseSnapshot().events +
+                        SnapEvent(
+                            AWAY,
+                            205,
+                            "Away Late Sub",
+                            type = "Card",
+                            detail = "Yellow Card",
+                            elapsed = 80,
+                            comments = TOO_LONG,
+                        ),
             )
         val result = sync(broken)
 
@@ -459,7 +520,16 @@ class MatchSyncSnapshotContractTest {
         // when: 새 선수의 통계 position이 컬럼 길이를 넘음 (라인업 position은 정상)
         val broken =
             baseSnapshot().copy(
-                away = baseSnapshot().away + SnapPlayer(id = 205, name = "Away Late Sub", number = 30, pos = "F", starter = false, statPosition = TOO_LONG),
+                away =
+                    baseSnapshot().away +
+                        SnapPlayer(
+                            id = 205,
+                            name = "Away Late Sub",
+                            number = 30,
+                            pos = "F",
+                            starter = false,
+                            statPosition = TOO_LONG,
+                        ),
             )
         val result = sync(broken)
 
@@ -540,9 +610,27 @@ class MatchSyncSnapshotContractTest {
                 ),
             events =
                 listOf(
-                    SnapEvent(HOME, 102, "Home Striker", 101, "Home Keeper", type = "Goal", detail = "Normal Goal", elapsed = 10),
+                    SnapEvent(
+                        HOME,
+                        102,
+                        "Home Striker",
+                        101,
+                        "Home Keeper",
+                        type = "Goal",
+                        detail = "Normal Goal",
+                        elapsed = 10,
+                    ),
                     SnapEvent(AWAY, 202, "Away Midfielder", type = "Card", detail = "Yellow Card", elapsed = 20),
-                    SnapEvent(HOME, 102, "Home Striker", 103, "Home Sub", type = "subst", detail = "Substitution 1", elapsed = 60),
+                    SnapEvent(
+                        HOME,
+                        102,
+                        "Home Striker",
+                        103,
+                        "Home Sub",
+                        type = "subst",
+                        detail = "Substitution 1",
+                        elapsed = 60,
+                    ),
                 ),
         )
 
@@ -553,7 +641,7 @@ class MatchSyncSnapshotContractTest {
     private fun sync(snapshot: Snapshot): MatchDataSyncResult {
         val response = objectMapper.readValue<ApiSportsFixtureSingle>(toResponseJson(snapshot).toString())
         playerCollector.extractPlayersByTeam(response).forEach { (teamId, dtos) ->
-            playerApiSportsSyncer.syncPlayersOfTeam(teamId, dtos)
+            playerApiSportsSyncer.syncPlayersOfTeamByLineup(teamId, dtos)
         }
         return facade.syncFixtureMatchEntities(FullMatchSyncDto.of(response))
     }
@@ -589,14 +677,23 @@ class MatchSyncSnapshotContractTest {
             (get("away") as ObjectNode).put("id", AWAY)
         }
 
-        fixtureResponse.set<ArrayNode>("events", objectMapper.createArrayNode().addAll(snapshot.events.map { eventNode(it) }))
+        fixtureResponse.set<ArrayNode>(
+            "events",
+            objectMapper.createArrayNode().addAll(
+                snapshot.events.map {
+                    eventNode(it)
+                },
+            ),
+        )
         fixtureResponse.set<ArrayNode>(
             "lineups",
             objectMapper.createArrayNode().add(lineupNode(HOME, snapshot.home)).add(lineupNode(AWAY, snapshot.away)),
         )
         fixtureResponse.set<ArrayNode>(
             "players",
-            objectMapper.createArrayNode().add(teamPlayersNode(HOME, snapshot.home)).add(teamPlayersNode(AWAY, snapshot.away)),
+            objectMapper.createArrayNode().add(
+                teamPlayersNode(HOME, snapshot.home),
+            ).add(teamPlayersNode(AWAY, snapshot.away)),
         )
 
         val teamStatistics = fixtureResponse["statistics"] as ArrayNode
@@ -627,8 +724,22 @@ class MatchSyncSnapshotContractTest {
     ): ObjectNode {
         val lineup = (template["response"][0]["lineups"][0] as ObjectNode).deepCopy()
         (lineup["team"] as ObjectNode).put("id", teamId).put("name", teamName(teamId))
-        lineup.set<ArrayNode>("startXI", objectMapper.createArrayNode().addAll(players.filter { it.starter }.map { lineupPlayerNode(it, "1:1") }))
-        lineup.set<ArrayNode>("substitutes", objectMapper.createArrayNode().addAll(players.filterNot { it.starter }.map { lineupPlayerNode(it, null) }))
+        lineup.set<ArrayNode>(
+            "startXI",
+            objectMapper.createArrayNode().addAll(
+                players.filter {
+                    it.starter
+                }.map { lineupPlayerNode(it, "1:1") },
+            ),
+        )
+        lineup.set<ArrayNode>(
+            "substitutes",
+            objectMapper.createArrayNode().addAll(
+                players.filterNot {
+                    it.starter
+                }.map { lineupPlayerNode(it, null) },
+            ),
+        )
         return lineup
     }
 
@@ -738,14 +849,34 @@ class MatchSyncSnapshotContractTest {
             rows(
                 "SELECT p.matchPlayerUid, p.name, p.number, p.position, p.substitute, pas.apiId, tas.apiId " +
                     "FROM ApiSportsMatchPlayer p LEFT JOIN p.playerApiSports pas LEFT JOIN p.matchTeam mt LEFT JOIN mt.teamApiSports tas",
-            ).map { PlayerRow(it[0] as String, it[1] as String, it[2] as Int?, it[3] as String, it[4] as Boolean, it[5] as Long?, it[6] as Long?) }
+            ).map {
+                PlayerRow(
+                    it[0] as String,
+                    it[1] as String,
+                    it[2] as Int?,
+                    it[3] as String,
+                    it[4] as Boolean,
+                    it[5] as Long?,
+                    it[6] as Long?,
+                )
+            }
                 .sortedBy { it.uid }
         val events =
             rows(
-                "SELECT e.id, e.sequence, e.eventType, e.detail, e.elapsedTime, e.comments, pl.matchPlayerUid, a.matchPlayerUid " +
+                "SELECT e.id, e.sequence, e.eventType, e.detail, e.elapsedTime, e.comments, " +
+                    "pl.matchPlayerUid, a.matchPlayerUid " +
                     "FROM ApiSportsMatchEvent e LEFT JOIN e.player pl LEFT JOIN e.assist a",
             ).map {
-                EventRow(it[0] as Long, it[1] as Int, it[2] as String?, it[3] as String?, it[4] as Int?, it[5] as String?, it[6] as String?, it[7] as String?)
+                EventRow(
+                    it[0] as Long,
+                    it[1] as Int,
+                    it[2] as String?,
+                    it[3] as String?,
+                    it[4] as Int?,
+                    it[5] as String?,
+                    it[6] as String?,
+                    it[7] as String?,
+                )
             }.sortedBy { it.sequence }
         val stats =
             rows(

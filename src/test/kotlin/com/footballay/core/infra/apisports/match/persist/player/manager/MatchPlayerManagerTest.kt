@@ -580,7 +580,12 @@ class MatchPlayerManagerTest {
             }
 
         // when: 첫 번째 동기화
-        val first = matchPlayerManager.processMatchTeamAndPlayers(createLineupContext(homeItalo, awayItalo), lineup, entityBundle)
+        val first =
+            matchPlayerManager.processMatchTeamAndPlayers(
+                createLineupContext(homeItalo, awayItalo),
+                lineup,
+                entityBundle,
+            )
 
         // then: 팀별로 자기 선수의 정보가 연결된다
         assertThat(first.createdCount).isEqualTo(2)
@@ -596,7 +601,12 @@ class MatchPlayerManagerTest {
         assertThat(away.substitute).isTrue()
 
         // when: 같은 응답으로 두 번째 동기화
-        val second = matchPlayerManager.processMatchTeamAndPlayers(createLineupContext(homeItalo, awayItalo), lineup, entityBundle)
+        val second =
+            matchPlayerManager.processMatchTeamAndPlayers(
+                createLineupContext(homeItalo, awayItalo),
+                lineup,
+                entityBundle,
+            )
 
         // then: 기존 두 선수가 그대로 유지된다
         assertThat(second.createdCount).isEqualTo(0)

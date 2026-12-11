@@ -128,7 +128,11 @@ class ApiSportsMatchEntitySyncFacadeImplTest {
         reset(matchEntityPersistManager)
         // 운영에서 rollback-only 상태의 커밋은 UnexpectedRollbackException으로 이 경계까지 올라온다
         whenever(matchEntityPersistManager.syncMatchEntities(any(), any(), any(), any(), any(), any(), any()))
-            .thenThrow(UnexpectedRollbackException("Transaction silently rolled back because it has been marked as rollback-only"))
+            .thenThrow(
+                UnexpectedRollbackException(
+                    "Transaction silently rolled back because it has been marked as rollback-only",
+                ),
+            )
         val kickoff = Instant.parse("2026-12-07T13:00:00Z")
 
         val result = facade.syncFixtureMatchEntities(createDto(statusShort = "2H", kickoff = kickoff, elapsed = 60))

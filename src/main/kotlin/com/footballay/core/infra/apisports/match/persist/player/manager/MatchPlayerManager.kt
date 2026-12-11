@@ -73,7 +73,6 @@ class MatchPlayerManager(
                 playerChangeSet.deleteCount,
             )
 
-            // planner가 정한 DTO-엔티티 짝. 이후 단계는 이름으로 DTO를 다시 찾지 않고 이 짝을 사용한다
             val plannedPlayers = playerChangeSet.toCreate + playerChangeSet.toRetain
 
             // Lineup 에 등장하는 선수는 lineup 관련 정보 추가
@@ -271,11 +270,8 @@ class MatchPlayerManager(
     /**
      * 삭제 대상 선수를 가리키는 이벤트의 선수, 어시스트 연결을 끊습니다.
      *
-     * 이벤트는 이 단계 이후의 이벤트 단계에서 스냅샷 기준으로 다시 연결되거나 삭제됩니다.
-     * 그 전까지 이벤트가 삭제된 선수를 가리키고 있으면, 다음 flush(이 단계의 JPQL 조회가 일으키는 auto flush 포함)에서
-     * `TransientObjectException`이 발생하고 트랜잭션 전체가 롤백됩니다.
-     *
-     * 경기의 이벤트는 모두 [MatchEntityBundle.allEvents]에 로드되어 있으므로, DB에 이 선수들을 가리키는 다른 이벤트 행은 없습니다.
+     * 연결이 남아 있으면 다음 flush에서 `TransientObjectException`이 발생합니다.
+     * 끊긴 이벤트는 이후 이벤트 단계에서 다시 연결되거나 삭제됩니다.
      */
     private fun detachEventsFrom(
         toDelete: List<ApiSportsMatchPlayer>,
@@ -327,8 +323,6 @@ class MatchPlayerManager(
         // 2. 일괄 조회로 PlayerApiSports 가져오기
         val playerApiSportsMap =
             if (apiIds.isNotEmpty()) {
-                // 예외를 잡아 빈 맵으로 대체하지 않는다: repository를 지난 예외는 트랜잭션을 rollback-only로 만들어
-                // 어차피 커밋할 수 없고, 잡으면 실제 원인 대신 UnexpectedRollbackException만 남는다
                 playerApiSportsRepository
                     .findPlayerApiSportsByApiIdsWithPlayerCore(apiIds)
                     .associateBy { it.apiId ?: -1L }
@@ -336,7 +330,7 @@ class MatchPlayerManager(
                 emptyMap()
             }
 
-        // 3. 각 플레이어에 PlayerApiSports 연결 (planner가 매칭한 DTO의 apiId 사용)
+        // 3. 각 플레이어에 PlayerApiSports 연결
         return plannedPlayers.map { (dto, player) ->
             if (player.playerApiSports == null && dto.apiId != null) {
                 val playerApiSports = playerApiSportsMap[dto.apiId]

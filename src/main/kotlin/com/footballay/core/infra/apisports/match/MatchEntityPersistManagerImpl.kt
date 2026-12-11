@@ -111,9 +111,6 @@ class MatchEntityPersistManagerImpl(
                 )
             }
 
-        // 4~6단계의 예외는 잡지 않는다. 각 manager를 지난 예외는 트랜잭션을 rollback-only로 만들어 이 동기화를 어차피 커밋할 수 없다.
-        // 잡고 빈 결과로 계속하면 커밋 시점에 원인 없는 UnexpectedRollbackException만 남으므로, 그대로 던져 실제 원인을 호출자에게 전달한다.
-
         // 4. Event 처리
         val matchEventResult = matchEventManager.processMatchEvents(eventDto, entityBundle)
         log.info(

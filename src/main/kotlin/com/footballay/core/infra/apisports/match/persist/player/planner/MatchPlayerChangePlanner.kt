@@ -182,7 +182,7 @@ object MatchPlayerChangePlanner {
             val entity =
                 ApiSportsMatchPlayer(
                     matchPlayerUid = uid,
-                    playerApiSports = null, // PlayerApiSports 연결은 MatchPlayerManager가 이 짝의 dto.apiId로 수행
+                    playerApiSports = null,
                     name = dto.name,
                     number = dto.number,
                     position = dto.position ?: "Unknown",

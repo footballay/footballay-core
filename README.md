@@ -58,6 +58,12 @@ cd footballay-core
 git checkout develop
 ```
 
+clone 후 한 번 실행해주세요. Git hook(push 전 ktlint 검사)과 blame 제외 설정이 적용됩니다.
+
+```bash
+./scripts/setup.sh
+```
+
 ---
 
 ## 2. Start Docker for Dev Database

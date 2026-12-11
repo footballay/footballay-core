@@ -1,7 +1,7 @@
 package com.footballay.core.infra.persistence.core.repository
 
-import com.footballay.core.infra.persistence.core.entity.TeamPlayerCore
 import com.footballay.core.infra.persistence.core.entity.PlayerCore
+import com.footballay.core.infra.persistence.core.entity.TeamPlayerCore
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param

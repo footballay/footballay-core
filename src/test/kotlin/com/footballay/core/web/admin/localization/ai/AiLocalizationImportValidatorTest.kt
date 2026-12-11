@@ -26,11 +26,23 @@ class AiLocalizationImportValidatorTest {
     @Test
     @DisplayName("유효한 Team과 Player payload를 검증된 import 모델로 변환한다")
     fun validate_convertsValidTeamAndPlayerPayloads() {
-        whenever(leagueFacade.findTeamByUid("team-1")).thenReturn(DomainResult.Success(TeamModel("team-1", "Arsenal", "ARS")))
-        whenever(leagueFacade.findPlayerByUid("player-1")).thenReturn(DomainResult.Success(PlayerModel("player-1", "Bukayo Saka", null, null, null)))
+        whenever(
+            leagueFacade.findTeamByUid("team-1"),
+        ).thenReturn(DomainResult.Success(TeamModel("team-1", "Arsenal", "ARS")))
+        whenever(
+            leagueFacade.findPlayerByUid("player-1"),
+        ).thenReturn(DomainResult.Success(PlayerModel("player-1", "Bukayo Saka", null, null, null)))
 
-        val teamResult = validator().validate(json("""{"version":1,"entityType":"TEAM","items":[{"uid":"team-1","locale":"ko","name":null}]}"""))
-        val playerResult = validator().validate(json("""{"version":1,"entityType":"PLAYER","items":[{"uid":"player-1","locale":"en","shortName":"Saka"}]}"""))
+        val teamResult =
+            validator().validate(
+                json("""{"version":1,"entityType":"TEAM","items":[{"uid":"team-1","locale":"ko","name":null}]}"""),
+            )
+        val playerResult =
+            validator().validate(
+                json(
+                    """{"version":1,"entityType":"PLAYER","items":[{"uid":"player-1","locale":"en","shortName":"Saka"}]}""",
+                ),
+            )
 
         assertThat(teamResult.value).isEqualTo(
             ValidatedAiLocalizationImport(
@@ -78,11 +90,16 @@ class AiLocalizationImportValidatorTest {
     @Test
     @DisplayName("존재하지 않는 Core와 item field type 오류를 함께 반환한다")
     fun validate_collectsCoreAndItemTypeErrors() {
-        whenever(leagueFacade.findTeamByUid("missing-team")).thenReturn(DomainResult.Fail(DomainFail.NotFound("TeamCore", "missing-team")))
+        whenever(
+            leagueFacade.findTeamByUid("missing-team"),
+        ).thenReturn(DomainResult.Fail(DomainFail.NotFound("TeamCore", "missing-team")))
 
-        val result = validator().validate(
-            json("""{"version":1,"entityType":"TEAM","items":[{"uid":"missing-team","locale":"ko","name":123},{"uid":"team-1","locale":123}]}"""),
-        )
+        val result =
+            validator().validate(
+                json(
+                    """{"version":1,"entityType":"TEAM","items":[{"uid":"missing-team","locale":"ko","name":123},{"uid":"team-1","locale":123}]}""",
+                ),
+            )
 
         assertThat(result.failure?.errors?.map { it.code }).contains("INVALID_FIELD_TYPE", "CORE_NOT_FOUND")
         assertThat(result.failure?.errors?.first { it.code == "INVALID_FIELD_TYPE" }?.field).isEqualTo("items[0].name")

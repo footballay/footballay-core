@@ -1,0 +1,5 @@
+# git blame에서 건너뛸 포맷 전용 커밋
+# 로컬 설정: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# ktlint_official 전체 포맷
+889422645bee996576a161d3c3028999057268a4

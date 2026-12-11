@@ -1,7 +1,7 @@
 package com.footballay.core.infra.scheduler
 
-import com.footballay.core.infra.matchcollect.MatchCollectSyncExecutor
 import com.footballay.core.infra.matchcollect.MatchCollectExecutionResult
+import com.footballay.core.infra.matchcollect.MatchCollectSyncExecutor
 import com.footballay.core.logger
 import org.quartz.Job
 import org.quartz.JobExecutionContext
@@ -21,7 +21,13 @@ class MatchCollectPreFixtureJob(
         val fixtureUid = fixtureUidOf(context, "MatchCollectPreFixtureJob")
         val now = Instant.now(clock)
         val result = executor.collectPre(fixtureUid, now)
-        handleExecutionResult(fixtureUid, result, MatchCollectLiveJobContext(MatchCollectLiveJobPhase.PRE, context.jobDetail.key), transitionManager, cacheRefreshPublisher)
+        handleExecutionResult(
+            fixtureUid,
+            result,
+            MatchCollectLiveJobContext(MatchCollectLiveJobPhase.PRE, context.jobDetail.key),
+            transitionManager,
+            cacheRefreshPublisher,
+        )
         log.info("MatchCollectPreFixtureJob completed - fixtureUid={}, result={}", fixtureUid, result)
     }
 }
@@ -38,7 +44,13 @@ class MatchCollectLiveFixtureJob(
         val fixtureUid = fixtureUidOf(context, "MatchCollectLiveFixtureJob")
         val now = Instant.now(clock)
         val result = executor.collectLive(fixtureUid, now)
-        handleExecutionResult(fixtureUid, result, MatchCollectLiveJobContext(MatchCollectLiveJobPhase.LIVE, context.jobDetail.key), transitionManager, cacheRefreshPublisher)
+        handleExecutionResult(
+            fixtureUid,
+            result,
+            MatchCollectLiveJobContext(MatchCollectLiveJobPhase.LIVE, context.jobDetail.key),
+            transitionManager,
+            cacheRefreshPublisher,
+        )
         log.info("MatchCollectLiveFixtureJob completed - fixtureUid={}, result={}", fixtureUid, result)
     }
 }
@@ -55,7 +67,13 @@ class MatchCollectPostFixtureJob(
         val fixtureUid = fixtureUidOf(context, "MatchCollectPostFixtureJob")
         val now = Instant.now(clock)
         val result = executor.collectPost(fixtureUid, now)
-        handleExecutionResult(fixtureUid, result, MatchCollectLiveJobContext(MatchCollectLiveJobPhase.POST, context.jobDetail.key), transitionManager, cacheRefreshPublisher)
+        handleExecutionResult(
+            fixtureUid,
+            result,
+            MatchCollectLiveJobContext(MatchCollectLiveJobPhase.POST, context.jobDetail.key),
+            transitionManager,
+            cacheRefreshPublisher,
+        )
         log.info("MatchCollectPostFixtureJob completed - fixtureUid={}, result={}", fixtureUid, result)
     }
 }

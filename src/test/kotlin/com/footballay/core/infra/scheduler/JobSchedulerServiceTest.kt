@@ -15,6 +15,7 @@ import com.footballay.core.infra.scheduler.matchjob.MatchJobSchedule
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.mockito.Mock
 import org.mockito.junit.jupiter.MockitoExtension
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
@@ -30,7 +31,6 @@ import org.quartz.SimpleTrigger
 import org.quartz.Trigger
 import org.quartz.TriggerBuilder
 import org.quartz.impl.matchers.GroupMatcher
-import org.mockito.Mock
 import java.time.Instant
 import java.util.Date
 
@@ -150,8 +150,12 @@ class JobSchedulerServiceTest {
         val identity = availableIdentity(MatchJobPhase.PRE)
         val schedule = preSchedule(Instant.parse("2026-05-14T10:00:00Z"))
         whenever(scheduler.checkExists(MatchJobKeyFactory.jobKey(identity))).thenReturn(true)
-        whenever(scheduler.getJobDetail(MatchJobKeyFactory.jobKey(identity))).thenReturn(existingJob(identity, schedule))
-        whenever(scheduler.getTriggersOfJob(MatchJobKeyFactory.jobKey(identity))).thenReturn(listOf(existingTrigger(identity, schedule)))
+        whenever(
+            scheduler.getJobDetail(MatchJobKeyFactory.jobKey(identity)),
+        ).thenReturn(existingJob(identity, schedule))
+        whenever(
+            scheduler.getTriggersOfJob(MatchJobKeyFactory.jobKey(identity)),
+        ).thenReturn(listOf(existingTrigger(identity, schedule)))
 
         val result = service.registerOrReplace(identity, schedule)
 
@@ -167,8 +171,12 @@ class JobSchedulerServiceTest {
         val schedule = preSchedule(Instant.parse("2026-05-14T10:00:00Z"))
         val oldSchedule = schedule.copy(repeatIntervalSeconds = 30)
         whenever(scheduler.checkExists(MatchJobKeyFactory.jobKey(identity))).thenReturn(true)
-        whenever(scheduler.getJobDetail(MatchJobKeyFactory.jobKey(identity))).thenReturn(existingJob(identity, schedule))
-        whenever(scheduler.getTriggersOfJob(MatchJobKeyFactory.jobKey(identity))).thenReturn(listOf(existingTrigger(identity, oldSchedule)))
+        whenever(
+            scheduler.getJobDetail(MatchJobKeyFactory.jobKey(identity)),
+        ).thenReturn(existingJob(identity, schedule))
+        whenever(
+            scheduler.getTriggersOfJob(MatchJobKeyFactory.jobKey(identity)),
+        ).thenReturn(listOf(existingTrigger(identity, oldSchedule)))
         whenever(scheduler.deleteJob(MatchJobKeyFactory.jobKey(identity))).thenReturn(true)
         whenever(scheduler.scheduleJob(any<JobDetail>(), any<Trigger>())).thenReturn(Date.from(schedule.startAt))
 
@@ -188,8 +196,12 @@ class JobSchedulerServiceTest {
                 .copy(jobClass = PostMatchJob::class.java, compareStartAt = false)
         val oldSchedule = schedule.copy(startAt = Instant.parse("2026-05-14T09:00:00Z"))
         whenever(scheduler.checkExists(MatchJobKeyFactory.jobKey(identity))).thenReturn(true)
-        whenever(scheduler.getJobDetail(MatchJobKeyFactory.jobKey(identity))).thenReturn(existingJob(identity, schedule))
-        whenever(scheduler.getTriggersOfJob(MatchJobKeyFactory.jobKey(identity))).thenReturn(listOf(existingTrigger(identity, oldSchedule)))
+        whenever(
+            scheduler.getJobDetail(MatchJobKeyFactory.jobKey(identity)),
+        ).thenReturn(existingJob(identity, schedule))
+        whenever(
+            scheduler.getTriggersOfJob(MatchJobKeyFactory.jobKey(identity)),
+        ).thenReturn(listOf(existingTrigger(identity, oldSchedule)))
 
         val result = service.registerOrReplaceDetailed(identity, schedule)
 
@@ -261,7 +273,9 @@ class JobSchedulerServiceTest {
 
         assertThat(result).isTrue()
         verify(scheduler).scheduleJob(jobCaptor.capture(), any<Trigger>())
-        assertThat(jobCaptor.firstValue.key).isEqualTo(JobKey.jobKey("available:pre:fixture-1", "league:match:league-1"))
+        assertThat(
+            jobCaptor.firstValue.key,
+        ).isEqualTo(JobKey.jobKey("available:pre:fixture-1", "league:match:league-1"))
     }
 
     @Test

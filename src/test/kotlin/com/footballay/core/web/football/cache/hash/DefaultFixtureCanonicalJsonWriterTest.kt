@@ -44,7 +44,9 @@ class DefaultFixtureCanonicalJsonWriterTest {
         val json = writer.writeAsString(response)
 
         assertThat(json)
-            .isEqualTo("""{"fixtureUid":"fixture-1","liveStatus":{"elapsed":77,"longStatus":"Second Half","score":{"away":2,"home":1},"shortStatus":"2H"}}""")
+            .isEqualTo(
+                """{"fixtureUid":"fixture-1","liveStatus":{"elapsed":77,"longStatus":"Second Half","score":{"away":2,"home":1},"shortStatus":"2H"}}""",
+            )
         assertThat(json).doesNotContain("\n")
     }
 
@@ -128,8 +130,21 @@ class DefaultFixtureCanonicalJsonWriterTest {
         sequence = sequence,
         elapsed = sequence * 10,
         extraTime = null,
-        team = FixtureEventsResponse.TeamInfo(teamUid = "team-$sequence", name = "Team $sequence", shortName = null, playerColor = null),
-        player = FixtureEventsResponse.PlayerInfo(matchPlayerUid = "mp-$sequence", playerUid = "player-$sequence", name = "Player $sequence", shortName = null, number = sequence),
+        team =
+            FixtureEventsResponse.TeamInfo(
+                teamUid = "team-$sequence",
+                name = "Team $sequence",
+                shortName = null,
+                playerColor = null,
+            ),
+        player =
+            FixtureEventsResponse.PlayerInfo(
+                matchPlayerUid = "mp-$sequence",
+                playerUid = "player-$sequence",
+                name = "Player $sequence",
+                shortName = null,
+                number = sequence,
+            ),
         assist = null,
         type = type,
         detail = "$type detail",

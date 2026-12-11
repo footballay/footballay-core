@@ -2,8 +2,8 @@ package com.footballay.core.infra.apisports.match.persist.teamstat.manager
 
 import com.footballay.core.infra.apisports.match.persist.teamstat.result.TeamStatsProcessResult
 import com.footballay.core.infra.apisports.match.plan.context.MatchEntityBundle
-import com.footballay.core.infra.apisports.match.plan.dto.MatchTeamStatisticsDto
 import com.footballay.core.infra.apisports.match.plan.dto.MatchTeamStatPlanDto
+import com.footballay.core.infra.apisports.match.plan.dto.MatchTeamStatisticsDto
 import com.footballay.core.infra.persistence.apisports.entity.live.ApiSportsMatchTeam
 import com.footballay.core.infra.persistence.apisports.entity.live.ApiSportsMatchTeamStatistics
 import com.footballay.core.infra.persistence.apisports.entity.live.ApiSportsMatchTeamXG
@@ -105,7 +105,9 @@ class TeamStatsManager(
         existingStat: ApiSportsMatchTeamStatistics?,
     ): ApiSportsMatchTeamStatistics {
         if (matchTeam == null) {
-            throw IllegalStateException("MatchTeam must not be null. It should be created before processing team stats.")
+            throw IllegalStateException(
+                "MatchTeam must not be null. It should be created before processing team stats.",
+            )
         }
 
         // 기존 있으면 업데이트, 없으면 생성

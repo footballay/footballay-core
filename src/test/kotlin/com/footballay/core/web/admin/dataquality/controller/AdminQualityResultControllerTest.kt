@@ -3,8 +3,8 @@ package com.footballay.core.web.admin.dataquality.controller
 import com.footballay.core.infra.dataquality.raw.model.FootballDataProvider
 import com.footballay.core.infra.dataquality.result.model.DataQualityCheckStatus
 import com.footballay.core.infra.dataquality.result.model.DataQualityMaxSeverity
-import com.footballay.core.web.admin.dataquality.dto.AdminRawJsonDownloadUrlResponse
 import com.footballay.core.web.admin.dataquality.dto.AdminQualityResultPageResponse
+import com.footballay.core.web.admin.dataquality.dto.AdminRawJsonDownloadUrlResponse
 import com.footballay.core.web.admin.dataquality.service.AdminQualityResultQueryWebService
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test

@@ -7,11 +7,16 @@ import org.springframework.transaction.event.TransactionPhase
 import org.springframework.transaction.event.TransactionalEventListener
 
 /** 삭제가 commit된 경기의 job을 정리하기 위한 식별자만 보관합니다. */
-data class MockFixtureCoreDeleted(val leagueUid: String, val fixtureUid: String)
+data class MockFixtureCoreDeleted(
+    val leagueUid: String,
+    val fixtureUid: String,
+)
 
 /** Scenario를 포함한 외부 트랜잭션 성공 후에만 기존 Quartz 정리 기능을 실행합니다. */
 @Component
-class MockFixtureJobCleanup(private val jobs: JobSchedulerService) {
+class MockFixtureJobCleanup(
+    private val jobs: JobSchedulerService,
+) {
     private val log = logger()
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)

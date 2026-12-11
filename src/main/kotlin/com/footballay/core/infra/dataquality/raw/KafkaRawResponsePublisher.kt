@@ -60,7 +60,11 @@ class KafkaRawResponsePublisher(
         }
     }
 
-    private fun createKey(event: RawResponseCollectedEvent): String = "${event.provider.name}:${event.endpointKey}:${parameterKey(event)}"
+    private fun createKey(event: RawResponseCollectedEvent): String =
+        "${event.provider.name}:${event.endpointKey}:${parameterKey(event)}"
 
-    private fun parameterKey(event: RawResponseCollectedEvent): String = event.parameters.joinToString("&") { "${it.name}=${it.value}" }
+    private fun parameterKey(event: RawResponseCollectedEvent): String =
+        event.parameters.joinToString("&") {
+            "${it.name}=${it.value}"
+        }
 }

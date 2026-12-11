@@ -11,10 +11,11 @@ class AdminMatchCollectQueryModelMapper {
 
     fun toStateModel(state: FixtureMatchCollectState): AdminMatchCollectStateModel {
         val fixture = state.fixture
-        val season = fixture.leagueSeason ?: run {
-            log.error("FixtureCore has no league season - fixtureUid={}", fixture.uid)
-            error("FixtureCore has no league season: ${fixture.uid}")
-        }
+        val season =
+            fixture.leagueSeason ?: run {
+                log.error("FixtureCore has no league season - fixtureUid={}", fixture.uid)
+                error("FixtureCore has no league season: ${fixture.uid}")
+            }
         val league = season.league
         return AdminMatchCollectStateModel(
             fixtureUid = fixture.uid,

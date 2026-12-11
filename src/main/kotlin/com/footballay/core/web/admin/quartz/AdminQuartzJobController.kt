@@ -45,14 +45,15 @@ class AdminQuartzJobController(
     private fun toResponse(jobKey: JobKey): AdminQuartzJobResponse {
         val jobDetail = scheduler.getJobDetail(jobKey)
         val triggers = scheduler.getTriggersOfJob(jobKey)
-        val parsedIdentity = MatchJobKeyFactory.parseJobKey(jobKey)?.let {
-            AdminQuartzMatchJobIdentityResponse(
-                owner = it.owner.name,
-                phase = it.phase.name,
-                leagueUid = it.leagueUid,
-                fixtureUid = it.fixtureUid,
-            )
-        }
+        val parsedIdentity =
+            MatchJobKeyFactory.parseJobKey(jobKey)?.let {
+                AdminQuartzMatchJobIdentityResponse(
+                    owner = it.owner.name,
+                    phase = it.phase.name,
+                    leagueUid = it.leagueUid,
+                    fixtureUid = it.fixtureUid,
+                )
+            }
 
         return AdminQuartzJobResponse(
             jobName = jobKey.name,

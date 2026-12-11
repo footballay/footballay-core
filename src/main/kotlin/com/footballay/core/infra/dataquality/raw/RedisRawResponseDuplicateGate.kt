@@ -41,7 +41,8 @@ class RedisRawResponseDuplicateGate(
         }
     }
 
-    private fun createKey(command: RawResponseDuplicateCheckCommand): String = "$KEY_PREFIX:${command.provider.name}:${command.endpointKey}:${parameterKey(command.parameters)}"
+    private fun createKey(command: RawResponseDuplicateCheckCommand): String =
+        "$KEY_PREFIX:${command.provider.name}:${command.endpointKey}:${parameterKey(command.parameters)}"
 
     private fun parameterKey(parameters: List<RawResponseParameter>): String {
         require(parameters.isNotEmpty()) {

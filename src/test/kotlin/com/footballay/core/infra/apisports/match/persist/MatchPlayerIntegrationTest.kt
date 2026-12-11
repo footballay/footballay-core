@@ -1,9 +1,9 @@
 package com.footballay.core.infra.apisports.match.persist
 
-import com.footballay.core.infra.apisports.match.plan.context.MatchPlayerContext
-import com.footballay.core.infra.apisports.match.plan.dto.MatchPlayerDto
 import com.footballay.core.infra.apisports.match.persist.player.collector.MatchPlayerDtoCollector
 import com.footballay.core.infra.apisports.match.persist.player.planner.MatchPlayerChangePlanner
+import com.footballay.core.infra.apisports.match.plan.context.MatchPlayerContext
+import com.footballay.core.infra.apisports.match.plan.dto.MatchPlayerDto
 import com.footballay.core.infra.persistence.apisports.entity.PlayerApiSports
 import com.footballay.core.infra.persistence.apisports.entity.live.ApiSportsMatchPlayer
 import com.footballay.core.infra.util.UidGenerator
@@ -69,7 +69,7 @@ class MatchPlayerIntegrationTest {
         assertThat(changeSet.totalCount).isEqualTo(8)
 
         // 생성될 선수들 확인
-        val createdNames = changeSet.toCreate.map { it.name }
+        val createdNames = changeSet.toCreate.map { it.entity }.map { it.name }
         assertThat(createdNames).containsExactlyInAnyOrder(
             "Home Player 2",
             "Away Player 1",
@@ -80,7 +80,7 @@ class MatchPlayerIntegrationTest {
         )
 
         // 업데이트될 선수 확인
-        val updatedPlayer = changeSet.toRetain.first()
+        val updatedPlayer = changeSet.toRetain.map { it.entity }.first()
         assertThat(updatedPlayer.name).isEqualTo("Home Player 1")
         assertThat(updatedPlayer.number).isEqualTo(10) // 새로운 번호로 업데이트
 
@@ -89,7 +89,7 @@ class MatchPlayerIntegrationTest {
         assertThat(deletedPlayer.name).isEqualTo("Old Removed Player")
 
         // UID 생성 확인
-        assertThat(changeSet.toCreate.all { it.matchPlayerUid.startsWith("test-uid-") }).isTrue()
+        assertThat(changeSet.toCreate.map { it.entity }.all { it.matchPlayerUid.startsWith("test-uid-") }).isTrue()
     }
 
     @Test
@@ -133,7 +133,7 @@ class MatchPlayerIntegrationTest {
         assertThat(changeSet.deleteCount).isEqualTo(1) // Orphaned Player
 
         // 업데이트 내용 상세 확인
-        val updatedPlayer = changeSet.toRetain.first()
+        val updatedPlayer = changeSet.toRetain.map { it.entity }.first()
         assertThat(updatedPlayer.name).isEqualTo("Updated Player")
         assertThat(updatedPlayer.number).isEqualTo(10)
         assertThat(updatedPlayer.position).isEqualTo("Forward")

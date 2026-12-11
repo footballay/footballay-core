@@ -2,6 +2,7 @@ package com.footballay.core.web.admin.core.controller
 
 import com.footballay.core.common.result.toResponseEntity
 import com.footballay.core.domain.matchcollect.MatchCollectStatus
+import com.footballay.core.web.admin.core.dto.AdminMatchCollectExecutionResponse
 import com.footballay.core.web.admin.core.dto.MatchCollectLeagueStatePageResponse
 import com.footballay.core.web.admin.core.dto.MatchCollectStatePageResponse
 import com.footballay.core.web.admin.core.dto.MatchCollectUpdateRequest
@@ -89,7 +90,14 @@ class AdminMatchCollectController(
         ApiResponse(
             responseCode = "200",
             description = "단건 MatchCollect 실행 결과. resultType 이 SKIPPED 또는 FAILED 일 수 있습니다.",
-            content = [Content(schema = Schema(implementation = com.footballay.core.web.admin.core.dto.AdminMatchCollectExecutionResponse::class))],
+            content = [
+                Content(
+                    schema =
+                        Schema(
+                            implementation = AdminMatchCollectExecutionResponse::class,
+                        ),
+                ),
+            ],
         ),
         ApiResponse(responseCode = "404", description = "FixtureCore 를 찾을 수 없음"),
     )

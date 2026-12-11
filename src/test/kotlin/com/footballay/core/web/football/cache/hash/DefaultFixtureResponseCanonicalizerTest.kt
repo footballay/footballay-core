@@ -135,7 +135,11 @@ class DefaultFixtureResponseCanonicalizerTest {
 
     @Test
     fun `canonicalize events - 같은 식별자에서 player name으로 deterministic 하게 정렬된다`() {
-        val first = FixtureEventsResponse("fixture-2", listOf(event(2, "Goal", playerName = "Park"), event(2, "Goal", playerName = "Kim")))
+        val first =
+            FixtureEventsResponse(
+                "fixture-2",
+                listOf(event(2, "Goal", playerName = "Park"), event(2, "Goal", playerName = "Kim")),
+            )
         val second = FixtureEventsResponse("fixture-2", first.events.reversed())
 
         val firstCanonical = canonicalizer.canonicalize(first)
@@ -239,13 +243,21 @@ class DefaultFixtureResponseCanonicalizerTest {
                             startLineup(
                                 teamUid = "home-team",
                                 players = listOf(lineupPlayer("mp-3"), lineupPlayer("mp-1"), lineupPlayer("mp-2")),
-                                substitutes = listOf(lineupPlayer("sub-2", substitute = true), lineupPlayer("sub-1", substitute = true)),
+                                substitutes =
+                                    listOf(
+                                        lineupPlayer("sub-2", substitute = true),
+                                        lineupPlayer("sub-1", substitute = true),
+                                    ),
                             ),
                         away =
                             startLineup(
                                 teamUid = "away-team",
                                 players = listOf(lineupPlayer("amp-2"), lineupPlayer("amp-1")),
-                                substitutes = listOf(lineupPlayer("asub-2", substitute = true), lineupPlayer("asub-1", substitute = true)),
+                                substitutes =
+                                    listOf(
+                                        lineupPlayer("asub-2", substitute = true),
+                                        lineupPlayer("asub-1", substitute = true),
+                                    ),
                             ),
                     ),
             )
@@ -267,7 +279,11 @@ class DefaultFixtureResponseCanonicalizerTest {
                             startLineup(
                                 teamUid = "home-team",
                                 players = listOf(lineupPlayer("mp-3"), lineupPlayer("mp-1"), lineupPlayer("mp-2")),
-                                substitutes = listOf(lineupPlayer("sub-2", substitute = true), lineupPlayer("sub-1", substitute = true)),
+                                substitutes =
+                                    listOf(
+                                        lineupPlayer("sub-2", substitute = true),
+                                        lineupPlayer("sub-1", substitute = true),
+                                    ),
                             ),
                         away =
                             startLineup(
@@ -291,7 +307,11 @@ class DefaultFixtureResponseCanonicalizerTest {
                             startLineup(
                                 teamUid = "home-team",
                                 players = listOf(lineupPlayer("mp-2"), lineupPlayer("mp-3"), lineupPlayer("mp-1")),
-                                substitutes = listOf(lineupPlayer("sub-1", substitute = true), lineupPlayer("sub-2", substitute = true)),
+                                substitutes =
+                                    listOf(
+                                        lineupPlayer("sub-1", substitute = true),
+                                        lineupPlayer("sub-2", substitute = true),
+                                    ),
                             ),
                         away =
                             startLineup(
@@ -416,7 +436,11 @@ class DefaultFixtureResponseCanonicalizerTest {
 
         val canonical = canonicalizer.canonicalize(response)
 
-        assertThat(canonical.home!!.playerStatistics.map { it.player.matchPlayerUid }).containsExactly("mp-1", "mp-2", "mp-3")
+        assertThat(
+            canonical.home!!.playerStatistics.map {
+                it.player.matchPlayerUid
+            },
+        ).containsExactly("mp-1", "mp-2", "mp-3")
         assertThat(
             canonical.home!!
                 .teamStatistics.xg
@@ -429,7 +453,11 @@ class DefaultFixtureResponseCanonicalizerTest {
                 .teamStatistics.xg
                 .map { "${it.elapsed}:${it.xg}" },
         ).containsExactly("30:0.50", "50:0.20", "50:0.80")
-        assertThat(response.home!!.playerStatistics.map { it.player.matchPlayerUid }).containsExactly("mp-3", "mp-1", "mp-2")
+        assertThat(
+            response.home!!.playerStatistics.map {
+                it.player.matchPlayerUid
+            },
+        ).containsExactly("mp-3", "mp-1", "mp-2")
         assertThat(
             response.home!!
                 .teamStatistics.xg
@@ -658,8 +686,21 @@ class DefaultFixtureResponseCanonicalizerTest {
         sequence = sequence,
         elapsed = sequence * 10,
         extraTime = null,
-        team = FixtureEventsResponse.TeamInfo(teamUid = "team-$sequence", name = "Team $sequence", shortName = null, playerColor = null),
-        player = FixtureEventsResponse.PlayerInfo(matchPlayerUid = "mp-$playerSuffix", playerUid = "player-$playerSuffix", name = playerName, shortName = null, number = sequence),
+        team =
+            FixtureEventsResponse.TeamInfo(
+                teamUid = "team-$sequence",
+                name = "Team $sequence",
+                shortName = null,
+                playerColor = null,
+            ),
+        player =
+            FixtureEventsResponse.PlayerInfo(
+                matchPlayerUid = "mp-$playerSuffix",
+                playerUid = "player-$playerSuffix",
+                name = playerName,
+                shortName = null,
+                number = sequence,
+            ),
         assist = null,
         type = type,
         detail = "$type detail",
@@ -832,5 +873,4 @@ class DefaultFixtureResponseCanonicalizerTest {
         elapsed = elapsed,
         xg = value,
     )
-
 }

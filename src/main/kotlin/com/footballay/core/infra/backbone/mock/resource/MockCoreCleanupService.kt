@@ -9,9 +9,12 @@ import com.footballay.core.infra.persistence.core.entity.LeagueCore
 import com.footballay.core.infra.persistence.core.entity.TeamCore
 import com.footballay.core.infra.persistence.core.repository.FixtureCoreRepository
 import com.footballay.core.infra.persistence.core.repository.FixtureMatchCollectStateRepository
+import com.footballay.core.infra.persistence.core.repository.LeagueCoreLocalizationRepository
 import com.footballay.core.infra.persistence.core.repository.LeagueCoreRepository
 import com.footballay.core.infra.persistence.core.repository.LeagueSeasonCoreRepository
+import com.footballay.core.infra.persistence.core.repository.TeamCoreLocalizationRepository
 import com.footballay.core.infra.persistence.core.repository.TeamCoreRepository
+import com.footballay.core.localization.SupportedLocale
 import com.footballay.core.logger
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
@@ -33,6 +36,8 @@ class MockCoreCleanupService(
     private val states: FixtureMatchCollectStateRepository,
     private val leagues: LeagueCoreRepository,
     private val seasons: LeagueSeasonCoreRepository,
+    private val leagueLocalizations: LeagueCoreLocalizationRepository,
+    private val teamLocalizations: TeamCoreLocalizationRepository,
     private val events: ApplicationEventPublisher,
 ) {
     private val log = logger()
@@ -50,17 +55,26 @@ class MockCoreCleanupService(
     fun deleteLeagueCoreIfMockOnly(league: LeagueCore) {
         if (leagueApiSportsRepository.existsByLeagueCore_Id(requireNotNull(league.id))) return
         if (providerSeasonRepository.existsByLeagueSeasonCore_League_Id(requireNotNull(league.id))) {
-            log.error("Mock league cleanup integrity error: provider season without provider league - leagueUid={}", league.uid)
+            log.error(
+                "Mock league cleanup integrity error: provider season without provider league - leagueUid={}",
+                league.uid,
+            )
             error("Provider season linked without provider league: ${league.uid}")
         }
         seasons.deleteAll(seasons.findAllByLeague(league))
         seasons.flush()
+        leagueLocalizations.deleteAll(
+            leagueLocalizations.findAllByCoreUidInAndLocaleIn(listOf(league.uid), SupportedLocale.entries),
+        )
         leagues.delete(league)
     }
 
     @Transactional
     fun deleteTeamCoreIfMockOnly(team: TeamCore) {
         if (!teamApiSportsRepository.existsByTeamCore_Id(requireNotNull(team.id))) {
+            teamLocalizations.deleteAll(
+                teamLocalizations.findAllByCoreUidInAndLocaleIn(listOf(team.uid), SupportedLocale.entries),
+            )
             teamCoreRepository.delete(team)
         }
     }

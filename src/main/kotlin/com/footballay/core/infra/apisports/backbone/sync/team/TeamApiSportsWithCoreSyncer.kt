@@ -439,5 +439,6 @@ class TeamApiSportsWithCoreSyncer(
      * @param allTeamApiSports 모든 TeamApiSports 엔티티 맵
      * @return 저장된 TeamApiSports 엔티티 목록
      */
-    private fun saveAllTeamApiSports(allTeamApiSports: Map<Long, TeamApiSports>): List<TeamApiSports> = teamApiRepository.saveAll(allTeamApiSports.values)
+    private fun saveAllTeamApiSports(allTeamApiSports: Map<Long, TeamApiSports>): List<TeamApiSports> =
+        teamApiRepository.saveAll(allTeamApiSports.values)
 }

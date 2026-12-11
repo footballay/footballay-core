@@ -27,7 +27,8 @@ class AdminAiLocalizationController(
     @PostMapping("/ai-export")
     fun exportForAi(
         @RequestBody @Valid request: AiLocalizationExportRequest,
-    ): ResponseEntity<AiLocalizationExportResponse> = adminAiLocalizationWebService.exportForAi(request).toResponseEntity()
+    ): ResponseEntity<AiLocalizationExportResponse> =
+        adminAiLocalizationWebService.exportForAi(request).toResponseEntity()
 
     @PostMapping("/ai-import")
     fun importForAi(
@@ -39,7 +40,9 @@ class AdminAiLocalizationController(
             if (result.isSuccess) {
                 val response = adminAiLocalizationWebService.applyAiImport(requireNotNull(result.value))
                 ResponseEntity.ok(response)
-            } else ResponseEntity.badRequest().body(requireNotNull(result.failure))
+            } else {
+                ResponseEntity.badRequest().body(requireNotNull(result.failure))
+            }
         } catch (_: JsonProcessingException) {
             malformedJsonResponse()
         }

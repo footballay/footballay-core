@@ -45,9 +45,13 @@ class TeamPlayerCoreSyncServiceImpl(
         // 삭제 범위는 TeamPlayerCoreSyncService KDoc의 "Provider 위계와 소속 삭제 규약"을 따른다 (현재: primary 기준).
         if (mode == TeamMembershipSyncMode.REPLACE) {
             teamPlayerCoreRepository.deleteAll(plan.absent.map { existingByPlayerId.getValue(it) })
-            log.info("Removed ${plan.absent.size} players from team: teamId=$teamId, mode=$mode, playerIds=${plan.absent}")
+            log.info(
+                "Removed ${plan.absent.size} players from team: teamId=$teamId, mode=$mode, playerIds=${plan.absent}",
+            )
         } else {
-            log.debug("Kept ${plan.absent.size} members absent from list: teamId=$teamId, mode=$mode, playerIds=${plan.absent}")
+            log.debug(
+                "Kept ${plan.absent.size} members absent from list: teamId=$teamId, mode=$mode, playerIds=${plan.absent}",
+            )
         }
     }
 

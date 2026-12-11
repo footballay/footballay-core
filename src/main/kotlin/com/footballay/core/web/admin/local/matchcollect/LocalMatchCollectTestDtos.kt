@@ -62,7 +62,11 @@ data class LocalMatchCollectLeagueSnapshot(
     val name: String,
     @field:Schema(description = "league available 여부", example = "true")
     val available: Boolean,
-    @field:Schema(description = "league MatchCollect 정책", allowableValues = ["NONE", "FINISHED", "LIVE"], example = "LIVE")
+    @field:Schema(
+        description = "league MatchCollect 정책",
+        allowableValues = ["NONE", "FINISHED", "LIVE"],
+        example = "LIVE",
+    )
     val matchCollect: MatchCollect,
 )
 
@@ -144,7 +148,11 @@ data class LocalMatchCollectExecutionResponse(
     val resultType: String,
     @field:Schema(description = "FixtureCore UID", example = "fixture_core_abcd1234")
     val fixtureUid: String,
-    @field:Schema(description = "실행 후 MatchCollect status. COLLECTED 가 아닌 경우 null", example = "EARLY_SYNCED", nullable = true)
+    @field:Schema(
+        description = "실행 후 MatchCollect status. COLLECTED 가 아닌 경우 null",
+        example = "EARLY_SYNCED",
+        nullable = true,
+    )
     val status: MatchCollectStatus?,
     @field:Schema(description = "수집 시각. COLLECTED 가 아닌 경우 null", example = "2026-06-26T03:00:00Z", nullable = true)
     val collectedAt: Instant?,
@@ -158,7 +166,11 @@ data class LocalMatchCollectExecutionResponse(
 
 @Schema(description = "Local MatchCollect provider sync 결과")
 data class LocalMatchDataSyncResultResponse(
-    @field:Schema(description = "provider sync 결과 타입", allowableValues = ["PRE_MATCH", "LIVE", "POST_MATCH", "NOT_PLAYED", "ERROR"], example = "POST_MATCH")
+    @field:Schema(
+        description = "provider sync 결과 타입",
+        allowableValues = ["PRE_MATCH", "LIVE", "POST_MATCH", "NOT_PLAYED", "ERROR"],
+        example = "POST_MATCH",
+    )
     val resultType: String,
     @field:Schema(description = "provider 응답 기준 kickoff time", nullable = true)
     val kickoffTime: Instant?,

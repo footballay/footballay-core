@@ -102,5 +102,6 @@ class DataQualityStorageConfig {
             StaticCredentialsProvider.create(AwsBasicCredentials.create(storage.accessKey, storage.secretKey))
         }
 
-    private fun s3Configuration(storage: DataQualityProperties.Storage): S3Configuration = S3Configuration.builder().pathStyleAccessEnabled(storage.pathStyleAccessEnabled).build()
+    private fun s3Configuration(storage: DataQualityProperties.Storage): S3Configuration =
+        S3Configuration.builder().pathStyleAccessEnabled(storage.pathStyleAccessEnabled).build()
 }

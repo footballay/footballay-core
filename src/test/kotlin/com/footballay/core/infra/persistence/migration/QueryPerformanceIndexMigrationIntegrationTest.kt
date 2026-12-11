@@ -17,16 +17,18 @@ class QueryPerformanceIndexMigrationIntegrationTest {
     @DisplayName("V16은 기존 데이터를 보존하면서 검증된 인덱스 3개를 한 번에 추가한다")
     fun upgradesExistingSchemaWithValidQueryIndexes() {
         fun flyway(target: String? = null): Flyway {
-            val configuration = Flyway.configure()
-                .dataSource(postgres.jdbcUrl, postgres.username, postgres.password)
-                .locations("classpath:db/migration")
+            val configuration =
+                Flyway.configure()
+                    .dataSource(postgres.jdbcUrl, postgres.username, postgres.password)
+                    .locations("classpath:db/migration")
             if (target != null) configuration.target(target)
             return configuration.load()
         }
         flyway("15").migrate()
         DriverManager.getConnection(postgres.jdbcUrl, postgres.username, postgres.password).use { connection ->
             connection.createStatement().use { statement ->
-                statement.execute("""
+                statement.execute(
+                    """
                     INSERT INTO league_core(uid, name, available, auto_generated, match_collect)
                     VALUES ('index-league', 'League', true, false, 'NONE');
                     INSERT INTO league_season_core(league_core_id, season_year, current, auto_generated)
@@ -37,22 +39,28 @@ class QueryPerformanceIndexMigrationIntegrationTest {
                     VALUES (1, false, false);
                     INSERT INTO apisports_match_player(match_player_uid, name, position, substitute)
                     VALUES ('index-player', 'Player', 'M', false);
-                """.trimIndent())
+                    """.trimIndent(),
+                )
             }
             val migration = flyway("16")
             assertThat(migration.migrate().migrationsExecuted).isEqualTo(1)
             migration.validate()
-            val expected = mapOf(
-                "idx_apisports_match_player_match_team" to "ON public.apisports_match_player USING btree (match_team_id)",
-                "idx_fixture_api_sports_season" to "ON public.fixture_api_sports USING btree (season_id)",
-                "idx_fixture_core_kickoff_id" to "ON public.fixture_core USING btree (kickoff DESC NULLS LAST, id DESC)",
-            )
+            val expected =
+                mapOf(
+                    "idx_apisports_match_player_match_team" to
+                        "ON public.apisports_match_player USING btree (match_team_id)",
+                    "idx_fixture_api_sports_season" to "ON public.fixture_api_sports USING btree (season_id)",
+                    "idx_fixture_core_kickoff_id" to
+                        "ON public.fixture_core USING btree (kickoff DESC NULLS LAST, id DESC)",
+                )
             connection.createStatement().use { statement ->
-                statement.executeQuery("""
+                statement.executeQuery(
+                    """
                     SELECT c.relname, pg_get_indexdef(i.indexrelid), i.indisvalid AND i.indisready
                     FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid
                     WHERE c.relname IN ('idx_apisports_match_player_match_team', 'idx_fixture_api_sports_season', 'idx_fixture_core_kickoff_id')
-                """.trimIndent()).use { result ->
+                    """.trimIndent(),
+                ).use { result ->
                     val actual = mutableSetOf<String>()
                     while (result.next()) {
                         actual += result.getString(1)
@@ -75,9 +83,10 @@ class QueryPerformanceIndexMigrationIntegrationTest {
     private companion object {
         @Container
         @JvmStatic
-        val postgres = PostgreSQLContainer(DockerImageName.parse("postgres:16-alpine"))
-            .withDatabaseName("footballay_query_index_test")
-            .withUsername("test")
-            .withPassword("test")
+        val postgres =
+            PostgreSQLContainer(DockerImageName.parse("postgres:16-alpine"))
+                .withDatabaseName("footballay_query_index_test")
+                .withUsername("test")
+                .withPassword("test")
     }
 }

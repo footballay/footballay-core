@@ -29,7 +29,9 @@ import java.time.Instant
 @Transactional
 class FixtureProviderInverseRemovalTest {
     @Autowired private lateinit var em: EntityManager
+
     @Autowired private lateinit var repository: FixtureCoreRepository
+
     @Autowired private lateinit var inspector: SqlCaptureStatementInspector
 
     @Test
@@ -43,8 +45,16 @@ class FixtureProviderInverseRemovalTest {
     fun singleReadReturnsManagedCoreWithOptionalProvider(withProvider: Boolean) {
         val league = LeagueCore(uid = "single-league", name = "League").also(em::persist)
         val season = LeagueSeasonCore(league = league, seasonYear = 2026).also(em::persist)
-        val fixture = FixtureCore(uid = "single", leagueSeason = season, kickoff = null,
-            statusText = "NS", statusCode = FixtureStatusCode.NS, homeTeam = null, awayTeam = null).also(em::persist)
+        val fixture =
+            FixtureCore(
+                uid = "single",
+                leagueSeason = season,
+                kickoff = null,
+                statusText = "NS",
+                statusCode = FixtureStatusCode.NS,
+                homeTeam = null,
+                awayTeam = null,
+            ).also(em::persist)
         if (withProvider) em.persist(FixtureApiSports(apiId = 100L, core = fixture, season = null))
         em.flush()
         em.clear()
@@ -73,13 +83,21 @@ class FixtureProviderInverseRemovalTest {
         val from = Instant.parse("2026-08-01T00:00:00Z")
         val league = LeagueCore(uid = "inverse-league", name = "League").also(em::persist)
         val season = LeagueSeasonCore(league = league, seasonYear = 2026).also(em::persist)
-        val fixtures = (1..size).map { index ->
-            val fixture = FixtureCore(uid = "inverse-$index", leagueSeason = season,
-                kickoff = from.plusSeconds(index.toLong()), statusCode = FixtureStatusCode.NS,
-                statusText = "Not Started", homeTeam = null, awayTeam = null).also(em::persist)
-            if (index % 2 == 0) em.persist(FixtureApiSports(apiId = index.toLong(), core = fixture, season = null))
-            fixture
-        }
+        val fixtures =
+            (1..size).map { index ->
+                val fixture =
+                    FixtureCore(
+                        uid = "inverse-$index",
+                        leagueSeason = season,
+                        kickoff = from.plusSeconds(index.toLong()),
+                        statusCode = FixtureStatusCode.NS,
+                        statusText = "Not Started",
+                        homeTeam = null,
+                        awayTeam = null,
+                    ).also(em::persist)
+                if (index % 2 == 0) em.persist(FixtureApiSports(apiId = index.toLong(), core = fixture, season = null))
+                fixture
+            }
         em.flush()
         em.clear()
         inspector.clear()
@@ -98,11 +116,16 @@ class FixtureProviderInverseRemovalTest {
         assertThat(inspector.captured()).noneMatch { Regex("\\bfrom\\s+fixture_api_sports\\b").containsMatchIn(it) }
     }
 
-    private fun record(name: String, result: List<String>) {
+    private fun record(
+        name: String,
+        result: List<String>,
+    ) {
         val directory = Path.of("build", "fixture-provider-inverse")
         Files.createDirectories(directory)
         val sql = inspector.captured()
-        Files.writeString(directory.resolve("$name.txt"),
-            "sqlCount=${sql.size}\nresult=${result.joinToString()}\n\n" + sql.joinToString(";\n\n"))
+        Files.writeString(
+            directory.resolve("$name.txt"),
+            "sqlCount=${sql.size}\nresult=${result.joinToString()}\n\n" + sql.joinToString(";\n\n"),
+        )
     }
 }

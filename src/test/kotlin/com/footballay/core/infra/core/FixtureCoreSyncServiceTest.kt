@@ -1,15 +1,16 @@
 package com.footballay.core.infra.core
 
+import com.footballay.core.domain.fixture.FixtureStatusCode
 import com.footballay.core.infra.core.dto.FixtureCoreCreateDto
 import com.footballay.core.infra.core.dto.FixtureCoreUpdateDto
 import com.footballay.core.infra.persistence.core.entity.FixtureCore
-import com.footballay.core.domain.fixture.FixtureStatusCode
 import com.footballay.core.infra.persistence.core.entity.LeagueCore
 import com.footballay.core.infra.persistence.core.entity.LeagueSeasonCore
 import com.footballay.core.infra.persistence.core.entity.TeamCore
 import com.footballay.core.infra.persistence.core.repository.FixtureCoreRepository
 import com.footballay.core.infra.util.UidGenerator
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.InjectMocks
@@ -22,7 +23,6 @@ import java.time.temporal.ChronoUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
-import org.junit.jupiter.api.DisplayName
 
 @ExtendWith(MockitoExtension::class)
 class FixtureCoreSyncServiceTest {
@@ -53,16 +53,34 @@ class FixtureCoreSyncServiceTest {
         assertEquals(leagueCore, fixture.leagueSeason.league)
     }
 
-    private fun fixtureForValidation(uid: String, season: LeagueSeasonCore) = FixtureCore(
-        uid = uid, kickoff = null, statusText = "Original", statusCode = FixtureStatusCode.NS,
-        leagueSeason = season, homeTeam = null, awayTeam = null,
+    private fun fixtureForValidation(
+        uid: String,
+        season: LeagueSeasonCore,
+    ) = FixtureCore(
+        uid = uid,
+        kickoff = null,
+        statusText = "Original",
+        statusCode = FixtureStatusCode.NS,
+        leagueSeason = season,
+        homeTeam = null,
+        awayTeam = null,
     )
 
-    private fun updateForValidation(season: LeagueSeasonCore) = FixtureCoreUpdateDto(
-        kickoff = null, status = "Updated", statusShort = FixtureStatusCode.NS, elapsedMin = null,
-        leagueSeason = season, homeTeam = null, awayTeam = null, goalsHome = null, goalsAway = null,
-        finished = false, available = null,
-    )
+    private fun updateForValidation(season: LeagueSeasonCore) =
+        FixtureCoreUpdateDto(
+            kickoff = null,
+            status = "Updated",
+            statusShort = FixtureStatusCode.NS,
+            elapsedMin = null,
+            leagueSeason = season,
+            homeTeam = null,
+            awayTeam = null,
+            goalsHome = null,
+            goalsAway = null,
+            finished = false,
+            available = null,
+        )
+
     @Mock
     private lateinit var fixtureCoreRepository: FixtureCoreRepository
 

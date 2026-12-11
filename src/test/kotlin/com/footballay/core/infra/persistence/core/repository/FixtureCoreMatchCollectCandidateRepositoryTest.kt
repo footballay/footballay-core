@@ -93,7 +93,12 @@ class FixtureCoreMatchCollectCandidateRepositoryTest {
     fun `terminal 상태는 페이지 적용 전에 제외한다`() {
         val from = Instant.parse("2026-06-15T00:00:00Z")
         val to = Instant.parse("2026-06-15T10:00:00Z")
-        state("terminal-first", kickoff = from.plusSeconds(1), lastCollectedAt = null, status = MatchCollectStatus.SUCCESS)
+        state(
+            "terminal-first",
+            kickoff = from.plusSeconds(1),
+            lastCollectedAt = null,
+            status = MatchCollectStatus.SUCCESS,
+        )
         val candidate = saveFixture("eligible-second", kickoff = from.plusSeconds(2))
         em.flush()
         em.clear()

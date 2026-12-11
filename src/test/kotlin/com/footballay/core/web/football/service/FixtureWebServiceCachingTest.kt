@@ -2,9 +2,10 @@ package com.footballay.core.web.football.service
 
 import com.footballay.core.common.result.DomainFail
 import com.footballay.core.common.result.DomainResult
-import com.footballay.core.domain.model.match.FixtureLiveStatusModel
 import com.footballay.core.domain.model.match.FixtureEventsModel
+import com.footballay.core.domain.model.match.FixtureLiveStatusModel
 import com.footballay.core.infra.query.MatchDataQueryService
+import com.footballay.core.localization.SupportedLocale
 import com.footballay.core.web.football.cache.FixturePollingEndpoint
 import com.footballay.core.web.football.cache.FixtureWebCacheIdentity
 import com.footballay.core.web.football.cache.FixtureWebCacheManager
@@ -12,12 +13,11 @@ import com.footballay.core.web.football.cache.FixtureWebCacheSnapshot
 import com.footballay.core.web.football.cache.hash.FixtureHttpEtagHelper
 import com.footballay.core.web.football.cache.hash.FixtureResponseCacheDocument
 import com.footballay.core.web.football.cache.hash.FixtureResponseCacheDocumentFactory
-import com.footballay.core.web.football.dto.FixtureLiveStatusResponse
 import com.footballay.core.web.football.dto.FixtureEventsResponse
+import com.footballay.core.web.football.dto.FixtureLiveStatusResponse
+import com.footballay.core.web.football.localization.FootballResponseLocalizationService
 import com.footballay.core.web.football.localization.LocalizedFixtureEventsModel
 import com.footballay.core.web.football.mapper.MatchDataMapper
-import com.footballay.core.localization.SupportedLocale
-import com.footballay.core.web.football.localization.FootballResponseLocalizationService
 import io.mockk.Runs
 import io.mockk.every
 import io.mockk.just
@@ -95,7 +95,9 @@ class FixtureWebServiceCachingTest {
             )
         val document =
             FixtureResponseCacheDocument(
-                snapshotJson = """{"fixtureUid":"fixture-1","liveStatus":{"elapsed":17,"shortStatus":"1H","longStatus":"First Half","score":{"home":1,"away":0}}}""",
+                snapshotJson =
+                    """{"fixtureUid":"fixture-1",
+                    "liveStatus":{"elapsed":17,"shortStatus":"1H","longStatus":"First Half","score":{"home":1,"away":0}}}""",
                 etagHash = "etag-2",
             )
 
@@ -138,7 +140,9 @@ class FixtureWebServiceCachingTest {
             )
         val document =
             FixtureResponseCacheDocument(
-                snapshotJson = """{"fixtureUid":"fixture-1","liveStatus":{"elapsed":18,"shortStatus":"2H","longStatus":"Second Half","score":{"home":2,"away":1}}}""",
+                snapshotJson =
+                    """{"fixtureUid":"fixture-1",
+                    "liveStatus":{"elapsed":18,"shortStatus":"2H","longStatus":"Second Half","score":{"home":2,"away":1}}}""",
                 etagHash = "etag-fresh",
             )
 
@@ -199,7 +203,8 @@ class FixtureWebServiceCachingTest {
         val koIdentity = FixtureWebCacheIdentity("fixture-1", FixturePollingEndpoint.EVENTS, SupportedLocale.KO)
         every { cacheManager.findEtagHash(enIdentity) } returns "etag-en"
         every { httpEtagHelper.matchesIfNoneMatch("""W/"etag-ko""", "etag-en") } returns false
-        every { cacheManager.findSnapshot(enIdentity) } returns FixtureWebCacheSnapshot("{\"fixtureUid\":\"fixture-1\"}", "etag-en")
+        every { cacheManager.findSnapshot(enIdentity) } returns
+            FixtureWebCacheSnapshot("{\"fixtureUid\":\"fixture-1\"}", "etag-en")
 
         val result = service.getFixtureEvents("fixture-1", """W/"etag-ko""", locale = SupportedLocale.EN)
 
@@ -254,7 +259,13 @@ class FixtureWebServiceCachingTest {
         every { cacheDocumentFactory.create(response) } returns document
         every { cacheManager.save(identity, document) } just Runs
 
-        val result = service.getFixtureEvents("fixture-1", """W/"etag-old""", bypassCacheRead = true, locale = SupportedLocale.KO)
+        val result =
+            service.getFixtureEvents(
+                "fixture-1",
+                """W/"etag-old""",
+                bypassCacheRead = true,
+                locale = SupportedLocale.KO,
+            )
 
         assertThat(result).isEqualTo(FixtureWebResult.Ok(document.snapshotJson, document.etagHash))
         verify(exactly = 0) { cacheManager.findEtagHash(any()) }

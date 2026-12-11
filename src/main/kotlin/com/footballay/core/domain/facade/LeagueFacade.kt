@@ -81,7 +81,9 @@ class LeagueFacade(
             if (leagueCoreRepository.findByUid(leagueUid) == null) {
                 return DomainResult.Fail(DomainFail.NotFound("LeagueCore", leagueUid))
             }
-            return DomainResult.Success(leagueTeamCoreRepository.findTeamsByLeagueUid(leagueUid).map(mapper::toTeamModel))
+            return DomainResult.Success(
+                leagueTeamCoreRepository.findTeamsByLeagueUid(leagueUid).map(mapper::toTeamModel),
+            )
         } catch (ex: Exception) {
             return DomainResult.Fail(DomainFail.Unknown("Failed to fetch teams for league: ${ex.message}"))
         }
@@ -93,7 +95,9 @@ class LeagueFacade(
             if (teamCoreRepository.findByUid(teamUid) == null) {
                 return DomainResult.Fail(DomainFail.NotFound("TeamCore", teamUid))
             }
-            return DomainResult.Success(teamPlayerCoreRepository.findPlayersByTeamUid(teamUid).map(mapper::toPlayerModel))
+            return DomainResult.Success(
+                teamPlayerCoreRepository.findPlayersByTeamUid(teamUid).map(mapper::toPlayerModel),
+            )
         } catch (ex: Exception) {
             return DomainResult.Fail(DomainFail.Unknown("Failed to fetch players for team: ${ex.message}"))
         }

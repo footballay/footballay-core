@@ -30,5 +30,6 @@ open class VenueApiSports(
         }
     }
 
-    override fun toString(): String = "VenueApiSports(id=$id, apiId=$apiId, name=$name, address=$address, city=$city, capacity=$capacity, surface=$surface, image=$image)"
+    override fun toString(): String =
+        "VenueApiSports(id=$id, apiId=$apiId, name=$name, address=$address, city=$city, capacity=$capacity, surface=$surface, image=$image)"
 }

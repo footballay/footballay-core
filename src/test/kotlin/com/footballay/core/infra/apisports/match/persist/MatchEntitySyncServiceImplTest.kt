@@ -1,16 +1,6 @@
 package com.footballay.core.infra.apisports.match.persist
 
 import com.footballay.core.infra.apisports.match.MatchEntityPersistManagerImpl
-import com.footballay.core.infra.apisports.match.plan.context.MatchEntityBundle
-import com.footballay.core.infra.apisports.match.plan.context.MatchPlayerContext
-import com.footballay.core.infra.apisports.match.plan.dto.FixtureApiSportsDto
-import com.footballay.core.infra.apisports.match.plan.dto.MatchLineupPlanDto
-import com.footballay.core.infra.apisports.match.plan.dto.MatchEventDto
-import com.footballay.core.infra.apisports.match.plan.dto.MatchEventPlanDto
-import com.footballay.core.infra.apisports.match.plan.dto.MatchPlayerDto
-import com.footballay.core.infra.apisports.match.plan.dto.MatchPlayerStatPlanDto
-import com.footballay.core.infra.apisports.match.plan.dto.MatchTeamStatPlanDto
-import com.footballay.core.infra.apisports.match.plan.loader.MatchDataLoader
 import com.footballay.core.infra.apisports.match.persist.base.BaseMatchEntityManager
 import com.footballay.core.infra.apisports.match.persist.base.BaseMatchSyncResult
 import com.footballay.core.infra.apisports.match.persist.event.manager.MatchEventManager
@@ -21,6 +11,16 @@ import com.footballay.core.infra.apisports.match.persist.playerstat.manager.Play
 import com.footballay.core.infra.apisports.match.persist.playerstat.result.PlayerStatsProcessResult
 import com.footballay.core.infra.apisports.match.persist.teamstat.manager.TeamStatsManager
 import com.footballay.core.infra.apisports.match.persist.teamstat.result.TeamStatsProcessResult
+import com.footballay.core.infra.apisports.match.plan.context.MatchEntityBundle
+import com.footballay.core.infra.apisports.match.plan.context.MatchPlayerContext
+import com.footballay.core.infra.apisports.match.plan.dto.FixtureApiSportsDto
+import com.footballay.core.infra.apisports.match.plan.dto.MatchEventDto
+import com.footballay.core.infra.apisports.match.plan.dto.MatchEventPlanDto
+import com.footballay.core.infra.apisports.match.plan.dto.MatchLineupPlanDto
+import com.footballay.core.infra.apisports.match.plan.dto.MatchPlayerDto
+import com.footballay.core.infra.apisports.match.plan.dto.MatchPlayerStatPlanDto
+import com.footballay.core.infra.apisports.match.plan.dto.MatchTeamStatPlanDto
+import com.footballay.core.infra.apisports.match.plan.loader.MatchDataLoader
 import com.footballay.core.infra.persistence.apisports.entity.FixtureApiSports
 import com.footballay.core.infra.persistence.apisports.entity.LeagueApiSportsSeason
 import com.footballay.core.infra.persistence.apisports.entity.live.ApiSportsMatchEvent
@@ -31,6 +31,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.mockito.kotlin.*
 
 class MatchEntitySyncServiceImplTest {
@@ -361,7 +362,7 @@ class MatchEntitySyncServiceImplTest {
     }
 
     @Test
-    @DisplayName("PlayerStats 처리 중 예외가 발생해도 전체 프로세스가 실패하지 않습니다")
+    @DisplayName("PlayerStats 처리 중 예외가 발생하면 그 예외를 그대로 던지고 이후 단계를 진행하지 않습니다")
     fun testPlayerStatsProcessingException() {
         // given
         val fixtureApiId = 12345L
@@ -411,24 +412,26 @@ class MatchEntitySyncServiceImplTest {
         )
 
         // PlayerStats 처리에서 예외 발생
-        whenever(playerStatsManager.processPlayerStats(any(), any())).thenThrow(
-            RuntimeException("PlayerStats processing failed"),
-        )
+        val failure = RuntimeException("PlayerStats processing failed")
+        whenever(playerStatsManager.processPlayerStats(any(), any())).thenThrow(failure)
 
         // when
-        val result =
-            matchEntitySyncService.syncMatchEntities(
-                fixtureApiId,
-                baseDto,
-                lineupDto,
-                eventDto,
-                teamStatDto,
-                playerStatDto,
-                playerContext,
-            )
+        val thrown =
+            assertThrows<RuntimeException> {
+                matchEntitySyncService.syncMatchEntities(
+                    fixtureApiId,
+                    baseDto,
+                    lineupDto,
+                    eventDto,
+                    teamStatDto,
+                    playerStatDto,
+                    playerContext,
+                )
+            }
 
-        // then
-        assertThat(result.success).isTrue()
+        // then: 트랜잭션이 롤백될 동기화를 빈 결과로 이어가지 않고, 실제 원인을 호출자에게 전달한다
+        assertThat(thrown).isSameAs(failure)
+        verifyNoInteractions(teamStatsManager)
     }
 
     // 헬퍼 메서드들

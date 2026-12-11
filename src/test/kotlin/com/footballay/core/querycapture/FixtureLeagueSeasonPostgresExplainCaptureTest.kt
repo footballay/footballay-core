@@ -35,9 +35,13 @@ import java.time.Instant
 @Import(RepositoryBenchmarkJdbcConfiguration::class, SqlCaptureTestConfiguration::class)
 class FixtureLeagueSeasonPostgresExplainCaptureTest {
     @Autowired private lateinit var fixtures: FixtureCoreRepository
+
     @Autowired private lateinit var states: FixtureMatchCollectStateRepository
+
     @Autowired private lateinit var mockFixtures: MockBackboneFixtureRepository
+
     @Autowired private lateinit var inspector: SqlCaptureStatementInspector
+
     @Autowired private lateinit var em: EntityManager
 
     private val leagueUid = "bench-league-000000000001"
@@ -52,26 +56,51 @@ class FixtureLeagueSeasonPostgresExplainCaptureTest {
         capture("findNullableByUid") { fixtures.findNullableByUid(fixtureUid) }
         capture("findFinishedCollectCandidateFixtures") {
             fixtures.findFinishedCollectCandidateFixtures(
-                from, to, listOf(MatchCollectStatus.SUCCESS, MatchCollectStatus.NOT_PLAYED, MatchCollectStatus.DATA_INCOMPLETE_NEEDS_ADMIN, MatchCollectStatus.FAIL_END),
-                MatchCollect.FINISHED, PageRequest.of(0, 100),
+                from,
+                to,
+                listOf(
+                    MatchCollectStatus.SUCCESS,
+                    MatchCollectStatus.NOT_PLAYED,
+                    MatchCollectStatus.DATA_INCOMPLETE_NEEDS_ADMIN,
+                    MatchCollectStatus.FAIL_END,
+                ),
+                MatchCollect.FINISHED,
+                PageRequest.of(0, 100),
             )
         }
-        capture("findMatchCollectStateReconcileFixturesByLeagueUid") { fixtures.findMatchCollectStateReconcileFixturesByLeagueUid(leagueUid) }
-        capture("findMatchCollectLiveJobReconcileFixturesByLeagueUid") { fixtures.findMatchCollectLiveJobReconcileFixturesByLeagueUid(leagueUid) }
+        capture("findMatchCollectStateReconcileFixturesByLeagueUid") {
+            fixtures.findMatchCollectStateReconcileFixturesByLeagueUid(leagueUid)
+        }
+        capture("findMatchCollectLiveJobReconcileFixturesByLeagueUid") {
+            fixtures.findMatchCollectLiveJobReconcileFixturesByLeagueUid(leagueUid)
+        }
         capture("findFixturesInKickoffRange") { fixtures.findFixturesInKickoffRange(1, from, to) }
         capture("findMinKickoffAfter") { fixtures.findMinKickoffAfter(1, from) }
         capture("findMinKickoffAfterByLeagueUid") { fixtures.findMinKickoffAfterByLeagueUid(leagueUid, from) }
         capture("findMaxKickoffBeforeByLeagueUid") { fixtures.findMaxKickoffBeforeByLeagueUid(leagueUid, to) }
         capture("findByFixtureCoreUid") { mockFixtures.findByFixtureCoreUid(fixtureUid) }
-        capture("findMockBackedFixturesByLeagueUidInKickoffRange") { mockFixtures.findMockBackedFixturesByLeagueUidInKickoffRange(leagueUid, from, to) }
-        capture("findDistinctMockBackedKickoffsByLeagueUidInRange") { mockFixtures.findDistinctMockBackedKickoffsByLeagueUidInRange(leagueUid, from, to) }
-        capture("findMinMockBackedKickoffAfterByLeagueUid") { mockFixtures.findMinMockBackedKickoffAfterByLeagueUid(leagueUid, from) }
-        capture("findMaxMockBackedKickoffBeforeByLeagueUid") { mockFixtures.findMaxMockBackedKickoffBeforeByLeagueUid(leagueUid, to) }
-        capture("findAdminStatesByStatuses") { states.findAdminStatesByStatuses(listOf(MatchCollectStatus.PENDING), PageRequest.of(0, 2)) }
+        capture("findMockBackedFixturesByLeagueUidInKickoffRange") {
+            mockFixtures.findMockBackedFixturesByLeagueUidInKickoffRange(leagueUid, from, to)
+        }
+        capture("findDistinctMockBackedKickoffsByLeagueUidInRange") {
+            mockFixtures.findDistinctMockBackedKickoffsByLeagueUidInRange(leagueUid, from, to)
+        }
+        capture("findMinMockBackedKickoffAfterByLeagueUid") {
+            mockFixtures.findMinMockBackedKickoffAfterByLeagueUid(leagueUid, from)
+        }
+        capture("findMaxMockBackedKickoffBeforeByLeagueUid") {
+            mockFixtures.findMaxMockBackedKickoffBeforeByLeagueUid(leagueUid, to)
+        }
+        capture("findAdminStatesByStatuses") {
+            states.findAdminStatesByStatuses(listOf(MatchCollectStatus.PENDING), PageRequest.of(0, 2))
+        }
         capture("findAdminStateByFixture_Uid") { states.findAdminStateByFixture_Uid(fixtureUid) }
     }
 
-    private fun capture(name: String, query: () -> Unit) {
+    private fun capture(
+        name: String,
+        query: () -> Unit,
+    ) {
         em.clear()
         inspector.clear()
         query()

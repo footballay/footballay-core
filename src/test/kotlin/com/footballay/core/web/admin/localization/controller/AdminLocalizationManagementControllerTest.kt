@@ -18,6 +18,7 @@ import org.springframework.http.MediaType
 import org.springframework.security.test.context.support.WithMockUser
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.bean.override.mockito.MockitoBean
+import org.springframework.test.json.JsonCompareMode
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.put
@@ -36,7 +37,9 @@ class AdminLocalizationManagementControllerTest(
     @Test
     @DisplayName("supported locales endpoint는 code 목록을 반환한다")
     fun getSupportedLocales_returnsCodes() {
-        given(adminLocalizationWebService.getSupportedLocales()).willReturn(listOf(SupportedLocaleResponse("en"), SupportedLocaleResponse("ko")))
+        given(
+            adminLocalizationWebService.getSupportedLocales(),
+        ).willReturn(listOf(SupportedLocaleResponse("en"), SupportedLocaleResponse("ko")))
 
         mockMvc
             .get("/api/v1/admin/localizations/locales")
@@ -52,7 +55,9 @@ class AdminLocalizationManagementControllerTest(
     @DisplayName("available League endpoint는 locale별 조립 응답을 반환한다")
     fun getAvailableLeagues_returnsLocalizedResponses() {
         given(adminLocalizationWebService.getAvailableLeagues(SupportedLocale.KO)).willReturn(
-            DomainResult.Success(listOf(CoreLocalizationResponse("league-1", "League One", LocalizationResponse("리그 하나", null, false)))),
+            DomainResult.Success(
+                listOf(CoreLocalizationResponse("league-1", "League One", LocalizationResponse("리그 하나", null, false))),
+            ),
         )
 
         mockMvc
@@ -76,15 +81,17 @@ class AdminLocalizationManagementControllerTest(
                 contentType = MediaType.APPLICATION_JSON
                 content = objectMapper.writeValueAsString(request)
             }.andExpect {
-            status { isBadRequest() }
-        }
+                status { isBadRequest() }
+            }
     }
 
     @WithMockUser(roles = ["ADMIN"])
     @Test
     @DisplayName("manual PUT은 locale과 변경값을 service에 전달하고 localization 응답을 반환한다")
     fun updateLocalization_passesRequestAndReturnsResponse() {
-        given(adminLocalizationWebService.updateLeagueLocalization("league-1", SupportedLocale.KO, "리그 하나", "리그")).willReturn(
+        given(
+            adminLocalizationWebService.updateLeagueLocalization("league-1", SupportedLocale.KO, "리그 하나", "리그"),
+        ).willReturn(
             DomainResult.Success(
                 CoreLocalizationResponse("league-1", "League One", LocalizationResponse("리그 하나", "리그", false)),
             ),
@@ -106,15 +113,21 @@ class AdminLocalizationManagementControllerTest(
 
     @WithMockUser(roles = ["ADMIN"])
     @Test
-    @DisplayName("malformed manual PUT은 AI import validation 응답으로 변환되지 않는다")
-    fun updateLocalization_keepsExistingMalformedJsonResponse() {
+    @DisplayName("malformed manual PUT은 AI import 전용 응답 대신 v1 본문 오류를 반환한다")
+    fun updateLocalization_returnsV1MalformedBodyResponse() {
         mockMvc
             .put("/api/v1/admin/localizations/leagues/{uid}/{locale}", "league-1", "ko") {
                 contentType = MediaType.APPLICATION_JSON
                 content = "{"
             }.andExpect {
                 status { isBadRequest() }
-                content { string("잘못된 요청입니다.") }
+                content {
+                    contentTypeCompatibleWith(MediaType.APPLICATION_JSON)
+                    json(
+                        """{"code":"INVALID_REQUEST_BODY","message":"요청 본문 형식이 올바르지 않습니다."}""",
+                        JsonCompareMode.STRICT,
+                    )
+                }
             }
     }
 }

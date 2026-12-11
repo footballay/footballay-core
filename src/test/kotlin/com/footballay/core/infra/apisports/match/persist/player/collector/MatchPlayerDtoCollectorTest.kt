@@ -1,8 +1,8 @@
 package com.footballay.core.infra.apisports.match.persist.player.collector
 
+import com.footballay.core.infra.apisports.match.persist.player.collector.MatchPlayerDtoCollector
 import com.footballay.core.infra.apisports.match.plan.context.MatchPlayerContext
 import com.footballay.core.infra.apisports.match.plan.dto.MatchPlayerDto
-import com.footballay.core.infra.apisports.match.persist.player.collector.MatchPlayerDtoCollector
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test

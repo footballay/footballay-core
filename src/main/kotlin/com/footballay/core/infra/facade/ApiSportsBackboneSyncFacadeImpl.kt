@@ -5,9 +5,9 @@ package com.footballay.core.infra.facade
 import com.footballay.core.common.result.DomainFail
 import com.footballay.core.common.result.DomainResult
 import com.footballay.core.infra.apisports.LeagueApiSportsQueryService
-import com.footballay.core.infra.apisports.backbone.sync.player.PlayerApiSportsCreateDto
 import com.footballay.core.infra.apisports.backbone.sync.fixture.FixtureApiSportsSyncer
 import com.footballay.core.infra.apisports.backbone.sync.league.LeagueApiSportsSyncer
+import com.footballay.core.infra.apisports.backbone.sync.player.PlayerApiSportsCreateDto
 import com.footballay.core.infra.apisports.backbone.sync.player.PlayerApiSportsSyncer
 import com.footballay.core.infra.apisports.backbone.sync.team.TeamApiSportsSyncer
 import com.footballay.core.infra.apisports.shared.dto.*
@@ -274,7 +274,9 @@ class ApiSportsBackboneSyncFacadeImpl(
         )
     }
 
-    private fun mapToFixtureVenueCreateDto(venue: ApiSportsFixture.OfLeague.Fixture.Venue?): VenueOfFixtureApiSportsCreateDto? {
+    private fun mapToFixtureVenueCreateDto(
+        venue: ApiSportsFixture.OfLeague.Fixture.Venue?,
+    ): VenueOfFixtureApiSportsCreateDto? {
         val venueApiId = venue?.id?.takeIf { it > 0 } ?: return null
 
         return VenueOfFixtureApiSportsCreateDto(

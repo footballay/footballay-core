@@ -54,7 +54,9 @@ class FixtureMatchCollectStateReconcilerTest {
 
         assertThat(result.registered).isEqualTo(1)
         assertThat(result.replaced).isZero()
-        assertThat(stateRepository.findByFixture_Uid(fixture.uid)?.matchCollectStatus).isEqualTo(MatchCollectStatus.NOT_PLAYED)
+        assertThat(
+            stateRepository.findByFixture_Uid(fixture.uid)?.matchCollectStatus,
+        ).isEqualTo(MatchCollectStatus.NOT_PLAYED)
     }
 
     @Test
@@ -83,13 +85,17 @@ class FixtureMatchCollectStateReconcilerTest {
 
         assertThat(result.registered).isEqualTo(1)
         assertThat(result.leagueUid).isEqualTo("league-fixture-season-policy")
-        assertThat(stateRepository.findByFixture_Uid(fixture.uid)?.matchCollectStatus).isEqualTo(MatchCollectStatus.NOT_PLAYED)
+        assertThat(
+            stateRepository.findByFixture_Uid(fixture.uid)?.matchCollectStatus,
+        ).isEqualTo(MatchCollectStatus.NOT_PLAYED)
     }
 
     @Test
     fun `not played fixture는 기존 state를 NOT_PLAYED로 갱신한다`() {
         val fixture = saveFixture(uid = "fixture-postponed", statusCode = FixtureStatusCode.CANC)
-        stateRepository.save(FixtureMatchCollectState(fixture = fixture, matchCollectStatus = MatchCollectStatus.EARLY_SYNCED))
+        stateRepository.save(
+            FixtureMatchCollectState(fixture = fixture, matchCollectStatus = MatchCollectStatus.EARLY_SYNCED),
+        )
         em.flush()
         em.clear()
 
@@ -97,35 +103,44 @@ class FixtureMatchCollectStateReconcilerTest {
 
         assertThat(result.registered).isZero()
         assertThat(result.replaced).isEqualTo(1)
-        assertThat(stateRepository.findByFixture_Uid(fixture.uid)?.matchCollectStatus).isEqualTo(MatchCollectStatus.NOT_PLAYED)
+        assertThat(
+            stateRepository.findByFixture_Uid(fixture.uid)?.matchCollectStatus,
+        ).isEqualTo(MatchCollectStatus.NOT_PLAYED)
     }
 
     @Test
     fun `pending fixture는 terminal state를 PENDING으로 되돌린다`() {
         val fixture = saveFixture(uid = "fixture-rescheduled", statusCode = FixtureStatusCode.NS)
-        stateRepository.save(FixtureMatchCollectState(fixture = fixture, matchCollectStatus = MatchCollectStatus.SUCCESS))
+        stateRepository.save(
+            FixtureMatchCollectState(fixture = fixture, matchCollectStatus = MatchCollectStatus.SUCCESS),
+        )
         em.flush()
         em.clear()
 
         val result = reconciler.reconcileLeague("league-fixture-rescheduled")
 
         assertThat(result.replaced).isEqualTo(1)
-        assertThat(stateRepository.findByFixture_Uid(fixture.uid)?.matchCollectStatus).isEqualTo(MatchCollectStatus.PENDING)
+        assertThat(
+            stateRepository.findByFixture_Uid(fixture.uid)?.matchCollectStatus,
+        ).isEqualTo(MatchCollectStatus.PENDING)
     }
 
     @Test
     fun `pending fixture는 FAIL_END state도 PENDING으로 되돌린다`() {
         val fixture = saveFixture(uid = "fixture-fail-end-rescheduled", statusCode = FixtureStatusCode.NS)
-        stateRepository.save(FixtureMatchCollectState(fixture = fixture, matchCollectStatus = MatchCollectStatus.FAIL_END))
+        stateRepository.save(
+            FixtureMatchCollectState(fixture = fixture, matchCollectStatus = MatchCollectStatus.FAIL_END),
+        )
         em.flush()
         em.clear()
 
         val result = reconciler.reconcileLeague("league-fixture-fail-end-rescheduled")
 
         assertThat(result.replaced).isEqualTo(1)
-        assertThat(stateRepository.findByFixture_Uid(fixture.uid)?.matchCollectStatus).isEqualTo(MatchCollectStatus.PENDING)
+        assertThat(
+            stateRepository.findByFixture_Uid(fixture.uid)?.matchCollectStatus,
+        ).isEqualTo(MatchCollectStatus.PENDING)
     }
-
 
     @Test
     fun `match collect 대상이 아니면 state를 생성하지 않는다`() {

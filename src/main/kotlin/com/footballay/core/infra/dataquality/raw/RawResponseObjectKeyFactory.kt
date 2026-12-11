@@ -38,7 +38,8 @@ class DefaultRawResponseObjectKeyFactory(
         val datePartitionPath = DATE_PARTITION_PATH_FORMATTER.format(collectedAt)
         val timestamp = TIMESTAMP_FORMATTER.format(collectedAt)
 
-        return "$rawPrefix/$providerPath/$endpointKey/$datePartitionPath/$parameterPath/${timestamp}_$canonicalHash.json.gz"
+        return "$rawPrefix/$providerPath/$endpointKey/$datePartitionPath/$parameterPath/" +
+            "${timestamp}_$canonicalHash.json.gz"
     }
 
     private fun providerPath(provider: FootballDataProvider): String =

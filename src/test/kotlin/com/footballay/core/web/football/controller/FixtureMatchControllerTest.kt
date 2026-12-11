@@ -70,7 +70,8 @@ class FixtureMatchControllerTest {
     @Test
     fun `info endpoint passes requested IANA timezone to web service`() {
         every { webService.getFixtureInfo("fixture-1", ZoneId.of("UTC"), SupportedLocale.EN) } returns fixtureInfo()
-        every { webService.getFixtureInfo("fixture-1", ZoneId.of("Europe/London"), SupportedLocale.EN) } returns fixtureInfo()
+        every { webService.getFixtureInfo("fixture-1", ZoneId.of("Europe/London"), SupportedLocale.EN) } returns
+            fixtureInfo()
 
         mockMvc
             .get("/api/v1/football/fixtures/{uid}/info", "fixture-1") {
@@ -113,7 +114,9 @@ class FixtureMatchControllerTest {
     fun `status endpoint - Ok 결과를 application json body 와 etag 로 반환한다`() {
         every { webService.getFixtureLiveStatus("fixture-1", null, false) } returns
             FixtureWebResult.Ok(
-                snapshotJson = """{"fixtureUid":"fixture-1","liveStatus":{"shortStatus":"NS","longStatus":"Not Started","elapsed":null,"score":{"home":0,"away":0}}}""",
+                snapshotJson =
+                    """{"fixtureUid":"fixture-1",
+                    "liveStatus":{"shortStatus":"NS","longStatus":"Not Started","elapsed":null,"score":{"home":0,"away":0}}}""",
                 etagHash = "etag-1",
             )
         every { httpEtagHelper.toWeakEtag("etag-1") } returns """W/"etag-1""""
@@ -129,14 +132,17 @@ class FixtureMatchControllerTest {
                 header { string(HttpHeaders.CONTENT_LANGUAGE, "ko") }
                 content {
                     contentType(MediaType.APPLICATION_JSON)
-                    json("""{"fixtureUid":"fixture-1","liveStatus":{"shortStatus":"NS","longStatus":"Not Started","elapsed":null,"score":{"home":0,"away":0}}}""")
+                    json(
+                        """{"fixtureUid":"fixture-1","liveStatus":{"shortStatus":"NS","longStatus":"Not Started","elapsed":null,"score":{"home":0,"away":0}}}""",
+                    )
                 }
             }
     }
 
     @Test
     fun `status endpoint - NotModified 결과를 304 와 etag 로 반환한다`() {
-        every { webService.getFixtureLiveStatus("fixture-1", """W/"etag-1"""", false) } returns FixtureWebResult.NotModified("etag-1")
+        every { webService.getFixtureLiveStatus("fixture-1", """W/"etag-1"""", false) } returns
+            FixtureWebResult.NotModified("etag-1")
         every { httpEtagHelper.toWeakEtag("etag-1") } returns """W/"etag-1""""
 
         mockMvc

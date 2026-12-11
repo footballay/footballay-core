@@ -6,7 +6,7 @@ import org.junit.jupiter.api.DisplayName
 import kotlin.test.Test
 
 internal class SimpleUidGeneratorTest {
-    private val UidLength = 16
+    private val uidLength = 16
     private val generator = SimpleUidGenerator()
     private val allowedChars = SimpleUidGenerator.ALLOWED_CHARS.toSet()
 
@@ -15,7 +15,7 @@ internal class SimpleUidGeneratorTest {
     fun `허용 문자 조합에 따라 UID가 생성되는지 확인한다`() {
         val uid = generator.generateUid()
         // 길이 검증
-        assertThat(uid.length).isEqualTo(uid.length).withFailMessage("UID length must be $UidLength")
+        assertThat(uid.length).isEqualTo(uid.length).withFailMessage("UID length must be $uidLength")
         // 허용 문자 검증
         uid
             .all {

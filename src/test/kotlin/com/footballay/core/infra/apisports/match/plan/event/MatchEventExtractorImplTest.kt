@@ -927,7 +927,8 @@ class MatchEventExtractorImplTest {
             listOf(
                 FullMatchSyncDto.EventDto(
                     time = FullMatchSyncDto.EventDto.TimeDto(elapsed = 25, extra = null),
-                    team = FullMatchSyncDto.TeamSimpleDto(id = 200L, name = "Chelsea", logo = "chelsea.png"), // API Sports raw 득점 팀
+                    // API Sports raw 득점 팀
+                    team = FullMatchSyncDto.TeamSimpleDto(id = 200L, name = "Chelsea", logo = "chelsea.png"),
                     player = FullMatchSyncDto.EventDto.EventPlayerDto(id = 10001L, name = "Player 1"), // 홈팀 선수
                     assist = null,
                     type = "Goal",

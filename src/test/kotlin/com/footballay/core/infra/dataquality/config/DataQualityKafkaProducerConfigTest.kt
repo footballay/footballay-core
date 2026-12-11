@@ -87,7 +87,9 @@ class DataQualityKafkaProducerConfigTest {
                 "footballay.data-quality.kafka.producer.enabled=true",
             ).run { context ->
                 assertThat(context).hasSingleBean(RawResponsePublisher::class.java)
-                assertThat(context).hasBean(DataQualityKafkaProducerConfig.DATA_QUALITY_KAFKA_PRODUCER_FACTORY_BEAN_NAME)
+                assertThat(
+                    context,
+                ).hasBean(DataQualityKafkaProducerConfig.DATA_QUALITY_KAFKA_PRODUCER_FACTORY_BEAN_NAME)
                 assertThat(context).hasBean(DataQualityKafkaProducerConfig.DATA_QUALITY_KAFKA_TEMPLATE_BEAN_NAME)
                 assertThat(context.getBean(RawResponsePublisher::class.java))
                     .isInstanceOf(KafkaRawResponsePublisher::class.java)
@@ -111,7 +113,11 @@ class DataQualityKafkaProducerConfigTest {
     @Test
     fun `kafka publisher wins over noop publisher when both configs are loaded`() {
         ApplicationContextRunner()
-            .withUserConfiguration(TestConfig::class.java, DataQualityKafkaProducerConfig::class.java, DataQualityNoopConfig::class.java)
+            .withUserConfiguration(
+                TestConfig::class.java,
+                DataQualityKafkaProducerConfig::class.java,
+                DataQualityNoopConfig::class.java,
+            )
             .withBean(KafkaTemplate::class.java, Supplier { mock<KafkaTemplate<String, String>>() })
             .withPropertyValues(
                 "footballay.data-quality.enabled=true",
@@ -127,7 +133,11 @@ class DataQualityKafkaProducerConfigTest {
     @Test
     fun `kafka publisher remains primary when noop config is loaded first`() {
         ApplicationContextRunner()
-            .withUserConfiguration(TestConfig::class.java, DataQualityNoopConfig::class.java, DataQualityKafkaProducerConfig::class.java)
+            .withUserConfiguration(
+                TestConfig::class.java,
+                DataQualityNoopConfig::class.java,
+                DataQualityKafkaProducerConfig::class.java,
+            )
             .withPropertyValues(
                 "footballay.data-quality.enabled=true",
                 "footballay.data-quality.kafka.enabled=true",
@@ -174,7 +184,10 @@ class DataQualityKafkaProducerConfigTest {
             ).run { context ->
                 @Suppress("UNCHECKED_CAST")
                 val producerFactory =
-                    context.getBean(DataQualityKafkaProducerConfig.DATA_QUALITY_KAFKA_PRODUCER_FACTORY_BEAN_NAME, ProducerFactory::class.java)
+                    context.getBean(
+                        DataQualityKafkaProducerConfig.DATA_QUALITY_KAFKA_PRODUCER_FACTORY_BEAN_NAME,
+                        ProducerFactory::class.java,
+                    )
                         as DefaultKafkaProducerFactory<String, String>
 
                 assertThat(producerFactory.configurationProperties)

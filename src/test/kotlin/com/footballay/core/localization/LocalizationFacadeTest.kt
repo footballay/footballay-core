@@ -3,13 +3,12 @@ package com.footballay.core.localization
 import com.footballay.core.common.result.DomainFail
 import com.footballay.core.common.result.DomainResult
 import com.footballay.core.infra.persistence.core.entity.LeagueCore
-import com.footballay.core.infra.persistence.core.entity.LeagueCoreLocalization
 import com.footballay.core.infra.persistence.core.entity.PlayerCore
 import com.footballay.core.infra.persistence.core.entity.PlayerCoreLocalization
 import com.footballay.core.infra.persistence.core.entity.TeamCore
 import com.footballay.core.infra.persistence.core.entity.TeamCoreLocalization
-import com.footballay.core.infra.persistence.core.repository.LeagueCoreRepository
 import com.footballay.core.infra.persistence.core.repository.LeagueCoreLocalizationRepository
+import com.footballay.core.infra.persistence.core.repository.LeagueCoreRepository
 import com.footballay.core.infra.persistence.core.repository.PlayerCoreLocalizationRepository
 import com.footballay.core.infra.persistence.core.repository.PlayerCoreRepository
 import com.footballay.core.infra.persistence.core.repository.TeamCoreLocalizationRepository
@@ -20,8 +19,8 @@ import org.assertj.core.groups.Tuple
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.test.context.ActiveProfiles
 import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.test.context.ActiveProfiles
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 
@@ -56,9 +55,27 @@ class LocalizationFacadeTest {
         val team = teamCoreRepository.save(TeamCore(uid = "localization-team", name = "Team"))
         val player = playerCoreRepository.save(PlayerCore(uid = "localization-player", name = "Player"))
 
-        val leagueLocalization = localizationFacade.upsertLeagueLocalization(league.uid, SupportedLocale.KO, "리그", null).successValue().localization
-        val teamLocalization = localizationFacade.upsertTeamLocalization(team.uid, SupportedLocale.KO, null, "팀").successValue().localization
-        val playerLocalization = localizationFacade.upsertPlayerLocalization(player.uid, SupportedLocale.KO, "선수", "선수").successValue().localization
+        val leagueLocalization =
+            localizationFacade.upsertLeagueLocalization(
+                league.uid,
+                SupportedLocale.KO,
+                "리그",
+                null,
+            ).successValue().localization
+        val teamLocalization =
+            localizationFacade.upsertTeamLocalization(
+                team.uid,
+                SupportedLocale.KO,
+                null,
+                "팀",
+            ).successValue().localization
+        val playerLocalization =
+            localizationFacade.upsertPlayerLocalization(
+                player.uid,
+                SupportedLocale.KO,
+                "선수",
+                "선수",
+            ).successValue().localization
 
         assertThat(leagueLocalization).isEqualTo(
             CoreLocalizationModel(league.uid, SupportedLocale.KO, "리그", null, false),
@@ -84,9 +101,27 @@ class LocalizationFacadeTest {
             ),
         )
 
-        val sameValue = localizationFacade.upsertPlayerLocalization(player.uid, SupportedLocale.KO, "기존 이름", null).successValue().localization
-        val nameOnly = localizationFacade.upsertPlayerLocalization(player.uid, SupportedLocale.KO, "수정 이름", null).successValue().localization
-        val noOp = localizationFacade.upsertPlayerLocalization(player.uid, SupportedLocale.KO, null, null).successValue().localization
+        val sameValue =
+            localizationFacade.upsertPlayerLocalization(
+                player.uid,
+                SupportedLocale.KO,
+                "기존 이름",
+                null,
+            ).successValue().localization
+        val nameOnly =
+            localizationFacade.upsertPlayerLocalization(
+                player.uid,
+                SupportedLocale.KO,
+                "수정 이름",
+                null,
+            ).successValue().localization
+        val noOp =
+            localizationFacade.upsertPlayerLocalization(
+                player.uid,
+                SupportedLocale.KO,
+                null,
+                null,
+            ).successValue().localization
 
         assertThat(sameValue).isEqualTo(
             CoreLocalizationModel(player.uid, SupportedLocale.KO, "기존 이름", "기존 약칭", true),
@@ -101,9 +136,15 @@ class LocalizationFacadeTest {
     fun `manual upsert does not create a localization without values`() {
         val player = playerCoreRepository.save(PlayerCore(uid = "missing-player", name = "Player"))
 
-        assertThat(localizationFacade.upsertPlayerLocalization(player.uid, SupportedLocale.KO, null, null).successValue().localization).isNull()
+        assertThat(
+            localizationFacade.upsertPlayerLocalization(
+                player.uid,
+                SupportedLocale.KO,
+                null,
+                null,
+            ).successValue().localization,
+        ).isNull()
         assertThat(localizationFacade.findPlayerLocalization(player.uid, SupportedLocale.KO)).isNull()
-
     }
 
     @Test
@@ -151,7 +192,17 @@ class LocalizationFacadeTest {
 
         assertThat(result.updatedCount).isEqualTo(2)
         assertThat(result.unchangedCount).isEqualTo(2)
-        assertThat(result.changes).extracting("coreUid", "locale", "before.name", "before.shortName", "after.name", "after.shortName", "after.aiGenerated")
+        assertThat(
+            result.changes,
+        ).extracting(
+            "coreUid",
+            "locale",
+            "before.name",
+            "before.shortName",
+            "after.name",
+            "after.shortName",
+            "after.aiGenerated",
+        )
             .containsExactly(
                 Tuple(existingTeam.uid, SupportedLocale.KO, "기존 이름", "기존 약칭", "변경 이름", "기존 약칭", true),
                 Tuple(newTeam.uid, SupportedLocale.EN, null, null, "New Team", "NT", true),
@@ -192,8 +243,12 @@ class LocalizationFacadeTest {
 
         assertThat(result.updatedCount).isEqualTo(1)
         assertThat(result.unchangedCount).isEqualTo(1)
-        assertThat(result.changes.single().before).isEqualTo(CoreLocalizationModel(player.uid, SupportedLocale.KO, "기존 이름", "기존 약칭", false))
-        assertThat(result.changes.single().after).isEqualTo(CoreLocalizationModel(player.uid, SupportedLocale.KO, "기존 이름", "변경 약칭", true))
+        assertThat(
+            result.changes.single().before,
+        ).isEqualTo(CoreLocalizationModel(player.uid, SupportedLocale.KO, "기존 이름", "기존 약칭", false))
+        assertThat(
+            result.changes.single().after,
+        ).isEqualTo(CoreLocalizationModel(player.uid, SupportedLocale.KO, "기존 이름", "변경 약칭", true))
         assertThat(localizationFacade.findPlayerLocalization(player.uid, SupportedLocale.EN)?.aiGenerated).isTrue()
     }
 
@@ -216,7 +271,9 @@ class LocalizationFacadeTest {
                 )
             }.isInstanceOf(DataIntegrityViolationException::class.java)
 
-            assertThat(teamLocalizationRepository.findByCoreUidAndLocale(team.uid, SupportedLocale.KO)?.name).isEqualTo("원래 이름")
+            assertThat(
+                teamLocalizationRepository.findByCoreUidAndLocale(team.uid, SupportedLocale.KO)?.name,
+            ).isEqualTo("원래 이름")
             assertThat(teamLocalizationRepository.findByCoreUidAndLocale(team.uid, SupportedLocale.EN)).isNull()
         } finally {
             teamLocalizationRepository.deleteAll(
@@ -229,6 +286,5 @@ class LocalizationFacadeTest {
         }
     }
 
-    private fun <T : Any> DomainResult<T, *>.successValue(): T =
-        (this as DomainResult.Success<T>).value
+    private fun <T : Any> DomainResult<T, *>.successValue(): T = (this as DomainResult.Success<T>).value
 }

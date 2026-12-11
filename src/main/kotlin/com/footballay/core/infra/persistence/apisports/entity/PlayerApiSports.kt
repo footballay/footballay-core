@@ -42,5 +42,6 @@ open class PlayerApiSports(
 
     final override fun hashCode(): Int = PlayerApiSports::class.java.hashCode()
 
-    override fun toString(): String = "PlayerApiSports(id=$id, apiId=$apiId, name=$name, firstname=$firstname, lastname=$lastname, age=$age, birthPlace=$birthPlace, birthDate=$birthDate, birthCountry=$birthCountry, nationality=$nationality, height=$height, weight=$weight, number=$number, position=$position, photo=$photo, preventUpdate=$preventUpdate)"
+    override fun toString(): String =
+        "PlayerApiSports(id=$id, apiId=$apiId, name=$name, firstname=$firstname, lastname=$lastname, age=$age, birthPlace=$birthPlace, birthDate=$birthDate, birthCountry=$birthCountry, nationality=$nationality, height=$height, weight=$weight, number=$number, position=$position, photo=$photo, preventUpdate=$preventUpdate)"
 }

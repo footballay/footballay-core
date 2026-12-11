@@ -1,5 +1,6 @@
 package com.footballay.core
 
+import com.footballay.core.domain.fixture.FixtureStatusCode
 import com.footballay.core.infra.persistence.apisports.entity.*
 import com.footballay.core.infra.persistence.apisports.entity.live.*
 import com.footballay.core.infra.persistence.apisports.repository.FixtureApiSportsRepository
@@ -13,7 +14,6 @@ import com.footballay.core.infra.persistence.apisports.repository.live.ApiSports
 import com.footballay.core.infra.persistence.apisports.repository.live.ApiSportsMatchTeamRepository
 import com.footballay.core.infra.persistence.apisports.repository.live.ApiSportsMatchTeamStatisticsRepository
 import com.footballay.core.infra.persistence.core.entity.FixtureCore
-import com.footballay.core.domain.fixture.FixtureStatusCode
 import com.footballay.core.infra.persistence.core.entity.LeagueCore
 import com.footballay.core.infra.persistence.core.entity.LeagueSeasonCore
 import com.footballay.core.infra.persistence.core.entity.PlayerCore
@@ -124,7 +124,8 @@ class MatchEntityGenerator(
     /**
      * 기본 매치 엔티티만 생성합니다. (Live 데이터 제외)
      */
-    fun createBasicMatchEntities(config: MatchConfig = MatchConfig()): MatchEntities = createCompleteMatchEntities(config.copy(createLiveData = false))
+    fun createBasicMatchEntities(config: MatchConfig = MatchConfig()): MatchEntities =
+        createCompleteMatchEntities(config.copy(createLiveData = false))
 
     // --- Private helper methods ---
 

@@ -147,8 +147,8 @@ class MatchDtoMapper {
     fun toMatchTeamStatisticsDto(
         teamStats: ApiSportsMatchTeamStatistics,
         teamApiId: Long,
-    ): MatchTeamStatisticsDto {
-        return MatchTeamStatisticsDto(
+    ): MatchTeamStatisticsDto =
+        MatchTeamStatisticsDto(
             teamApiId = teamApiId,
             // 슈팅
             shotsOnGoal = teamStats.shotsOnGoal,
@@ -175,5 +175,4 @@ class MatchDtoMapper {
             xgList = teamStats.xgList.map { MatchTeamStatisticsDto.MatchTeamXGDto(it.expectedGoals, it.elapsedTime) },
             goalsPrevented = teamStats.goalsPrevented,
         )
-    }
 }

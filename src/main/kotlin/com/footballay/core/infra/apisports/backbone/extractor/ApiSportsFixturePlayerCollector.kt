@@ -2,6 +2,7 @@ package com.footballay.core.infra.apisports.backbone.extractor
 
 import com.footballay.core.infra.apisports.backbone.sync.player.PlayerApiSportsCreateDto
 import com.footballay.core.infra.apisports.match.ApiSportsFixtureSingle
+import com.footballay.core.infra.apisports.shared.ApiSportsPlayerIdNormalizer
 import com.footballay.core.logger
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
@@ -75,7 +76,7 @@ class ApiSportsFixturePlayerCollector {
 
         return allLineupPlayers.map {
             PlayerApiSportsCreateDto(
-                apiId = it.player.id,
+                apiId = ApiSportsPlayerIdNormalizer.normalize(it.player.id),
                 name = it.player.name,
                 position = it.player.pos,
             )
@@ -92,13 +93,12 @@ class ApiSportsFixturePlayerCollector {
             .filter { it.team.id == teamApiId }
             .flatMap { teamStats ->
                 teamStats.players
-                    .filter { it.player.id == null || it.player.id !in lineupPlayerApiIds }
                     .map { player ->
                         PlayerApiSportsCreateDto(
-                            apiId = player.player.id,
+                            apiId = ApiSportsPlayerIdNormalizer.normalize(player.player.id),
                             name = player.player.name,
                         )
-                    }
+                    }.filter { it.apiId == null || it.apiId !in lineupPlayerApiIds }
             }
 
     private fun extractTeamApiId(

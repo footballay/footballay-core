@@ -30,10 +30,11 @@ class MockBackboneModelMapper {
         )
 
     fun toFixtureModel(fixture: FixtureCore): FixtureModel {
-        val season = fixture.leagueSeason ?: run {
-            log.error("FixtureCore has no league season - fixtureUid={}", fixture.uid)
-            error("FixtureCore has no league season: ${fixture.uid}")
-        }
+        val season =
+            fixture.leagueSeason ?: run {
+                log.error("FixtureCore has no league season - fixtureUid={}", fixture.uid)
+                error("FixtureCore has no league season: ${fixture.uid}")
+            }
         return FixtureModel(
             uid = fixture.uid,
             leagueUid = season.league.uid,

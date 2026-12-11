@@ -11,18 +11,36 @@ import org.springframework.stereotype.Component
 class AiLocalizationExportValidator {
     fun validate(request: AiLocalizationExportRequest): DomainResult<List<SupportedLocale>, DomainFail> {
         val locales = request.locales.map { code -> SupportedLocale.entries.find { it.code == code } }
-        val errors = buildList {
-            if (request.locales.isEmpty()) add(error("LOCALES_EMPTY", "locales는 비어 있을 수 없습니다.", "locales"))
-            if (request.locales.size != request.locales.toSet().size) add(error("LOCALES_DUPLICATED", "locales에 중복 값이 있습니다.", "locales"))
-            request.locales.zip(locales).filter { (_, locale) -> locale == null }.forEach { (code, _) ->
-                add(error("UNSUPPORTED_LOCALE", "지원하지 않는 locale입니다: $code", "locales"))
+        val errors =
+            buildList {
+                if (request.locales.isEmpty()) add(error("LOCALES_EMPTY", "locales는 비어 있을 수 없습니다.", "locales"))
+                if (request.locales.size !=
+                    request.locales.toSet().size
+                ) {
+                    add(error("LOCALES_DUPLICATED", "locales에 중복 값이 있습니다.", "locales"))
+                }
+                request.locales.zip(locales).filter { (_, locale) -> locale == null }.forEach { (code, _) ->
+                    add(error("UNSUPPORTED_LOCALE", "지원하지 않는 locale입니다: $code", "locales"))
+                }
+                if (request.uids.isEmpty()) add(error("UIDS_EMPTY", "uids는 비어 있을 수 없습니다.", "uids"))
+                if (request.uids.size !=
+                    request.uids.toSet().size
+                ) {
+                    add(error("UIDS_DUPLICATED", "uids에 중복 값이 있습니다.", "uids"))
+                }
             }
-            if (request.uids.isEmpty()) add(error("UIDS_EMPTY", "uids는 비어 있을 수 없습니다.", "uids"))
-            if (request.uids.size != request.uids.toSet().size) add(error("UIDS_DUPLICATED", "uids에 중복 값이 있습니다.", "uids"))
+        return if (errors.isEmpty()) {
+            DomainResult.Success(
+                locales.filterNotNull(),
+            )
+        } else {
+            DomainResult.Fail(DomainFail.Validation(errors))
         }
-        return if (errors.isEmpty()) DomainResult.Success(locales.filterNotNull()) else DomainResult.Fail(DomainFail.Validation(errors))
     }
 
-    private fun error(code: String, message: String, field: String) =
-        DomainFail.Validation.ValidationError(code = code, message = message, field = field)
+    private fun error(
+        code: String,
+        message: String,
+        field: String,
+    ) = DomainFail.Validation.ValidationError(code = code, message = message, field = field)
 }

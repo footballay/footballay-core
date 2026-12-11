@@ -3,9 +3,9 @@ package com.footballay.core.infra.persistence.read
 import com.footballay.core.common.result.DomainResult
 import com.footballay.core.infra.backbone.mock.resource.MockTeamService
 import com.footballay.core.infra.persistence.apisports.entity.TeamApiSports
-import com.footballay.core.infra.persistence.core.entity.TeamCore
 import com.footballay.core.infra.persistence.core.entity.LeagueCore
 import com.footballay.core.infra.persistence.core.entity.LeagueTeamCore
+import com.footballay.core.infra.persistence.core.entity.TeamCore
 import com.footballay.core.infra.persistence.core.repository.TeamCoreRepository
 import com.footballay.core.infra.persistence.mockbackbone.entity.MockBackboneTeam
 import com.footballay.core.querycapture.SqlCaptureStatementInspector
@@ -27,8 +27,11 @@ import java.time.Instant
 @Transactional
 class TeamInverseRemovalTest {
     @Autowired private lateinit var em: EntityManager
+
     @Autowired private lateinit var teams: TeamCoreRepository
+
     @Autowired private lateinit var service: MockTeamService
+
     @Autowired private lateinit var inspector: SqlCaptureStatementInspector
 
     @Test
@@ -51,13 +54,15 @@ class TeamInverseRemovalTest {
         em.flush()
         em.clear()
 
-        val failure = org.assertj.core.api.Assertions.catchThrowable {
-            em.remove(em.find(TeamCore::class.java, core.id))
-            em.flush()
-        }
+        val failure =
+            org.assertj.core.api.Assertions.catchThrowable {
+                em.remove(em.find(TeamCore::class.java, core.id))
+                em.flush()
+            }
         assertThat(failure).isNotNull()
-        val constraintFailure = generateSequence(failure) { it.cause }
-            .filterIsInstance<org.hibernate.exception.ConstraintViolationException>().firstOrNull()
+        val constraintFailure =
+            generateSequence(failure) { it.cause }
+                .filterIsInstance<org.hibernate.exception.ConstraintViolationException>().firstOrNull()
         assertThat(constraintFailure).isNotNull()
         assertThat(requireNotNull(constraintFailure).sqlState).isEqualTo("23503")
     }

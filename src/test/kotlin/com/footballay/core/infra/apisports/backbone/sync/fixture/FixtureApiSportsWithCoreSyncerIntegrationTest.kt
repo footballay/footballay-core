@@ -595,7 +595,9 @@ class FixtureApiSportsWithCoreSyncerIntegrationTest {
         assertThat(savedFixture!!.core).isNotNull
         assertThat(savedFixture.core!!.homeTeam).isNull()
         assertThat(savedFixture.core!!.awayTeam).isNotNull
-        assertThat(savedFixture.core!!.awayTeam!!.id).isEqualTo(teamApiSportsRepository.findByApiId(42L)!!.teamCore!!.id)
+        assertThat(
+            savedFixture.core!!.awayTeam!!.id,
+        ).isEqualTo(teamApiSportsRepository.findByApiId(42L)!!.teamCore!!.id)
         assertFixtureSeasonBound(savedFixture.apiId)
     }
 

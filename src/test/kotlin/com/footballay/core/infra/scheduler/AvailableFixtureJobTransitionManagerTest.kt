@@ -73,7 +73,11 @@ class AvailableFixtureJobTransitionManagerTest {
         manager.handle(
             fixtureUid = fixtureUid,
             result = MatchDataSyncResult.Live(Instant.now(), 45, FixtureStatusCode.HT),
-            context = AvailableFixtureJobContext(AvailableFixtureJobPhase.LIVE_MATCH, JobKey.jobKey("live", "live-match")),
+            context =
+                AvailableFixtureJobContext(
+                    AvailableFixtureJobPhase.LIVE_MATCH,
+                    JobKey.jobKey("live", "live-match"),
+                ),
         )
 
         verify(jobSchedulerService, never()).removeJob(any())
@@ -101,7 +105,11 @@ class AvailableFixtureJobTransitionManagerTest {
         manager.handle(
             fixtureUid = fixtureUid,
             result = MatchDataSyncResult.PostMatch(Instant.now(), false, 30),
-            context = AvailableFixtureJobContext(AvailableFixtureJobPhase.POST_MATCH, JobKey.jobKey("post", "post-match")),
+            context =
+                AvailableFixtureJobContext(
+                    AvailableFixtureJobPhase.POST_MATCH,
+                    JobKey.jobKey("post", "post-match"),
+                ),
         )
 
         verify(jobSchedulerService, never()).removeJob(any())
@@ -114,7 +122,11 @@ class AvailableFixtureJobTransitionManagerTest {
         manager.handle(
             fixtureUid = fixtureUid,
             result = MatchDataSyncResult.NotPlayed(FixtureStatusCode.CANC, Instant.now()),
-            context = AvailableFixtureJobContext(AvailableFixtureJobPhase.LIVE_MATCH, availableJobKey(MatchJobPhase.LIVE)),
+            context =
+                AvailableFixtureJobContext(
+                    AvailableFixtureJobPhase.LIVE_MATCH,
+                    availableJobKey(MatchJobPhase.LIVE),
+                ),
         )
 
         verify(jobSchedulerService).deleteFixtureJobs("league-1", fixtureUid, MatchJobOwner.AVAILABLE)
@@ -143,7 +155,11 @@ class AvailableFixtureJobTransitionManagerTest {
         manager.handle(
             fixtureUid = fixtureUid,
             result = MatchDataSyncResult.PreMatch(true, Instant.now(), true),
-            context = AvailableFixtureJobContext(AvailableFixtureJobPhase.LIVE_MATCH, JobKey.jobKey("live", "live-match")),
+            context =
+                AvailableFixtureJobContext(
+                    AvailableFixtureJobPhase.LIVE_MATCH,
+                    JobKey.jobKey("live", "live-match"),
+                ),
         )
 
         verify(jobSchedulerService, never()).removeJob(any())

@@ -23,8 +23,12 @@ enum class FixtureSyncPhase {
 class FixtureStatusClassifier {
     fun groupOf(status: FixtureStatusCode?): FixtureStatusGroup =
         when (status) {
+            // PST: API-Sports 는 당일 킥오프 지연도 PST 로 내려주고, 새 일정이 정해지면 NS 로 되돌린다.
+            // NOT_PLAYED 로 두면 개별 polling 이 끊겨 PST -> 1H 전환을 놓친다 (#66).
+            // PENDING 으로 두면 reconciler 의 collection window(kickoff 기준) 안에서만 polling 이 유지된다.
             FixtureStatusCode.TBD,
             FixtureStatusCode.NS,
+            FixtureStatusCode.PST,
             -> FixtureStatusGroup.PENDING
 
             FixtureStatusCode.FIRST_HALF,
@@ -43,7 +47,6 @@ class FixtureStatusClassifier {
             FixtureStatusCode.PEN,
             -> FixtureStatusGroup.NORMAL_FINISHED
 
-            FixtureStatusCode.PST,
             FixtureStatusCode.CANC,
             FixtureStatusCode.ABD,
             FixtureStatusCode.AWD,

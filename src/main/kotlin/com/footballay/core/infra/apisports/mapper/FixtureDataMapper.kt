@@ -1,5 +1,6 @@
 package com.footballay.core.infra.apisports.mapper
 
+import com.footballay.core.domain.fixture.FixtureStatusCode
 import com.footballay.core.infra.apisports.shared.dto.FixtureApiSportsSyncDto
 import com.footballay.core.infra.apisports.shared.dto.ScoreOfFixtureApiSportsCreateDto
 import com.footballay.core.infra.apisports.shared.dto.StatusOfFixtureApiSportsCreateDto
@@ -7,7 +8,6 @@ import com.footballay.core.infra.core.dto.FixtureCoreCreateDto
 import com.footballay.core.infra.core.dto.FixtureCoreUpdateDto
 import com.footballay.core.infra.persistence.apisports.entity.ApiSportsScore
 import com.footballay.core.infra.persistence.apisports.entity.ApiSportsStatus
-import com.footballay.core.domain.fixture.FixtureStatusCode
 import com.footballay.core.infra.persistence.core.entity.LeagueSeasonCore
 import com.footballay.core.infra.persistence.core.entity.TeamCore
 import org.springframework.stereotype.Component
@@ -86,7 +86,8 @@ class FixtureDataMapperImpl : FixtureDataMapper {
      *
      * @return 매칭되는 enum 값 또는 null (매칭 실패 시)
      */
-    override fun mapStatusToCore(apiStatus: StatusOfFixtureApiSportsCreateDto?): FixtureStatusCode? = apiStatus?.shortStatus?.let { FixtureStatusCode.fromString(it) }
+    override fun mapStatusToCore(apiStatus: StatusOfFixtureApiSportsCreateDto?): FixtureStatusCode? =
+        apiStatus?.shortStatus?.let { FixtureStatusCode.fromString(it) }
 
     /**
      * API Sports Score에서 풀타임 홈 골을 추출

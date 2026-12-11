@@ -66,7 +66,11 @@ class DataQualityRedisConfigTest {
     @Test
     fun `redis duplicate gate wins over noop duplicate gate when both configs are loaded`() {
         ApplicationContextRunner()
-            .withUserConfiguration(TestConfig::class.java, DataQualityRedisConfig::class.java, DataQualityNoopConfig::class.java)
+            .withUserConfiguration(
+                TestConfig::class.java,
+                DataQualityRedisConfig::class.java,
+                DataQualityNoopConfig::class.java,
+            )
             .withBean(StringRedisTemplate::class.java, Supplier { mock<StringRedisTemplate>() })
             .withPropertyValues(
                 "footballay.data-quality.enabled=true",

@@ -125,7 +125,11 @@ class AvailableFixtureFacade(
 
         val reconcileResult = reconcileFixtureJobs(fixtureCore)
         if (isNotSuccess(reconcileResult)) {
-            log.error("Fixture job reconcile failed while enabling available fixture - uid={}, result={}", fixtureCore.uid, reconcileResult)
+            log.error(
+                "Fixture job reconcile failed while enabling available fixture - uid={}, result={}",
+                fixtureCore.uid,
+                reconcileResult,
+            )
             setFixtureCoreAvailableFlag(available = false, fixtureCore)
             restoreFixtureJobState(fixtureCore, reconcileResult)
             return resultOfReconcileFail(fixtureCore.uid)
@@ -143,13 +147,21 @@ class AvailableFixtureFacade(
 
         val reconcileResult = reconcileFixtureJobs(fixtureCore)
         if (isNotSuccess(reconcileResult)) {
-            log.error("Fixture job reconcile failed while disabling available fixture - uid={}, result={}", fixtureCore.uid, reconcileResult)
+            log.error(
+                "Fixture job reconcile failed while disabling available fixture - uid={}, result={}",
+                fixtureCore.uid,
+                reconcileResult,
+            )
             setFixtureCoreAvailableFlag(available = true, fixtureCore)
             restoreFixtureJobState(fixtureCore, reconcileResult)
             return resultOfReconcileFail(fixtureCore.uid)
         }
 
-        log.info("Available fixture removed successfully - uid={}, reconcileResult={}", fixtureCore.uid, reconcileResult)
+        log.info(
+            "Available fixture removed successfully - uid={}, reconcileResult={}",
+            fixtureCore.uid,
+            reconcileResult,
+        )
         return DomainResult.Success(fixtureCore.uid)
     }
 
@@ -162,10 +174,11 @@ class AvailableFixtureFacade(
     }
 
     private fun reconcileFixtureJobs(fixtureCore: FixtureCore): ReconcileResult {
-        val leagueUid = fixtureCore.leagueSeason?.league?.uid ?: run {
-            log.error("FixtureCore has no league season - fixtureUid={}", fixtureCore.uid)
-            error("FixtureCore has no league season: ${fixtureCore.uid}")
-        }
+        val leagueUid =
+            fixtureCore.leagueSeason?.league?.uid ?: run {
+                log.error("FixtureCore has no league season - fixtureUid={}", fixtureCore.uid)
+                error("FixtureCore has no league season: ${fixtureCore.uid}")
+            }
         return combineReconcileResults(
             fixtureUid = fixtureCore.uid,
             leagueUid = leagueUid,
@@ -250,9 +263,11 @@ class AvailableFixtureFacade(
         return this
     }
 
-    private fun findFixtureOfApiSports(fixtureApiId: Long): FixtureApiSports? = fixtureApiSportsRepository.findByApiId(fixtureApiId)
+    private fun findFixtureOfApiSports(fixtureApiId: Long): FixtureApiSports? =
+        fixtureApiSportsRepository.findByApiId(fixtureApiId)
 
-    private fun findFixtureWithApiSports(fixtureCoreUid: String) = fixtureCoreRepository.findWithApiSportsByUid(fixtureCoreUid)
+    private fun findFixtureWithApiSports(fixtureCoreUid: String) =
+        fixtureCoreRepository.findWithApiSportsByUid(fixtureCoreUid)
 
     private fun resultIfAlreadyAvailable(fixtureCore: FixtureCore): DomainResult<String, DomainFail>? {
         if (!fixtureCore.available) {

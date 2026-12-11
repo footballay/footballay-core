@@ -213,7 +213,9 @@ class FixtureCanonicalJsonPipelineTest {
         val secondJson = canonicalJson(second)
 
         assertThat(firstJson).isEqualTo(secondJson)
-        assertThat(firstJson).contains(""""xg":[{"elapsed":10,"xg":"0.20"},{"elapsed":15,"xg":"0.15"},{"elapsed":15,"xg":"0.45"}]""")
+        assertThat(
+            firstJson,
+        ).contains(""""xg":[{"elapsed":10,"xg":"0.20"},{"elapsed":15,"xg":"0.15"},{"elapsed":15,"xg":"0.45"}]""")
     }
 
     @Test
@@ -243,13 +245,17 @@ class FixtureCanonicalJsonPipelineTest {
         assertThat(firstJson).isNotEqualTo(secondJson)
     }
 
-    private fun canonicalJson(response: FixtureEventsResponse): String = writer.writeAsString(canonicalizer.canonicalize(response))
+    private fun canonicalJson(response: FixtureEventsResponse): String =
+        writer.writeAsString(canonicalizer.canonicalize(response))
 
-    private fun canonicalJson(response: FixtureLineupResponse): String = writer.writeAsString(canonicalizer.canonicalize(response))
+    private fun canonicalJson(response: FixtureLineupResponse): String =
+        writer.writeAsString(canonicalizer.canonicalize(response))
 
-    private fun canonicalJson(response: FixtureStatisticsResponse): String = writer.writeAsString(canonicalizer.canonicalize(response))
+    private fun canonicalJson(response: FixtureStatisticsResponse): String =
+        writer.writeAsString(canonicalizer.canonicalize(response))
 
-    private fun canonicalBytes(response: FixtureLineupResponse): ByteArray = writer.writeAsBytes(canonicalizer.canonicalize(response))
+    private fun canonicalBytes(response: FixtureLineupResponse): ByteArray =
+        writer.writeAsBytes(canonicalizer.canonicalize(response))
 
     private fun event(
         sequence: Int,
@@ -259,8 +265,21 @@ class FixtureCanonicalJsonPipelineTest {
         sequence = sequence,
         elapsed = sequence * 10,
         extraTime = null,
-        team = FixtureEventsResponse.TeamInfo(teamUid = "team-$sequence", name = "Team $sequence", shortName = null, playerColor = null),
-        player = FixtureEventsResponse.PlayerInfo(matchPlayerUid = "mp-$playerSuffix", playerUid = "player-$playerSuffix", name = "Player $playerSuffix", shortName = null, number = sequence),
+        team =
+            FixtureEventsResponse.TeamInfo(
+                teamUid = "team-$sequence",
+                name = "Team $sequence",
+                shortName = null,
+                playerColor = null,
+            ),
+        player =
+            FixtureEventsResponse.PlayerInfo(
+                matchPlayerUid = "mp-$playerSuffix",
+                playerUid = "player-$playerSuffix",
+                name = "Player $playerSuffix",
+                shortName = null,
+                number = sequence,
+            ),
         assist = null,
         type = type,
         detail = "$type detail",

@@ -238,15 +238,15 @@ class DefaultApiSportsRawResponseCollectorTest {
     }
 
     private class RejectingThreadPoolTaskExecutor : ThreadPoolTaskExecutor() {
-        override fun execute(task: Runnable) {
-            throw RejectedExecutionException("queue full")
-        }
+        override fun execute(task: Runnable): Unit = throw RejectedExecutionException("queue full")
     }
 
     private companion object {
         private const val RAW_JSON = """{"response":[{"fixture":{"id":1208397}}]}"""
         private const val CANONICAL_HASH = "hash"
-        private const val OBJECT_KEY = "data-quality/raw/api-sports/fixtureSingle/2026/07/02/fixtureId-1208397/object.json.gz"
+        private const val OBJECT_KEY =
+            "data-quality/raw/api-sports/fixtureSingle/2026/07/02/" +
+                "fixtureId-1208397/object.json.gz"
         private val PARAMETERS = listOf(RawResponseParameter(name = "fixtureId", value = "1208397"))
         private val ULID_REGEX = Regex("[0-9A-HJKMNP-TV-Z]{26}")
         private val GZIP_BYTES = byteArrayOf(1, 2, 3)

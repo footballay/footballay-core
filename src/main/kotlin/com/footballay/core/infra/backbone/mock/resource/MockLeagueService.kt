@@ -5,9 +5,9 @@ import com.footballay.core.common.result.DomainResult
 import com.footballay.core.domain.model.LeagueModel
 import com.footballay.core.infra.persistence.core.entity.LeagueCore
 import com.footballay.core.infra.persistence.core.entity.LeagueSeasonCore
-import com.footballay.core.infra.persistence.core.repository.LeagueSeasonCoreRepository
 import com.footballay.core.infra.persistence.core.repository.FixtureCoreRepository
 import com.footballay.core.infra.persistence.core.repository.LeagueCoreRepository
+import com.footballay.core.infra.persistence.core.repository.LeagueSeasonCoreRepository
 import com.footballay.core.infra.persistence.mockbackbone.entity.MockBackboneLeague
 import com.footballay.core.infra.persistence.mockbackbone.repository.MockBackboneLeagueRepository
 import org.springframework.stereotype.Service
@@ -84,6 +84,5 @@ class MockLeagueService(
         return DomainResult.Success(result)
     }
 
-    fun toModel(mockLeague: MockBackboneLeague): LeagueModel =
-        modelMapper.toLeagueModel(mockLeague.league)
+    fun toModel(mockLeague: MockBackboneLeague): LeagueModel = modelMapper.toLeagueModel(mockLeague.league)
 }

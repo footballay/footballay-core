@@ -1,19 +1,19 @@
 package com.footballay.core.domain.model.mapper
 
-import com.footballay.core.domain.model.TeamApiSportsExtension
+import com.footballay.core.domain.fixture.FixtureStatusCode
 import com.footballay.core.domain.model.FixtureApiSportsExtension
 import com.footballay.core.domain.model.FixtureModel
 import com.footballay.core.domain.model.LeagueApiSportsExtension
 import com.footballay.core.domain.model.LeagueModel
 import com.footballay.core.domain.model.PlayerApiSportsExtension
 import com.footballay.core.domain.model.PlayerModel
+import com.footballay.core.domain.model.TeamApiSportsExtension
 import com.footballay.core.domain.model.TeamModel
 import com.footballay.core.infra.persistence.apisports.entity.FixtureApiSports
 import com.footballay.core.infra.persistence.apisports.entity.LeagueApiSports
 import com.footballay.core.infra.persistence.apisports.entity.PlayerApiSports
 import com.footballay.core.infra.persistence.apisports.entity.TeamApiSports
 import com.footballay.core.infra.persistence.core.entity.FixtureCore
-import com.footballay.core.domain.fixture.FixtureStatusCode
 import com.footballay.core.infra.persistence.core.entity.LeagueCore
 import com.footballay.core.infra.persistence.core.entity.PlayerCore
 import com.footballay.core.infra.persistence.core.entity.TeamCore

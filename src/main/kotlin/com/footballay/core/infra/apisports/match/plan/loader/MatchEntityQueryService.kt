@@ -1,6 +1,5 @@
 package com.footballay.core.infra.apisports.match.plan.loader
 
-
 /**
  * Live 경기 엔티티 조회를 담당하는 서비스
  *

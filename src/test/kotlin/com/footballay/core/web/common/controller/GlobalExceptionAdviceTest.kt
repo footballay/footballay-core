@@ -4,7 +4,6 @@ import com.footballay.core.config.JacksonConfig
 import com.footballay.core.web.admin.apisports.controller.AdminValidationExceptionHandler
 import com.footballay.core.web.admin.mockbackbone.controller.AdminMockBackboneController
 import io.mockk.mockk
-import java.nio.charset.StandardCharsets
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -34,6 +33,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
+import java.nio.charset.StandardCharsets
 
 /** API v1의 제한된 요청 오류 계약과 기존 예외 처리 우선순위를 검증합니다. */
 class GlobalExceptionAdviceTest {
@@ -41,14 +41,20 @@ class GlobalExceptionAdviceTest {
 
     @BeforeEach
     fun setUp() {
-        mvc = MockMvcBuilders
-            .standaloneSetup(RequestController(), RootController(), SpecificController(), AdminMockBackboneController(mockk()))
-            .setControllerAdvice(GlobalExceptionAdvice(), AdminValidationExceptionHandler())
-            .setMessageConverters(
-                StringHttpMessageConverter(StandardCharsets.UTF_8),
-                MappingJackson2HttpMessageConverter(JacksonConfig().objectMapper()),
-            )
-            .build()
+        mvc =
+            MockMvcBuilders
+                .standaloneSetup(
+                    RequestController(),
+                    RootController(),
+                    SpecificController(),
+                    AdminMockBackboneController(mockk()),
+                )
+                .setControllerAdvice(GlobalExceptionAdvice(), AdminValidationExceptionHandler())
+                .setMessageConverters(
+                    StringHttpMessageConverter(StandardCharsets.UTF_8),
+                    MappingJackson2HttpMessageConverter(JacksonConfig().objectMapper()),
+                )
+                .build()
     }
 
     @ParameterizedTest
@@ -57,7 +63,8 @@ class GlobalExceptionAdviceTest {
     fun invalidBodyReturnsV1Error(body: String) {
         assertError(
             post("/api/v1/requests/body").contentType(MediaType.APPLICATION_JSON).content(body),
-            "INVALID_REQUEST_BODY", "요청 본문 형식이 올바르지 않습니다.",
+            "INVALID_REQUEST_BODY",
+            "요청 본문 형식이 올바르지 않습니다.",
         )
     }
 
@@ -81,7 +88,8 @@ class GlobalExceptionAdviceTest {
     fun invalidQueryParameterReturnsV1Error() {
         assertError(
             get("/api/v1/requests/typed").param("number", "private-input"),
-            "INVALID_REQUEST_PARAMETER", "요청 파라미터 형식이 올바르지 않습니다.",
+            "INVALID_REQUEST_PARAMETER",
+            "요청 파라미터 형식이 올바르지 않습니다.",
         )
     }
 
@@ -90,7 +98,8 @@ class GlobalExceptionAdviceTest {
     fun invalidPathParameterReturnsV1Error() {
         assertError(
             get("/api/v1/requests/typed/private-input"),
-            "INVALID_REQUEST_PARAMETER", "요청 파라미터 형식이 올바르지 않습니다.",
+            "INVALID_REQUEST_PARAMETER",
+            "요청 파라미터 형식이 올바르지 않습니다.",
         )
     }
 
@@ -99,7 +108,8 @@ class GlobalExceptionAdviceTest {
     fun missingParameterReturnsV1Error() {
         assertError(
             get("/api/v1/requests/typed"),
-            "MISSING_REQUEST_PARAMETER", "필수 요청 파라미터가 누락되었습니다.",
+            "MISSING_REQUEST_PARAMETER",
+            "필수 요청 파라미터가 누락되었습니다.",
         )
     }
 
@@ -108,7 +118,8 @@ class GlobalExceptionAdviceTest {
     fun contextPathDoesNotChangeApiScope() {
         assertError(
             get("/footballay/api/v1/requests/typed").contextPath("/footballay"),
-            "MISSING_REQUEST_PARAMETER", "필수 요청 파라미터가 누락되었습니다.",
+            "MISSING_REQUEST_PARAMETER",
+            "필수 요청 파라미터가 누락되었습니다.",
         )
     }
 
@@ -148,14 +159,20 @@ class GlobalExceptionAdviceTest {
     @Test
     @DisplayName("관리자 field validation은 기존 errors 목록과 응답 코드를 유지합니다")
     fun adminValidationKeepsExistingContract() {
-        mvc.perform(post("/api/v1/admin/mock/leagues")
-            .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"\"}"))
+        mvc.perform(
+            post("/api/v1/admin/mock/leagues")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"\"}"),
+        )
             .andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.code").value("WEB_VALIDATION_ERROR"))
             .andExpect(jsonPath("$.errors[0].field").value("name"))
     }
 
-    private fun assertError(request: MockHttpServletRequestBuilder, code: String, message: String) {
+    private fun assertError(
+        request: MockHttpServletRequestBuilder,
+        code: String,
+        message: String,
+    ) {
         mvc.perform(request)
             .andExpect(status().isBadRequest)
             .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
@@ -165,16 +182,24 @@ class GlobalExceptionAdviceTest {
     @RestController
     @RequestMapping("/api/v1/requests", "/api/requests", "/api/v10/requests", "/web/requests")
     class RequestController {
-        data class Body(val number: Int)
+        data class Body(
+            val number: Int,
+        )
 
         @PostMapping("/body")
-        fun body(@RequestBody body: Body) = body.number
+        fun body(
+            @RequestBody body: Body,
+        ) = body.number
 
         @GetMapping("/typed")
-        fun typed(@RequestParam("number") number: Int) = number
+        fun typed(
+            @RequestParam("number") number: Int,
+        ) = number
 
         @GetMapping("/typed/{number}")
-        fun path(@PathVariable("number") number: Int) = number
+        fun path(
+            @PathVariable("number") number: Int,
+        ) = number
 
         @GetMapping("/unknown")
         fun unknown(): Unit = throw IllegalStateException("private failure")
@@ -183,13 +208,17 @@ class GlobalExceptionAdviceTest {
     @RestController
     class RootController {
         @GetMapping("/api/v1")
-        fun root(@RequestParam("number") number: Int) = number
+        fun root(
+            @RequestParam("number") number: Int,
+        ) = number
     }
 
     @RestController
     class SpecificController {
         @GetMapping("/api/v1/specific")
-        fun typed(@RequestParam("number") number: Int) = number
+        fun typed(
+            @RequestParam("number") number: Int,
+        ) = number
 
         @ExceptionHandler(MethodArgumentTypeMismatchException::class)
         fun handle() = ResponseEntity.status(HttpStatus.CONFLICT).body("controller-specific")

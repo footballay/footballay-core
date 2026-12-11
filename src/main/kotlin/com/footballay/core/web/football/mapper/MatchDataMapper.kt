@@ -85,9 +85,7 @@ class MatchDataMapper {
         )
     }
 
-    fun toAvailableLeagueResponses(
-        models: List<LocalizedAvailableLeagueModel>,
-    ): List<AvailableLeagueResponse> =
+    fun toAvailableLeagueResponses(models: List<LocalizedAvailableLeagueModel>): List<AvailableLeagueResponse> =
         models.map { model ->
             AvailableLeagueResponse(
                 uid = model.uid,
@@ -97,9 +95,7 @@ class MatchDataMapper {
             )
         }
 
-    fun toFixtureByLeagueResponses(
-        models: List<LocalizedFixtureByLeagueModel>,
-    ): List<FixtureByLeagueResponse> =
+    fun toFixtureByLeagueResponses(models: List<LocalizedFixtureByLeagueModel>): List<FixtureByLeagueResponse> =
         models.map { model -> model.toResponse() }
 
     private fun LocalizedFixtureInfoModel.Team.toResponse(): FixtureInfoResponse.TeamInfo =
@@ -239,6 +235,8 @@ class MatchDataMapper {
             substitute = substitute,
         )
 
+    // 반환 타입이 길어 시그니처를 줄바꿈할 수 없다.
+    @Suppress("ktlint:standard:max-line-length")
     private fun LocalizedFixtureStatisticsModel.TeamWithStatistics.toResponse(): FixtureStatisticsResponse.TeamWithStatistics {
         val playerStatistics = playerStatistics.map { player -> player.toResponse() }
 
@@ -258,6 +256,8 @@ class MatchDataMapper {
             playerColor = playerColor.toResponse(),
         )
 
+    // 반환 타입이 길어 시그니처를 줄바꿈할 수 없다.
+    @Suppress("ktlint:standard:max-line-length")
     private fun LocalizedFixtureStatisticsModel.PlayerWithStatistics.toResponse(): FixtureStatisticsResponse.PlayerWithStatistics =
         FixtureStatisticsResponse.PlayerWithStatistics(
             player = player.toResponse(),
@@ -293,6 +293,8 @@ class MatchDataMapper {
         )
     }
 
+    // 반환 타입이 길어 시그니처를 줄바꿈할 수 없다.
+    @Suppress("ktlint:standard:max-line-length")
     private fun FixtureStatisticsModel.PlayerWithStatistics.toResponse(): FixtureStatisticsResponse.PlayerWithStatistics {
         val player =
             FixtureStatisticsResponse.PlayerInfo(

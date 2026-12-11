@@ -39,5 +39,6 @@ open class LeagueApiSportsSeason(
     @MapKey(name = "apiId")
     var fixtures: Map<Long, @JvmSuppressWildcards FixtureApiSports> = emptyMap()
 
-    override fun toString(): String = "LeagueApiSportsSeason(seasonEnd=$seasonEnd, seasonStart=$seasonStart, seasonYear=$seasonYear, id=$id)"
+    override fun toString(): String =
+        "LeagueApiSportsSeason(seasonEnd=$seasonEnd, seasonStart=$seasonStart, seasonYear=$seasonYear, id=$id)"
 }

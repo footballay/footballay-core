@@ -16,5 +16,6 @@ class MongoQualityResultRepositoryAdapter(
         pageable: Pageable,
     ): Page<QualityResultDocument> = qualityResultMongoRepository.findPage(condition, pageable)
 
-    override fun findById(resultId: String): QualityResultDocument? = qualityResultMongoRepository.findById(resultId).orElse(null)
+    override fun findById(resultId: String): QualityResultDocument? =
+        qualityResultMongoRepository.findById(resultId).orElse(null)
 }

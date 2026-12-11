@@ -1,9 +1,9 @@
 package com.footballay.core.infra.persistence.apisports.repository
 
-import com.footballay.core.infra.persistence.apisports.read.FixtureInfoTeamsRow
-import com.footballay.core.infra.persistence.apisports.read.FixtureEventPlayerStatisticsRow
-import com.footballay.core.infra.persistence.apisports.read.FixturePlayerStatisticsRow
 import com.footballay.core.infra.persistence.apisports.entity.FixtureApiSports
+import com.footballay.core.infra.persistence.apisports.read.FixtureEventPlayerStatisticsRow
+import com.footballay.core.infra.persistence.apisports.read.FixtureInfoTeamsRow
+import com.footballay.core.infra.persistence.apisports.read.FixturePlayerStatisticsRow
 import org.springframework.data.jpa.repository.EntityGraph
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
@@ -28,7 +28,9 @@ interface FixtureApiSportsRepository : JpaRepository<FixtureApiSports, Long> {
         WHERE c.uid = :coreUid
         """,
     )
-    fun findInfoWithTeamsByCoreUid(@Param("coreUid") coreUid: String): FixtureInfoTeamsRow?
+    fun findInfoWithTeamsByCoreUid(
+        @Param("coreUid") coreUid: String,
+    ): FixtureInfoTeamsRow?
 
     @EntityGraph(attributePaths = ["core"])
     fun findByCoreUid(coreUid: String): FixtureApiSports?

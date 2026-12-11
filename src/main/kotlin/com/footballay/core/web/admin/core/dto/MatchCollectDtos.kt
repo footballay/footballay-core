@@ -9,7 +9,11 @@ import java.time.Instant
 
 @Schema(description = "리그 MatchCollect 정책 변경 요청")
 data class MatchCollectUpdateRequest(
-    @field:Schema(description = "리그 MatchCollect 정책", allowableValues = ["NONE", "FINISHED", "LIVE"], example = "FINISHED")
+    @field:Schema(
+        description = "리그 MatchCollect 정책",
+        allowableValues = ["NONE", "FINISHED", "LIVE"],
+        example = "FINISHED",
+    )
     @field:NotNull
     val matchCollect: MatchCollect,
 )
@@ -18,7 +22,11 @@ data class MatchCollectUpdateRequest(
 data class MatchCollectUpdateResponse(
     @field:Schema(description = "LeagueCore UID", example = "abcd1234")
     val uid: String,
-    @field:Schema(description = "변경 후 MatchCollect 정책", allowableValues = ["NONE", "FINISHED", "LIVE"], example = "FINISHED")
+    @field:Schema(
+        description = "변경 후 MatchCollect 정책",
+        allowableValues = ["NONE", "FINISHED", "LIVE"],
+        example = "FINISHED",
+    )
     val matchCollect: MatchCollect,
     @field:Schema(description = "변경 직후 Quartz reconcile 성공 여부", example = "true")
     val reconcileSuccess: Boolean,
@@ -44,7 +52,11 @@ data class AdminMatchCollectExecutionResponse(
 
 @Schema(description = "운영자 단건 MatchCollect 실행 중 provider sync 결과")
 data class AdminMatchDataSyncResultResponse(
-    @field:Schema(description = "provider sync 결과 타입", allowableValues = ["PRE_MATCH", "LIVE", "POST_MATCH", "NOT_PLAYED", "ERROR"], example = "POST_MATCH")
+    @field:Schema(
+        description = "provider sync 결과 타입",
+        allowableValues = ["PRE_MATCH", "LIVE", "POST_MATCH", "NOT_PLAYED", "ERROR"],
+        example = "POST_MATCH",
+    )
     val resultType: String,
     @field:Schema(description = "provider 응답 기준 kickoff time", example = "2026-06-25T12:00:00Z", nullable = true)
     val kickoffTime: Instant?,

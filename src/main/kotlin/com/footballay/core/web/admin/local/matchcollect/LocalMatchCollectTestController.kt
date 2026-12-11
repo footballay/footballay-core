@@ -181,6 +181,5 @@ class LocalMatchCollectTestController(
     @PostMapping("/quartz/fire")
     fun fireQuartzJob(
         @RequestBody @Valid request: LocalQuartzFireRequest,
-    ): ResponseEntity<LocalQuartzFireResponse> =
-        ResponseEntity.ok(localMatchCollectTestService.fireQuartzJob(request))
+    ): ResponseEntity<LocalQuartzFireResponse> = ResponseEntity.ok(localMatchCollectTestService.fireQuartzJob(request))
 }

@@ -12,6 +12,7 @@ import com.footballay.core.infra.apisports.shared.dto.FixtureApiSportsSyncDto
 import com.footballay.core.infra.apisports.shared.dto.TeamOfFixtureApiSportsCreateDto
 import com.footballay.core.infra.apisports.shared.dto.VenueOfFixtureApiSportsCreateDto
 import com.footballay.core.infra.core.FixtureCoreSyncService
+import com.footballay.core.infra.core.dto.FixtureCoreUpdateDto
 import com.footballay.core.infra.persistence.apisports.entity.FixtureApiSports
 import com.footballay.core.infra.persistence.apisports.entity.LeagueApiSports
 import com.footballay.core.infra.persistence.apisports.entity.LeagueApiSportsSeason
@@ -23,11 +24,8 @@ import com.footballay.core.infra.persistence.apisports.repository.LeagueApiSport
 import com.footballay.core.infra.persistence.apisports.repository.TeamApiSportsRepository
 import com.footballay.core.infra.persistence.apisports.repository.VenueApiSportsRepository
 import com.footballay.core.infra.persistence.core.entity.FixtureCore
-import com.footballay.core.infra.persistence.core.entity.LeagueCore
 import com.footballay.core.infra.persistence.core.entity.LeagueSeasonCore
-import com.footballay.core.infra.persistence.core.entity.TeamCore
 import com.footballay.core.infra.persistence.core.repository.LeagueSeasonCoreRepository
-import com.footballay.core.infra.core.dto.FixtureCoreUpdateDto
 import com.footballay.core.logger
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -145,7 +143,8 @@ class FixtureApiSportsWithCoreSyncer(
      * 개별 dto의 유효성을 검증하고, invalid한 dto는 제외합니다.
      * 전체 처리를 중단시키지 않고 유효한 dto만 처리를 계속합니다.
      */
-    private fun filterValidDtos(dtos: List<FixtureApiSportsSyncDto>): List<FixtureApiSportsSyncDto> = dtos.filter { validateFixtureDto(it) }
+    private fun filterValidDtos(dtos: List<FixtureApiSportsSyncDto>): List<FixtureApiSportsSyncDto> =
+        dtos.filter { validateFixtureDto(it) }
 
     /**
      * 개별 FixtureApiSportsCreateDto 검증
@@ -273,11 +272,15 @@ class FixtureApiSportsWithCoreSyncer(
                 ?: throw IllegalStateException("League not found with apiId: $leagueApiId and season: $seasonYear")
         log.info("Found league: {}", league.name)
 
-        val existingSeason = collectedLeague?.let {
-            // 같은 트랜잭션에서 이미 초기화된 seasons는 fetch 결과로 교체되지 않을 수 있습니다.
-            it.seasons.firstOrNull { season -> season.seasonYear == seasonYear }
-                ?: leagueApiSportsSeasonRepository.findByLeagueApiIdAndSeasonYearWithCoreSeason(leagueApiId, seasonYear)
-        }
+        val existingSeason =
+            collectedLeague?.let {
+                // 같은 트랜잭션에서 이미 초기화된 seasons는 fetch 결과로 교체되지 않을 수 있습니다.
+                it.seasons.firstOrNull { season -> season.seasonYear == seasonYear }
+                    ?: leagueApiSportsSeasonRepository.findByLeagueApiIdAndSeasonYearWithCoreSeason(
+                        leagueApiId,
+                        seasonYear,
+                    )
+            }
         val fixturesBySeason = existingSeason?.fixtures?.values?.toList().orEmpty()
         val providerSeason = findOrCreateProviderSeason(league, seasonYear, existingSeason)
         val coreSeason = requireNotNull(providerSeason.leagueSeasonCore)
@@ -343,7 +346,12 @@ class FixtureApiSportsWithCoreSyncer(
                 if (matchTeam != null && matchTeam.getTeamApiId() != requestedTeamApiId) {
                     log.error(
                         "Schedule/match team mismatch: fixtureUid={}, fixtureApiId={}, side={}, matchTeamId={}, storedTeamApiId={}, requestedTeamApiId={}",
-                        fixture.core?.uid, fixture.apiId, side, matchTeam.id, matchTeam.getTeamApiId(), requestedTeamApiId,
+                        fixture.core?.uid,
+                        fixture.apiId,
+                        side,
+                        matchTeam.id,
+                        matchTeam.getTeamApiId(),
+                        requestedTeamApiId,
                     )
                 }
             }
@@ -355,17 +363,23 @@ class FixtureApiSportsWithCoreSyncer(
         seasonYear: Int,
         providerSeason: LeagueApiSportsSeason?,
     ): LeagueApiSportsSeason {
-        val coreLeague = requireNotNull(league.leagueCore) { "LeagueCore must not be null for fixture sync. leagueApiId=${league.apiId}" }
-        val coreSeason = providerSeason?.leagueSeasonCore
-            ?.takeIf { it.seasonYear == seasonYear && it.league.id == coreLeague.id }
-            ?: leagueSeasonCoreRepository.findByLeagueAndSeasonYear(coreLeague, seasonYear)
-            ?: leagueSeasonCoreRepository.save(
-                LeagueSeasonCore(
-                    league = coreLeague, seasonYear = seasonYear,
-                    seasonStart = providerSeason?.seasonStart, seasonEnd = providerSeason?.seasonEnd,
-                    current = league.currentSeason == seasonYear,
-                ),
-            )
+        val coreLeague =
+            requireNotNull(league.leagueCore) {
+                "LeagueCore must not be null for fixture sync. leagueApiId=${league.apiId}"
+            }
+        val coreSeason =
+            providerSeason?.leagueSeasonCore
+                ?.takeIf { it.seasonYear == seasonYear && it.league.id == coreLeague.id }
+                ?: leagueSeasonCoreRepository.findByLeagueAndSeasonYear(coreLeague, seasonYear)
+                ?: leagueSeasonCoreRepository.save(
+                    LeagueSeasonCore(
+                        league = coreLeague,
+                        seasonYear = seasonYear,
+                        seasonStart = providerSeason?.seasonStart,
+                        seasonEnd = providerSeason?.seasonEnd,
+                        current = league.currentSeason == seasonYear,
+                    ),
+                )
         // 경기 요청은 소속만 연결하며 기존 시즌의 날짜·coverage·current 정보는 덮어쓰지 않습니다.
         return if (providerSeason == null) {
             leagueApiSportsSeasonRepository.save(
@@ -463,7 +477,11 @@ class FixtureApiSportsWithCoreSyncer(
             dto.venue?.let { venueDto ->
                 val venueApiId =
                     venueDto.apiId?.takeIf { it > 0 } ?: run {
-                        log.debug("Fixture apiId={} has unmanaged venue apiId={}. Skipping venue.", dto.apiId, venueDto.apiId)
+                        log.debug(
+                            "Fixture apiId={} has unmanaged venue apiId={}. Skipping venue.",
+                            dto.apiId,
+                            venueDto.apiId,
+                        )
                         return@let
                     }
 
@@ -526,7 +544,8 @@ class FixtureApiSportsWithCoreSyncer(
     /**
      * 새 VenueApiSports 생성
      */
-    private fun createVenueApiSports(dto: VenueOfFixtureApiSportsCreateDto): VenueApiSports = venueApiSportsFactory.createVenueApiSports(dto)
+    private fun createVenueApiSports(dto: VenueOfFixtureApiSportsCreateDto): VenueApiSports =
+        venueApiSportsFactory.createVenueApiSports(dto)
 
     /**
      * 기존 VenueApiSports 업데이트
@@ -621,7 +640,8 @@ class FixtureApiSportsWithCoreSyncer(
         }
 
         val existingTeamsByApiId: MutableMap<Long, TeamApiSports> = mapExistingTeamsByApiId(fixtureData)
-        val teamAvailabilityCheck: FixtureTeamAvailabilityCheck = checkFixtureTeamAvailability(existingTeamsByApiId, requestedTeamDtos)
+        val teamAvailabilityCheck: FixtureTeamAvailabilityCheck =
+            checkFixtureTeamAvailability(existingTeamsByApiId, requestedTeamDtos)
 
         if (teamAvailabilityCheck.missingTeamDtos.isNotEmpty()) {
             val missingApiIds = teamAvailabilityCheck.missingTeamDtos.keys.sorted()
@@ -672,7 +692,9 @@ class FixtureApiSportsWithCoreSyncer(
         )
     }
 
-    private fun extractTeamDtosByApiId(dtos: List<FixtureApiSportsSyncDto>): Map<Long, TeamOfFixtureApiSportsCreateDto> {
+    private fun extractTeamDtosByApiId(
+        dtos: List<FixtureApiSportsSyncDto>,
+    ): Map<Long, TeamOfFixtureApiSportsCreateDto> {
         val result = linkedMapOf<Long, TeamOfFixtureApiSportsCreateDto>()
         dtos.forEach { dto ->
             dto.homeTeam?.apiId?.let { result[it] = dto.homeTeam!! }
@@ -762,7 +784,8 @@ class FixtureApiSportsWithCoreSyncer(
 
         // Map<Team ApiId, TeamApiSports>
         val teamEntityFromApiId = fixtureData.teams.filter { it.apiId != null }.associateBy { it.apiId!! }
-        val savedUidToCoreMap = saveFixtureCoreAndGetMap(uidFixtureApiSyncDtoPairs, teamEntityFromApiId, fixtureData.coreSeason)
+        val savedUidToCoreMap =
+            saveFixtureCoreAndGetMap(uidFixtureApiSyncDtoPairs, teamEntityFromApiId, fixtureData.coreSeason)
         log.info("Successfully created {} FixtureCores", savedUidToCoreMap.size)
 
         // Map<ApiId, FixtureCore>
@@ -868,8 +891,10 @@ class FixtureApiSportsWithCoreSyncer(
         val updatedUidToCoreMap = fixtureCoreSyncService.updateFixtureCores(updatePairs)
         val uidToApiId =
             fixtureCases.bothExistFixtures.associate { fixtureWithDto ->
-                val core = fixtureWithDto.entity.core ?: throw IllegalStateException("FixtureCore must exist for update case")
-                val apiId = fixtureWithDto.dto.apiId ?: throw IllegalArgumentException("ApiId is required for core update")
+                val core =
+                    fixtureWithDto.entity.core ?: throw IllegalStateException("FixtureCore must exist for update case")
+                val apiId =
+                    fixtureWithDto.dto.apiId ?: throw IllegalArgumentException("ApiId is required for core update")
                 core.uid to apiId
             }
 
@@ -1030,5 +1055,6 @@ class FixtureApiSportsWithCoreSyncer(
         fixtureData: FixtureDataCollection,
         venueMap: Map<Long, VenueApiSports>,
         coreMap: Map<Long, FixtureCore>,
-    ): FixtureApiSports = fixtureApiSportsFactory.updateFixtureApiSports(existingFixture, dto, fixtureData, venueMap, coreMap)
+    ): FixtureApiSports =
+        fixtureApiSportsFactory.updateFixtureApiSports(existingFixture, dto, fixtureData, venueMap, coreMap)
 }

@@ -27,7 +27,10 @@ import java.util.Date
 class MatchJobRegistrarTest {
     @Test
     fun cleanupDistinguishesAbsenceFromFailureAndCanBeRetried() {
-        val key = MatchJobKeyFactory.jobKey(MatchJobIdentity(MatchJobOwner.MATCHCOLLECT, MatchJobPhase.LIVE, "league", "fixture"))
+        val key =
+            MatchJobKeyFactory.jobKey(
+                MatchJobIdentity(MatchJobOwner.MATCHCOLLECT, MatchJobPhase.LIVE, "league", "fixture"),
+            )
         var failOnce = true
         whenever(scheduler.deleteJob(any())).thenAnswer { invocation ->
             if (invocation.getArgument<JobKey>(0) == key && failOnce) {
@@ -56,7 +59,9 @@ class MatchJobRegistrarTest {
         assertThat(result.failedKeys).isEmpty()
         MatchJobOwner.entries.forEach { owner ->
             MatchJobPhase.entries.forEach { phase ->
-                verify(scheduler).deleteJob(MatchJobKeyFactory.jobKey(MatchJobIdentity(owner, phase, "league", "fixture")))
+                verify(
+                    scheduler,
+                ).deleteJob(MatchJobKeyFactory.jobKey(MatchJobIdentity(owner, phase, "league", "fixture")))
             }
         }
     }
@@ -96,8 +101,12 @@ class MatchJobRegistrarTest {
         val identity = availableIdentity(MatchJobPhase.PRE)
         val schedule = preSchedule(Instant.parse("2026-05-14T10:00:00Z"))
         whenever(scheduler.checkExists(MatchJobKeyFactory.jobKey(identity))).thenReturn(true)
-        whenever(scheduler.getJobDetail(MatchJobKeyFactory.jobKey(identity))).thenReturn(existingJob(identity, schedule))
-        whenever(scheduler.getTriggersOfJob(MatchJobKeyFactory.jobKey(identity))).thenReturn(listOf(existingTrigger(identity, schedule)))
+        whenever(
+            scheduler.getJobDetail(MatchJobKeyFactory.jobKey(identity)),
+        ).thenReturn(existingJob(identity, schedule))
+        whenever(
+            scheduler.getTriggersOfJob(MatchJobKeyFactory.jobKey(identity)),
+        ).thenReturn(listOf(existingTrigger(identity, schedule)))
 
         val result = registrar.registerOrReplaceDetailed(identity, schedule)
 
@@ -113,8 +122,12 @@ class MatchJobRegistrarTest {
         val schedule = preSchedule(Instant.parse("2026-05-14T10:00:00Z"))
         val oldSchedule = schedule.copy(repeatIntervalSeconds = 30)
         whenever(scheduler.checkExists(MatchJobKeyFactory.jobKey(identity))).thenReturn(true)
-        whenever(scheduler.getJobDetail(MatchJobKeyFactory.jobKey(identity))).thenReturn(existingJob(identity, schedule))
-        whenever(scheduler.getTriggersOfJob(MatchJobKeyFactory.jobKey(identity))).thenReturn(listOf(existingTrigger(identity, oldSchedule)))
+        whenever(
+            scheduler.getJobDetail(MatchJobKeyFactory.jobKey(identity)),
+        ).thenReturn(existingJob(identity, schedule))
+        whenever(
+            scheduler.getTriggersOfJob(MatchJobKeyFactory.jobKey(identity)),
+        ).thenReturn(listOf(existingTrigger(identity, oldSchedule)))
         whenever(scheduler.deleteJob(MatchJobKeyFactory.jobKey(identity))).thenReturn(true)
         whenever(scheduler.scheduleJob(any<JobDetail>(), any<Trigger>())).thenReturn(Date.from(schedule.startAt))
 
@@ -134,8 +147,12 @@ class MatchJobRegistrarTest {
                 .copy(jobClass = PostMatchJob::class.java, compareStartAt = false)
         val oldSchedule = schedule.copy(startAt = Instant.parse("2026-05-14T09:00:00Z"))
         whenever(scheduler.checkExists(MatchJobKeyFactory.jobKey(identity))).thenReturn(true)
-        whenever(scheduler.getJobDetail(MatchJobKeyFactory.jobKey(identity))).thenReturn(existingJob(identity, schedule))
-        whenever(scheduler.getTriggersOfJob(MatchJobKeyFactory.jobKey(identity))).thenReturn(listOf(existingTrigger(identity, oldSchedule)))
+        whenever(
+            scheduler.getJobDetail(MatchJobKeyFactory.jobKey(identity)),
+        ).thenReturn(existingJob(identity, schedule))
+        whenever(
+            scheduler.getTriggersOfJob(MatchJobKeyFactory.jobKey(identity)),
+        ).thenReturn(listOf(existingTrigger(identity, oldSchedule)))
 
         val result = registrar.registerOrReplaceDetailed(identity, schedule)
 

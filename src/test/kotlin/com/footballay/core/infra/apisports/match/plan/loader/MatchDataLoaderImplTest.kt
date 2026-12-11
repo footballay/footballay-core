@@ -7,9 +7,9 @@ import com.footballay.core.infra.apisports.match.plan.context.MatchPlayerContext
 import com.footballay.core.infra.persistence.apisports.entity.live.ApiSportsMatchPlayer
 import com.footballay.core.infra.persistence.apisports.entity.live.ApiSportsMatchPlayerStatistics
 import com.footballay.core.infra.persistence.apisports.repository.live.ApiSportsMatchEventRepository
+import com.footballay.core.logger
 import com.footballay.core.querycapture.SqlCaptureStatementInspector
 import com.footballay.core.querycapture.SqlCaptureTestConfiguration
-import com.footballay.core.logger
 import jakarta.persistence.EntityManager
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -136,13 +136,14 @@ class MatchDataLoaderImplTest {
     @Test
     @DisplayName("이벤트에만 등장하는 매치 선수의 통계도 함께 로드합니다")
     fun eventOnlyPlayerStatisticsAreLoaded() {
-        val player = ApiSportsMatchPlayer(
-            matchPlayerUid = "event-only-stat-player",
-            name = "Event-only player",
-            position = "Unknown",
-            substitute = false,
-            matchTeam = null,
-        )
+        val player =
+            ApiSportsMatchPlayer(
+                matchPlayerUid = "event-only-stat-player",
+                name = "Event-only player",
+                position = "Unknown",
+                substitute = false,
+                matchTeam = null,
+            )
         em.persist(player)
         matchEntities.matchEvents.first().assist = player
         em.persist(ApiSportsMatchPlayerStatistics(matchPlayer = player, minutesPlayed = 10))
@@ -163,7 +164,11 @@ class MatchDataLoaderImplTest {
         em.clear()
         inspector.clear()
 
-        matchDataLoader.loadContext(matchEntities.fixtureApiSports.apiId, MatchPlayerContext(), MatchEntityBundle.createEmpty())
+        matchDataLoader.loadContext(
+            matchEntities.fixtureApiSports.apiId,
+            MatchPlayerContext(),
+            MatchEntityBundle.createEmpty(),
+        )
 
         val statQueries = inspector.captured().filter { "apisports_match_player_stat" in it }
         assertThat(statQueries).hasSize(3)

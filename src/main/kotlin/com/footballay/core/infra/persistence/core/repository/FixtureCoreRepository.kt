@@ -1,13 +1,13 @@
 package com.footballay.core.infra.persistence.core.repository
 
-import com.footballay.core.infra.persistence.core.read.AdminFixtureTeamsRow
 import com.footballay.core.domain.league.MatchCollect
 import com.footballay.core.domain.matchcollect.MatchCollectStatus
 import com.footballay.core.infra.persistence.core.entity.FixtureCore
 import com.footballay.core.infra.persistence.core.entity.LeagueCore
+import com.footballay.core.infra.persistence.core.read.AdminFixtureTeamsRow
 import com.footballay.core.infra.persistence.core.read.AvailableFixtureJobInput
-import com.footballay.core.infra.persistence.core.read.FixtureScheduleReadRow
 import com.footballay.core.infra.persistence.core.read.FixtureCoreAndApiSports
+import com.footballay.core.infra.persistence.core.read.FixtureScheduleReadRow
 import com.footballay.core.infra.persistence.core.read.FixtureWithMatchCollectState
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
@@ -29,7 +29,9 @@ interface FixtureCoreRepository : JpaRepository<FixtureCore, Long> {
         WHERE f.uid = :fixtureUid
         """,
     )
-    fun findWithApiSportsByUid(@Param("fixtureUid") fixtureUid: String): FixtureCoreAndApiSports?
+    fun findWithApiSportsByUid(
+        @Param("fixtureUid") fixtureUid: String,
+    ): FixtureCoreAndApiSports?
 
     /** 관리자 일정 응답에 필요한 경기와 선택적인 Provider·홈/원정 팀 연결을 함께 조회합니다. */
     @Query(
@@ -66,7 +68,9 @@ interface FixtureCoreRepository : JpaRepository<FixtureCore, Long> {
         WHERE l.uid = :leagueUid AND f.available = true
         """,
     )
-    fun findAvailableJobInputsByLeagueUid(@Param("leagueUid") leagueUid: String): List<AvailableFixtureJobInput>
+    fun findAvailableJobInputsByLeagueUid(
+        @Param("leagueUid") leagueUid: String,
+    ): List<AvailableFixtureJobInput>
 
     /** 사용자 경기 일정 응답에 필요한 팀·로고·라운드·상태·점수를 스칼라 값으로 조회합니다. */
     @Query(

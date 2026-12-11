@@ -20,5 +20,6 @@ data class LeagueApiSportsInfo(
     /**
      * 현재 시즌을 반환하거나 예외 발생
      */
-    fun getCurrentSeasonOrThrow(): Int = currentSeason ?: throw IllegalStateException("Current season is not set for league $name (apiId: $apiId)")
+    fun getCurrentSeasonOrThrow(): Int =
+        currentSeason ?: throw IllegalStateException("Current season is not set for league $name (apiId: $apiId)")
 }

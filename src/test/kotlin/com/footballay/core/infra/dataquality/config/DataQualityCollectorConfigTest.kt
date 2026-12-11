@@ -77,7 +77,11 @@ class DataQualityCollectorConfigTest {
     @Test
     fun `collector wins over noop collector when both configs are loaded`() {
         ApplicationContextRunner()
-            .withUserConfiguration(TestConfig::class.java, DataQualityCollectorConfig::class.java, DataQualityNoopConfig::class.java)
+            .withUserConfiguration(
+                TestConfig::class.java,
+                DataQualityCollectorConfig::class.java,
+                DataQualityNoopConfig::class.java,
+            )
             .withPropertyValues(
                 "footballay.data-quality.enabled=true",
                 "footballay.data-quality.raw-collection.enabled=true",

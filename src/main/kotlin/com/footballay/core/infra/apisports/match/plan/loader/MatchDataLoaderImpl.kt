@@ -64,7 +64,9 @@ class MatchDataLoaderImpl(
         entityBundle.homeTeam = homeTeam
         entityBundle.awayTeam = awayTeam
         entityBundle.allMatchPlayers = allMatchPlayersMap
-        entityBundle.playerStatsByMatchPlayerUid = home?.playerStatsByUid.orEmpty() + away?.playerStatsByUid.orEmpty() + loadedEvents?.playerStatsByUid.orEmpty()
+        entityBundle.playerStatsByMatchPlayerUid =
+            home?.playerStatsByUid.orEmpty() + away?.playerStatsByUid.orEmpty() +
+            loadedEvents?.playerStatsByUid.orEmpty()
         entityBundle.allEvents = fixtureWithEvent?.events ?: emptyList()
         entityBundle.homeTeamStat = homeTeam?.teamStatistics
         entityBundle.awayTeamStat = awayTeam?.teamStatistics

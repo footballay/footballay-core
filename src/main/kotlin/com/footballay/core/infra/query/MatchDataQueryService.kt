@@ -10,7 +10,10 @@ import com.footballay.core.domain.model.match.FixtureStatisticsModel
 import java.time.ZoneId
 
 interface MatchDataQueryService {
-    fun getFixtureInfo(fixtureUid: String, zoneId: ZoneId): DomainResult<FixtureInfoModel, DomainFail>
+    fun getFixtureInfo(
+        fixtureUid: String,
+        zoneId: ZoneId,
+    ): DomainResult<FixtureInfoModel, DomainFail>
 
     fun getFixtureLiveStatus(fixtureUid: String): DomainResult<FixtureLiveStatusModel, DomainFail>
 

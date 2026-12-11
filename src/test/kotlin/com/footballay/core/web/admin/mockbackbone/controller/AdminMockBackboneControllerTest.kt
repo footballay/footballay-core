@@ -176,7 +176,9 @@ class AdminMockBackboneControllerTest(
     @DisplayName("deleteFixture - 대상이 없으면 404를 반환한다")
     fun deleteFixture_notFound_returns404() {
         given(adminMockBackboneWebService.deleteFixture("missing-fixture"))
-            .willReturn(DomainResult.Fail(DomainFail.NotFound(resource = "MockBackboneFixture", id = "missing-fixture")))
+            .willReturn(
+                DomainResult.Fail(DomainFail.NotFound(resource = "MockBackboneFixture", id = "missing-fixture")),
+            )
 
         mockMvc
             .delete("/api/v1/admin/mock/fixtures/{fixtureCoreUid}", "missing-fixture")

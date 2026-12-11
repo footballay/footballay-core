@@ -49,7 +49,9 @@ class DefaultFixtureResponseCacheDocumentFactoryTest {
         val document = factory.create(response)
 
         assertThat(document.snapshotJson)
-            .isEqualTo("""{"fixtureUid":"fixture-1","liveStatus":{"elapsed":77,"shortStatus":"2H","longStatus":"Second Half","score":{"home":1,"away":2}}}""")
+            .isEqualTo(
+                """{"fixtureUid":"fixture-1","liveStatus":{"elapsed":77,"shortStatus":"2H","longStatus":"Second Half","score":{"home":1,"away":2}}}""",
+            )
         assertThat(document.etagHash).isNotBlank()
     }
 
@@ -80,8 +82,12 @@ class DefaultFixtureResponseCacheDocumentFactoryTest {
         val secondDocument = factory.create(second)
 
         assertThat(firstDocument.snapshotJson).isNotEqualTo(secondDocument.snapshotJson)
-        assertThat(firstDocument.snapshotJson.indexOf(""""sequence":3""")).isLessThan(firstDocument.snapshotJson.indexOf(""""sequence":1"""))
-        assertThat(firstDocument.snapshotJson.indexOf(""""sequence":1""")).isLessThan(firstDocument.snapshotJson.indexOf(""""sequence":2"""))
+        assertThat(
+            firstDocument.snapshotJson.indexOf(""""sequence":3"""),
+        ).isLessThan(firstDocument.snapshotJson.indexOf(""""sequence":1"""))
+        assertThat(
+            firstDocument.snapshotJson.indexOf(""""sequence":1"""),
+        ).isLessThan(firstDocument.snapshotJson.indexOf(""""sequence":2"""))
         assertThat(firstDocument.etagHash).isEqualTo(secondDocument.etagHash)
     }
 
@@ -128,8 +134,21 @@ class DefaultFixtureResponseCacheDocumentFactoryTest {
         sequence = sequence,
         elapsed = sequence * 10,
         extraTime = null,
-        team = FixtureEventsResponse.TeamInfo(teamUid = "team-$sequence", name = "Team $sequence", shortName = null, playerColor = null),
-        player = FixtureEventsResponse.PlayerInfo(matchPlayerUid = "mp-$sequence", playerUid = "player-$sequence", name = playerName, shortName = null, number = sequence),
+        team =
+            FixtureEventsResponse.TeamInfo(
+                teamUid = "team-$sequence",
+                name = "Team $sequence",
+                shortName = null,
+                playerColor = null,
+            ),
+        player =
+            FixtureEventsResponse.PlayerInfo(
+                matchPlayerUid = "mp-$sequence",
+                playerUid = "player-$sequence",
+                name = playerName,
+                shortName = null,
+                number = sequence,
+            ),
         assist = null,
         type = type,
         detail = "$type detail",

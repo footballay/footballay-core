@@ -12,9 +12,7 @@ import com.footballay.core.infra.persistence.core.entity.LeagueSeasonCore
 import com.footballay.core.infra.persistence.core.repository.FixtureCoreRepository
 import com.footballay.core.infra.persistence.core.repository.FixtureMatchCollectStateRepository
 import org.assertj.core.api.Assertions.assertThat
-import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
-import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.Mock
@@ -272,7 +270,13 @@ class MatchCollectSyncExecutorImplTest {
         whenever(fixtureCoreRepository.findNullableByUid(fixture.uid)).thenReturn(fixture)
         whenever(stateRepository.findByFixture_Uid(fixture.uid)).thenReturn(existingState)
         whenever(dispatcher.syncByFixtureUid(fixture.uid))
-            .thenReturn(MatchDataSyncResult.PostMatch(kickoffTime = kickoff, shouldStopPolling = true, minutesSinceFinish = 1200))
+            .thenReturn(
+                MatchDataSyncResult.PostMatch(
+                    kickoffTime = kickoff,
+                    shouldStopPolling = true,
+                    minutesSinceFinish = 1200,
+                ),
+            )
 
         val result = executor.collectFinishedIgnoringSchedule(fixture.uid, now)
 
@@ -291,7 +295,9 @@ class MatchCollectSyncExecutorImplTest {
         whenever(stateRepository.findByFixture_Uid(fixture.uid)).thenReturn(null)
         whenever(stateRepository.save(any())).thenAnswer { it.arguments[0] }
         whenever(dispatcher.syncByFixtureUid(fixture.uid))
-            .thenReturn(MatchDataSyncResult.PostMatch(kickoffTime = kickoff, shouldStopPolling = false, minutesSinceFinish = 0))
+            .thenReturn(
+                MatchDataSyncResult.PostMatch(kickoffTime = kickoff, shouldStopPolling = false, minutesSinceFinish = 0),
+            )
 
         val result = executor.collectFinishedIgnoringSchedule(fixture.uid, now)
 
@@ -308,7 +314,13 @@ class MatchCollectSyncExecutorImplTest {
         whenever(stateRepository.findByFixture_Uid(fixture.uid)).thenReturn(null)
         whenever(stateRepository.save(any())).thenAnswer { it.arguments[0] }
         whenever(dispatcher.syncByFixtureUid(fixture.uid))
-            .thenReturn(MatchDataSyncResult.PostMatch(kickoffTime = kickoff, shouldStopPolling = true, minutesSinceFinish = 120))
+            .thenReturn(
+                MatchDataSyncResult.PostMatch(
+                    kickoffTime = kickoff,
+                    shouldStopPolling = true,
+                    minutesSinceFinish = 120,
+                ),
+            )
 
         val result = executor.collectFinishedIgnoringSchedule(fixture.uid, now)
 
@@ -403,7 +415,13 @@ class MatchCollectSyncExecutorImplTest {
         whenever(stateRepository.findByFixture_Uid(fixture.uid)).thenReturn(null)
         whenever(stateRepository.save(any())).thenAnswer { it.arguments[0] }
         whenever(dispatcher.syncByFixtureUid(fixture.uid))
-            .thenReturn(MatchDataSyncResult.PreMatch(lineupCached = true, kickoffTime = kickoff, shouldTerminatePreMatchJob = false))
+            .thenReturn(
+                MatchDataSyncResult.PreMatch(
+                    lineupCached = true,
+                    kickoffTime = kickoff,
+                    shouldTerminatePreMatchJob = false,
+                ),
+            )
 
         val result = executor.collectPre(fixture.uid, now)
 
@@ -427,7 +445,13 @@ class MatchCollectSyncExecutorImplTest {
         whenever(stateRepository.findByFixture_Uid(fixture.uid)).thenReturn(null)
         whenever(stateRepository.save(any())).thenAnswer { it.arguments[0] }
         whenever(dispatcher.syncByFixtureUid(fixture.uid))
-            .thenReturn(MatchDataSyncResult.Live(kickoffTime = kickoff, elapsedMin = 30, statusCode = FixtureStatusCode.SECOND_HALF))
+            .thenReturn(
+                MatchDataSyncResult.Live(
+                    kickoffTime = kickoff,
+                    elapsedMin = 30,
+                    statusCode = FixtureStatusCode.SECOND_HALF,
+                ),
+            )
 
         val result = executor.collectLive(fixture.uid, now)
 
@@ -444,7 +468,9 @@ class MatchCollectSyncExecutorImplTest {
         whenever(stateRepository.findByFixture_Uid(fixture.uid)).thenReturn(null)
         whenever(stateRepository.save(any())).thenAnswer { it.arguments[0] }
         whenever(dispatcher.syncByFixtureUid(fixture.uid))
-            .thenReturn(MatchDataSyncResult.PostMatch(kickoffTime = kickoff, shouldStopPolling = true, minutesSinceFinish = 90))
+            .thenReturn(
+                MatchDataSyncResult.PostMatch(kickoffTime = kickoff, shouldStopPolling = true, minutesSinceFinish = 90),
+            )
 
         val result = executor.collectPost(fixture.uid, now)
 
@@ -461,7 +487,13 @@ class MatchCollectSyncExecutorImplTest {
         whenever(stateRepository.findByFixture_Uid(fixture.uid)).thenReturn(null)
         whenever(stateRepository.save(any())).thenAnswer { it.arguments[0] }
         whenever(dispatcher.syncByFixtureUid(fixture.uid))
-            .thenReturn(MatchDataSyncResult.PostMatch(kickoffTime = kickoff, shouldStopPolling = false, minutesSinceFinish = 20))
+            .thenReturn(
+                MatchDataSyncResult.PostMatch(
+                    kickoffTime = kickoff,
+                    shouldStopPolling = false,
+                    minutesSinceFinish = 20,
+                ),
+            )
 
         val result = executor.collectPost(fixture.uid, now)
 
@@ -589,7 +621,8 @@ class MatchCollectSyncExecutorImplTest {
                 matchCollect = matchCollect,
                 autoGenerated = false,
             )
-        val season = LeagueSeasonCore(league = league, seasonYear = 2026, current = currentSeason, autoGenerated = false)
+        val season =
+            LeagueSeasonCore(league = league, seasonYear = 2026, current = currentSeason, autoGenerated = false)
         return FixtureCore(
             uid = uid,
             kickoff = fixtureKickoff,

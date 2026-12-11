@@ -104,12 +104,12 @@ class ApiSportsMatchEntitySyncFacadeImpl(
      * 경기 상태를 분석하여 적절한 MatchDataSyncResult를 결정합니다.
      *
      * **상태 판단 기준:**
-     * - **PreMatch** (NS, TBD): 경기 전 단계
+     * - **PreMatch** (NS, TBD, PST): 경기 전 단계 (PST 는 킥오프 지연/연기 후 재개 대기)
      *   - shouldTerminatePreMatchJob: 완전한 라인업 (모든 선수 ID 존재) OR 킥오프 1분 전
      * - **Live** (1H, HT, 2H, ET, BT, P, SUSP, INT, LIVE): 경기 진행 중
      * - **PostMatch** (FT, AET, PEN): 경기 종료 후
      *   - shouldStopPolling: 경기 종료 후 60분 경과
-     * - **NotPlayed** (PST, CANC, ABD, AWD, WO): 정상 진행되지 않은 경기
+     * - **NotPlayed** (CANC, ABD, AWD, WO): 정상 진행되지 않은 경기
      *
      * @param dto Match 데이터 DTO
      * @param lineupDto 라인업 데이터

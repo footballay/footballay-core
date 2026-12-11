@@ -5,9 +5,9 @@ import com.footballay.core.domain.football.external.fetch.response.*;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
-import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 
 @Profile("mockapi & !api")
 @Service
@@ -121,11 +121,9 @@ public class MockApiCallServiceImpl implements ApiCallService {
     }
 
     private String readFile(String path) {
-        try {
-            // 클래스 로더를 통해 실제 경로에 접근
-            File file = new ClassPathResource(path).getFile();
-            // 파일의 모든 내용을 읽어 문자열로 반환
-            return Files.readString(file.toPath());
+        // jar 안의 리소스는 File로 열 수 없으므로 스트림으로 읽습니다.
+        try (InputStream inputStream = new ClassPathResource(path).getInputStream()) {
+            return new String(inputStream.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new RuntimeException("Mock data file reading error : " + path, e);
         }

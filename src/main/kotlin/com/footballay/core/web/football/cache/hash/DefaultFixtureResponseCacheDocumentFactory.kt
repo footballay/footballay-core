@@ -33,13 +33,17 @@ class DefaultFixtureResponseCacheDocumentFactory(
     private val canonicalJsonWriter: FixtureCanonicalJsonWriter,
     private val etagHasher: FixtureEtagHasher,
 ) : FixtureResponseCacheDocumentFactory {
-    override fun create(response: FixtureLiveStatusResponse): FixtureResponseCacheDocument = create(response, canonicalizer.canonicalize(response))
+    override fun create(response: FixtureLiveStatusResponse): FixtureResponseCacheDocument =
+        create(response, canonicalizer.canonicalize(response))
 
-    override fun create(response: FixtureEventsResponse): FixtureResponseCacheDocument = create(response, canonicalizer.canonicalize(response))
+    override fun create(response: FixtureEventsResponse): FixtureResponseCacheDocument =
+        create(response, canonicalizer.canonicalize(response))
 
-    override fun create(response: FixtureLineupResponse): FixtureResponseCacheDocument = create(response, canonicalizer.canonicalize(response))
+    override fun create(response: FixtureLineupResponse): FixtureResponseCacheDocument =
+        create(response, canonicalizer.canonicalize(response))
 
-    override fun create(response: FixtureStatisticsResponse): FixtureResponseCacheDocument = create(response, canonicalizer.canonicalize(response))
+    override fun create(response: FixtureStatisticsResponse): FixtureResponseCacheDocument =
+        create(response, canonicalizer.canonicalize(response))
 
     private fun create(
         response: Any,

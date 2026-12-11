@@ -38,7 +38,9 @@ class AdminLocalizationWebServiceTest {
                 ),
             ),
         )
-        whenever(localizationFacade.findLeagueLocalizations(listOf("league-1", "league-2"), listOf(SupportedLocale.KO))).thenReturn(
+        whenever(
+            localizationFacade.findLeagueLocalizations(listOf("league-1", "league-2"), listOf(SupportedLocale.KO)),
+        ).thenReturn(
             listOf(CoreLocalizationModel("league-1", SupportedLocale.KO, "리그 하나", null, false)),
         )
 
@@ -79,7 +81,9 @@ class AdminLocalizationWebServiceTest {
         val result = service().updateLeagueLocalization("league-1", SupportedLocale.KO, "리그 하나", null)
 
         assertThat((result as DomainResult.Success).value.localization?.aiGenerated).isFalse()
-        verify(localizationFacade).upsertLeagueLocalization(eq("league-1"), eq(SupportedLocale.KO), eq("리그 하나"), eq(null))
+        verify(
+            localizationFacade,
+        ).upsertLeagueLocalization(eq("league-1"), eq(SupportedLocale.KO), eq("리그 하나"), eq(null))
     }
 
     private fun service() = AdminLocalizationWebService(leagueFacade, localizationFacade)

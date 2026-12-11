@@ -10,5 +10,6 @@ class FixtureApiSportsQueryService(
     private val fixtureApiSportsRepository: FixtureApiSportsRepository,
 ) {
     @Transactional
-    fun getApiIdByFixtureUid(fixtureUid: String): FixtureApiSports? = fixtureApiSportsRepository.findByCoreUid(fixtureUid)
+    fun getApiIdByFixtureUid(fixtureUid: String): FixtureApiSports? =
+        fixtureApiSportsRepository.findByCoreUid(fixtureUid)
 }

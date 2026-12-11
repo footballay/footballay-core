@@ -50,19 +50,33 @@ class AdminAiLocalizationControllerTest(
     @Test
     @DisplayName("AI export endpoint는 Team context와 locale별 localization을 반환한다")
     fun exportForAi_returnsExportPayload() {
-        val request = mapOf(
-            "entityType" to "TEAM",
-            "leagueUid" to "league-1",
-            "locales" to listOf("en", "ko"),
-            "uids" to listOf("team-1"),
-        )
+        val request =
+            mapOf(
+                "entityType" to "TEAM",
+                "leagueUid" to "league-1",
+                "locales" to listOf("en", "ko"),
+                "uids" to listOf("team-1"),
+            )
         given(adminAiLocalizationWebService.exportForAi(org.mockito.kotlin.any())).willReturn(
             DomainResult.Success(
                 AiLocalizationExportResponse(
                     locales = listOf("en", "ko"),
                     entityType = AiLocalizationEntityType.TEAM,
-                    context = AiLocalizationExportContext(AiLocalizationExportContextItem("league-1", "Premier League")),
-                    items = listOf(AiLocalizationExportItem("team-1", "Arsenal", mapOf("en" to AiLocalizationExportValue("Arsenal", "ARS"), "ko" to AiLocalizationExportValue(null, null)))),
+                    context =
+                        AiLocalizationExportContext(
+                            AiLocalizationExportContextItem("league-1", "Premier League"),
+                        ),
+                    items =
+                        listOf(
+                            AiLocalizationExportItem(
+                                "team-1",
+                                "Arsenal",
+                                mapOf(
+                                    "en" to AiLocalizationExportValue("Arsenal", "ARS"),
+                                    "ko" to AiLocalizationExportValue(null, null),
+                                ),
+                            ),
+                        ),
                 ),
             ),
         )
@@ -113,7 +127,10 @@ class AdminAiLocalizationControllerTest(
     fun importForAi_appliesValidatedPayload() {
         given(adminAiLocalizationWebService.validateAiImport(org.mockito.kotlin.any())).willReturn(
             AiLocalizationImportValidationResult.success(
-                ValidatedAiLocalizationImport(AiLocalizationEntityType.TEAM, listOf(ValidatedAiLocalizationImportItem(0, "team-1", SupportedLocale.KO, null, null))),
+                ValidatedAiLocalizationImport(
+                    AiLocalizationEntityType.TEAM,
+                    listOf(ValidatedAiLocalizationImportItem(0, "team-1", SupportedLocale.KO, null, null)),
+                ),
             ),
         )
         given(adminAiLocalizationWebService.applyAiImport(org.mockito.kotlin.any())).willReturn(
@@ -138,7 +155,14 @@ class AdminAiLocalizationControllerTest(
         given(adminAiLocalizationWebService.validateAiImport(org.mockito.kotlin.any())).willReturn(
             AiLocalizationImportValidationResult.failure(
                 AiLocalizationImportValidationFailureResponse(
-                    listOf(AiLocalizationImportValidationError("INVALID_FIELD_TYPE", "name은 null 또는 string이어야 합니다.", index = 0, field = "items[0].name")),
+                    listOf(
+                        AiLocalizationImportValidationError(
+                            "INVALID_FIELD_TYPE",
+                            "name은 null 또는 string이어야 합니다.",
+                            index = 0,
+                            field = "items[0].name",
+                        ),
+                    ),
                 ),
             ),
         )

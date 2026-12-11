@@ -24,7 +24,9 @@ import org.mockito.kotlin.whenever
 @ExtendWith(MockitoExtension::class)
 class LocalMatchCollectTestQueryFacadeTest {
     @Mock private lateinit var fixtures: FixtureCoreRepository
+
     @Mock private lateinit var leagues: LeagueCoreRepository
+
     @Mock private lateinit var states: FixtureMatchCollectStateRepository
 
     @ParameterizedTest
@@ -32,8 +34,16 @@ class LocalMatchCollectTestQueryFacadeTest {
     fun diagnosticsUsesOptionalProviderFromInitialRead(withProvider: Boolean) {
         val league = LeagueCore(uid = "league", name = "League")
         val season = LeagueSeasonCore(league = league, seasonYear = 2026)
-        val core = FixtureCore(uid = "fixture", leagueSeason = season, kickoff = null,
-            statusCode = FixtureStatusCode.NS, statusText = "NS", homeTeam = null, awayTeam = null)
+        val core =
+            FixtureCore(
+                uid = "fixture",
+                leagueSeason = season,
+                kickoff = null,
+                statusCode = FixtureStatusCode.NS,
+                statusText = "NS",
+                homeTeam = null,
+                awayTeam = null,
+            )
         val provider = if (withProvider) FixtureApiSports(apiId = 100L, core = core, season = null) else null
         whenever(fixtures.findWithApiSportsByUid(core.uid)).thenReturn(FixtureCoreAndApiSports(core, provider))
 

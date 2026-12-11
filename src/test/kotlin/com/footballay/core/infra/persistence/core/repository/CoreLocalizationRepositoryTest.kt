@@ -126,5 +126,4 @@ class CoreLocalizationRepositoryTest {
     @Suppress("UNCHECKED_CAST")
     private fun databaseLocales(table: String): List<String> =
         entityManager.createNativeQuery("SELECT locale FROM $table ORDER BY id").resultList as List<String>
-
 }

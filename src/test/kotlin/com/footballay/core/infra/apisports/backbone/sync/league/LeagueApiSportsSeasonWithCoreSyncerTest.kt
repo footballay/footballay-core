@@ -82,7 +82,11 @@ class LeagueApiSportsSeasonWithCoreSyncerTest {
 
         assertThat(providerSeasons.map { it.seasonYear }).containsExactlyInAnyOrder(2023, 2024)
         assertThat(coreSeasons.map { it.seasonYear }).containsExactlyInAnyOrder(2023, 2024)
-        assertThat(providerSeasons.mapNotNull { it.leagueSeasonCore?.id }).containsExactlyInAnyOrderElementsOf(coreSeasons.map { it.id })
+        assertThat(
+            providerSeasons.mapNotNull {
+                it.leagueSeasonCore?.id
+            },
+        ).containsExactlyInAnyOrderElementsOf(coreSeasons.map { it.id })
         assertThat(coreSeasons.single { it.seasonYear == 2023 }.current).isFalse()
         assertThat(coreSeasons.single { it.seasonYear == 2024 }.current).isTrue()
         assertThat(coreSeasons.single { it.seasonYear == 2024 }.seasonStart).isEqualTo(LocalDate.parse("2024-08-01"))
@@ -638,7 +642,12 @@ class LeagueApiSportsSeasonWithCoreSyncerTest {
             seasonSyncer.syncSeasons(
                 listOf(
                     LeagueSeasonSyncInput(
-                        leagueCreateDto = leagueDto(apiId = 39L, currentSeason = 2024, seasons = listOf(seasonDto(2024))),
+                        leagueCreateDto =
+                            leagueDto(
+                                apiId = 39L,
+                                currentSeason = 2024,
+                                seasons = listOf(seasonDto(2024)),
+                            ),
                         leagueApiSportsId = missingLeagueApiSportsId,
                         leagueCoreId = requireNotNull(league.core.id),
                     ),
@@ -658,7 +667,12 @@ class LeagueApiSportsSeasonWithCoreSyncerTest {
             seasonSyncer.syncSeasons(
                 listOf(
                     LeagueSeasonSyncInput(
-                        leagueCreateDto = leagueDto(apiId = 39L, currentSeason = 2024, seasons = listOf(seasonDto(2024))),
+                        leagueCreateDto =
+                            leagueDto(
+                                apiId = 39L,
+                                currentSeason = 2024,
+                                seasons = listOf(seasonDto(2024)),
+                            ),
                         leagueApiSportsId = requireNotNull(league.api.id),
                         leagueCoreId = missingLeagueCoreId,
                     ),
@@ -678,7 +692,12 @@ class LeagueApiSportsSeasonWithCoreSyncerTest {
             seasonSyncer.syncSeasons(
                 listOf(
                     LeagueSeasonSyncInput(
-                        leagueCreateDto = leagueDto(apiId = 39L, currentSeason = 2024, seasons = listOf(seasonDto(2024))),
+                        leagueCreateDto =
+                            leagueDto(
+                                apiId = 39L,
+                                currentSeason = 2024,
+                                seasons = listOf(seasonDto(2024)),
+                            ),
                         leagueApiSportsId = requireNotNull(premierLeague.api.id),
                         leagueCoreId = requireNotNull(laLiga.core.id),
                     ),
@@ -793,9 +812,11 @@ class LeagueApiSportsSeasonWithCoreSyncerTest {
             odds = true,
         )
 
-    private fun providerSeasonsOf(leagueApiSports: LeagueApiSports): List<LeagueApiSportsSeason> = leagueApiSportsSeasonRepository.findAllByLeagueApiSports(leagueApiSports)
+    private fun providerSeasonsOf(leagueApiSports: LeagueApiSports): List<LeagueApiSportsSeason> =
+        leagueApiSportsSeasonRepository.findAllByLeagueApiSports(leagueApiSports)
 
-    private fun coreSeasonsOf(leagueCore: LeagueCore): List<LeagueSeasonCore> = leagueSeasonCoreRepository.findAllByLeague(leagueCore)
+    private fun coreSeasonsOf(leagueCore: LeagueCore): List<LeagueSeasonCore> =
+        leagueSeasonCoreRepository.findAllByLeague(leagueCore)
 
     private fun flushAndClear() {
         em.flush()

@@ -36,10 +36,11 @@ class MatchCollectLiveFixtureReconciler(
 
     fun reconcileFixture(target: FixtureWithMatchCollectState): ReconcileResult {
         val fixture = target.fixture
-        val league = fixture.leagueSeason?.league ?: run {
-            log.error("FixtureCore has no league season - fixtureUid={}", fixture.uid)
-            error("FixtureCore has no league season: ${fixture.uid}")
-        }
+        val league =
+            fixture.leagueSeason?.league ?: run {
+                log.error("FixtureCore has no league season - fixtureUid={}", fixture.uid)
+                error("FixtureCore has no league season: ${fixture.uid}")
+            }
         val leagueUid = league.uid
         val desired = desiredJobs(fixture, target.state, Instant.now(clock))
         val accumulator =
@@ -69,13 +70,22 @@ class MatchCollectLiveFixtureReconciler(
         val leagueSeason = requireNotNull(fixture.leagueSeason)
         val league = leagueSeason.league
         val kickoff = fixture.kickoff
-        if (!league.available || league.matchCollect != MatchCollect.LIVE || !leagueSeason.current || fixture.available || kickoff == null) {
+        if (!league.available ||
+            league.matchCollect != MatchCollect.LIVE ||
+            !leagueSeason.current ||
+            fixture.available ||
+            kickoff == null
+        ) {
             return emptyMap()
         }
 
         val statusGroup = fixtureStatusClassifier.groupOf(fixture.statusCode)
         if (statusGroup == FixtureStatusGroup.UNKNOWN) {
-            log.warn("MatchCollect LIVE fixture has unknown status - fixtureUid={}, status={}", fixture.uid, fixture.statusCode)
+            log.warn(
+                "MatchCollect LIVE fixture has unknown status - fixtureUid={}, status={}",
+                fixture.uid,
+                fixture.statusCode,
+            )
             return emptyMap()
         }
         if (statusGroup == FixtureStatusGroup.NOT_PLAYED) {
@@ -147,7 +157,10 @@ class MatchCollectLiveFixtureReconciler(
             compareStartAt = false,
         )
 
-    private fun markNotPlayed(fixture: FixtureCore, state: FixtureMatchCollectState?) {
+    private fun markNotPlayed(
+        fixture: FixtureCore,
+        state: FixtureMatchCollectState?,
+    ) {
         if (state == null) {
             stateRepository.save(
                 FixtureMatchCollectState(

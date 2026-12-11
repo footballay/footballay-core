@@ -11,6 +11,7 @@ import com.footballay.core.infra.persistence.apisports.entity.live.ApiSportsMatc
 import com.footballay.core.infra.persistence.apisports.entity.live.UniformColor
 import com.footballay.core.infra.persistence.apisports.repository.PlayerApiSportsRepository
 import com.footballay.core.infra.persistence.apisports.repository.live.ApiSportsMatchPlayerRepository
+import com.footballay.core.infra.persistence.apisports.repository.live.ApiSportsMatchPlayerStatisticsRepository
 import com.footballay.core.infra.util.UidGenerator
 import com.footballay.core.logger
 import org.assertj.core.api.Assertions.assertThat
@@ -36,6 +37,9 @@ class MatchPlayerManagerTest {
     @Mock
     private lateinit var uidGenerator: UidGenerator
 
+    @Mock
+    private lateinit var playerStatsRepository: ApiSportsMatchPlayerStatisticsRepository
+
     private lateinit var matchPlayerManager: MatchPlayerManager
 
     @BeforeEach
@@ -45,6 +49,7 @@ class MatchPlayerManagerTest {
                 matchPlayerRepository,
                 playerApiSportsRepository,
                 uidGenerator,
+                playerStatsRepository,
             )
     }
 
@@ -538,7 +543,12 @@ class MatchPlayerManagerTest {
                     teamName = "Home Team",
                     teamLogo = "home_logo.png",
                     playerColor = MatchLineupPlanDto.Color(primary = "#FF0000", number = "#FFFFFF", border = "#000000"),
-                    goalkeeperColor = MatchLineupPlanDto.Color(primary = "#0000FF", number = "#FFFFFF", border = "#000000"),
+                    goalkeeperColor =
+                        MatchLineupPlanDto.Color(
+                            primary = "#0000FF",
+                            number = "#FFFFFF",
+                            border = "#000000",
+                        ),
                     formation = "4-3-3",
                     startMpKeys = listOf("mp_id_123"),
                     subMpKeys = emptyList(),
@@ -549,7 +559,12 @@ class MatchPlayerManagerTest {
                     teamName = "Away Team",
                     teamLogo = "away_logo.png",
                     playerColor = MatchLineupPlanDto.Color(primary = "#00FF00", number = "#000000", border = "#FFFFFF"),
-                    goalkeeperColor = MatchLineupPlanDto.Color(primary = "#FFFF00", number = "#000000", border = "#FFFFFF"),
+                    goalkeeperColor =
+                        MatchLineupPlanDto.Color(
+                            primary = "#FFFF00",
+                            number = "#000000",
+                            border = "#FFFFFF",
+                        ),
                     formation = "4-4-2",
                     startMpKeys = emptyList(),
                     subMpKeys = emptyList(),
@@ -564,7 +579,12 @@ class MatchPlayerManagerTest {
                     teamName = "Home Team",
                     teamLogo = "home_logo.png",
                     playerColor = MatchLineupPlanDto.Color(primary = "#FF0000", number = "#FFFFFF", border = "#000000"),
-                    goalkeeperColor = MatchLineupPlanDto.Color(primary = "#0000FF", number = "#FFFFFF", border = "#000000"),
+                    goalkeeperColor =
+                        MatchLineupPlanDto.Color(
+                            primary = "#0000FF",
+                            number = "#FFFFFF",
+                            border = "#000000",
+                        ),
                     formation = "3-5-2",
                     startMpKeys = listOf("mp_id_123"),
                     subMpKeys = emptyList(),
@@ -575,7 +595,12 @@ class MatchPlayerManagerTest {
                     teamName = "Away Team",
                     teamLogo = "away_logo.png",
                     playerColor = MatchLineupPlanDto.Color(primary = "#00FF00", number = "#000000", border = "#FFFFFF"),
-                    goalkeeperColor = MatchLineupPlanDto.Color(primary = "#FFFF00", number = "#000000", border = "#FFFFFF"),
+                    goalkeeperColor =
+                        MatchLineupPlanDto.Color(
+                            primary = "#FFFF00",
+                            number = "#000000",
+                            border = "#FFFFFF",
+                        ),
                     formation = "4-3-3",
                     startMpKeys = emptyList(),
                     subMpKeys = emptyList(),

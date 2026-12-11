@@ -4,8 +4,8 @@ import com.footballay.core.common.result.DomainFail
 import com.footballay.core.common.result.DomainResult
 import com.footballay.core.common.result.map
 import com.footballay.core.infra.query.MatchDataQueryService
-import com.footballay.core.logger
 import com.footballay.core.localization.SupportedLocale
+import com.footballay.core.logger
 import com.footballay.core.web.football.cache.FixturePollingEndpoint
 import com.footballay.core.web.football.cache.FixtureWebCacheIdentity
 import com.footballay.core.web.football.cache.FixtureWebCacheManager

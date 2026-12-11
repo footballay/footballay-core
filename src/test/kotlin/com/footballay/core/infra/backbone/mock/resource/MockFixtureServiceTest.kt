@@ -6,10 +6,10 @@ import com.footballay.core.domain.fixture.FixtureStatusCode
 import com.footballay.core.infra.persistence.core.entity.FixtureCore
 import com.footballay.core.infra.persistence.core.entity.LeagueCore
 import com.footballay.core.infra.persistence.core.entity.LeagueSeasonCore
-import com.footballay.core.infra.persistence.core.repository.LeagueSeasonCoreRepository
 import com.footballay.core.infra.persistence.core.entity.LeagueTeamCore
 import com.footballay.core.infra.persistence.core.entity.TeamCore
 import com.footballay.core.infra.persistence.core.repository.FixtureCoreRepository
+import com.footballay.core.infra.persistence.core.repository.LeagueSeasonCoreRepository
 import com.footballay.core.infra.persistence.core.repository.LeagueTeamCoreRepository
 import com.footballay.core.infra.persistence.mockbackbone.entity.MockBackboneFixture
 import com.footballay.core.infra.persistence.mockbackbone.entity.MockBackboneLeague
@@ -19,12 +19,12 @@ import com.footballay.core.infra.persistence.mockbackbone.repository.MockBackbon
 import com.footballay.core.infra.persistence.mockbackbone.repository.MockBackboneTeamRepository
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
-import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.NullSource
 import org.junit.jupiter.params.provider.ValueSource
-import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.Mock
 import org.mockito.junit.jupiter.MockitoExtension
 import org.mockito.kotlin.any
@@ -112,9 +112,11 @@ class MockFixtureServiceTest {
         assertThat(value.awayTeam?.uid).isEqualTo("away-1")
         assertThat(value.available).isFalse()
         verify(leagueTeamCoreRepository, times(2)).save(any<LeagueTeamCore>())
-        verify(fixtureCoreRepository).save(org.mockito.kotlin.check {
-            assertThat(it.leagueSeason).isSameAs(season)
-        })
+        verify(fixtureCoreRepository).save(
+            org.mockito.kotlin.check {
+                assertThat(it.leagueSeason).isSameAs(season)
+            },
+        )
         verify(mockFixtureRepository).save(any())
     }
 
@@ -159,7 +161,11 @@ class MockFixtureServiceTest {
         whenever(fixtureCoreRepository.save(any())).thenAnswer { it.arguments[0] }
         whenever(mockFixtureRepository.save(any())).thenAnswer { it.arguments[0] }
 
-        assertThat(service.createFixture(MockFixtureCreateCommand(leagueCoreUid = "league-1", kickoff = kickoff?.let(Instant::parse))))
+        assertThat(
+            service.createFixture(
+                MockFixtureCreateCommand(leagueCoreUid = "league-1", kickoff = kickoff?.let(Instant::parse)),
+            ),
+        )
             .isInstanceOf(DomainResult.Success::class.java)
         verify(fixtureCoreRepository).save(org.mockito.kotlin.check { assertThat(it.leagueSeason).isSameAs(season) })
         verify(leagueSeasonCoreRepository, org.mockito.kotlin.never()).save(any<LeagueSeasonCore>())

@@ -91,10 +91,11 @@ class AdminMockBackboneLifecycleSmokeTest(
         assertAvailableJobs(
             leagueUid = leagueUid,
             fixtureUid = fixtureUid,
-            expectedPhaseIntervalsMillis = mapOf(
-                "PRE" to 60_000L,
-                "LIVE" to 17_000L,
-            ),
+            expectedPhaseIntervalsMillis =
+                mapOf(
+                    "PRE" to 60_000L,
+                    "LIVE" to 17_000L,
+                ),
         )
 
         setFixtureAvailable(fixtureUid, true)
@@ -102,10 +103,11 @@ class AdminMockBackboneLifecycleSmokeTest(
         assertAvailableJobs(
             leagueUid = leagueUid,
             fixtureUid = fixtureUid,
-            expectedPhaseIntervalsMillis = mapOf(
-                "PRE" to 60_000L,
-                "LIVE" to 17_000L,
-            ),
+            expectedPhaseIntervalsMillis =
+                mapOf(
+                    "PRE" to 60_000L,
+                    "LIVE" to 17_000L,
+                ),
         )
 
         setFixtureAvailable(fixtureUid, false)

@@ -20,7 +20,7 @@ ktlint {
 }
 
 group = 'com.footballay'
-version = '0.2.1'
+version = '0.2.2'
 
 ext['kotlin.version'] = '2.3.21'
 // Docker 29 이상은 Docker API 1.32 접속을 거부하므로 Docker 29 지원 버전(1.21.4+)을 사용한다. (2026/11/20)

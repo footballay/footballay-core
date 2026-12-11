@@ -4,9 +4,9 @@ import com.footballay.core.infra.dataquality.raw.model.FootballDataProvider
 import com.footballay.core.infra.dataquality.result.model.DataQualityArchiveStatus
 import com.footballay.core.infra.dataquality.result.model.DataQualityCheckStatus
 import com.footballay.core.infra.dataquality.result.model.DataQualityMaxSeverity
-import com.footballay.core.web.admin.dataquality.dto.AdminRawJsonDownloadUrlResponse
 import com.footballay.core.web.admin.dataquality.dto.AdminQualityResultDetailResponse
 import com.footballay.core.web.admin.dataquality.dto.AdminQualityResultPageResponse
+import com.footballay.core.web.admin.dataquality.dto.AdminRawJsonDownloadUrlResponse
 import com.footballay.core.web.admin.dataquality.service.AdminQualityResultQueryWebService
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter

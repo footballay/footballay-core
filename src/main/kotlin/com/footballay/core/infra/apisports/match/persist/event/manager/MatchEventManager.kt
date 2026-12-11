@@ -1,20 +1,18 @@
 package com.footballay.core.infra.apisports.match.persist.event.manager
 
 import com.footballay.core.infra.apisports.match.persist.event.planner.MatchEventChangePlanner
+import com.footballay.core.infra.apisports.match.persist.event.planner.MatchEventChangeSet
 import com.footballay.core.infra.apisports.match.plan.context.MatchEntityBundle
 import com.footballay.core.infra.apisports.match.plan.dto.MatchEventDto
 import com.footballay.core.infra.apisports.match.plan.dto.MatchEventPlanDto
-import com.footballay.core.infra.apisports.match.persist.event.planner.MatchEventChangeSet
 import com.footballay.core.infra.persistence.apisports.entity.FixtureApiSports
 import com.footballay.core.infra.persistence.apisports.entity.live.ApiSportsMatchEvent
+import com.footballay.core.infra.persistence.apisports.entity.live.ApiSportsMatchPlayer
+import com.footballay.core.infra.persistence.apisports.entity.live.ApiSportsMatchTeam
 import com.footballay.core.infra.persistence.apisports.repository.live.ApiSportsMatchEventRepository
 import com.footballay.core.logger
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
-
-// for docs
-import com.footballay.core.infra.persistence.apisports.entity.live.ApiSportsMatchTeam
-import com.footballay.core.infra.persistence.apisports.entity.live.ApiSportsMatchPlayer
 
 /**
  * MatchEvent 동기화 매니저

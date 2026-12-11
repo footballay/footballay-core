@@ -87,7 +87,9 @@ class TeamApiSportsWithCoreSyncerIntegrationTest {
     fun `테스트용 리그 데이터 초기화`() {
         log.info("=== TeamApiSportsWithCoreSyncSyncer 통합 테스트 시작 ===")
         createTestLeague()
-        log.info("테스트 리그 생성 완료: LeagueCore(id=${leagueCore.id}, name=${leagueCore.name}), LeagueApiSports(apiId=$leagueApiId)")
+        log.info(
+            "테스트 리그 생성 완료: LeagueCore(id=${leagueCore.id}, name=${leagueCore.name}), LeagueApiSports(apiId=$leagueApiId)",
+        )
     }
 
     @Test
@@ -95,12 +97,12 @@ class TeamApiSportsWithCoreSyncerIntegrationTest {
         log.info("=== 테스트: 새로운 팀 추가 및 연관관계 설정 ===")
 
         // Given - 2개 팀의 DTO 준비
-        val MANUTD = "Manchester United"
-        val LIVERPOOL = "Liverpool FC"
+        val manUtd = "Manchester United"
+        val liverpool = "Liverpool FC"
         val teamApiDtos =
             listOf(
-                createTeamDto(101L, MANUTD),
-                createTeamDto(102L, LIVERPOOL),
+                createTeamDto(101L, manUtd),
+                createTeamDto(102L, liverpool),
             )
         log.info("처리할 팀 DTO: ${teamApiDtos.map { "${it.name}(${it.apiId})" }}")
 
@@ -131,8 +133,8 @@ class TeamApiSportsWithCoreSyncerIntegrationTest {
         val teamsInLeague = leagueTeamRelations.mapNotNull { it.team }
         val teamNames = teamsInLeague.map { it.name }
         log.info("리그에 속한 팀 이름 검증 완료: ${teamNames.joinToString(", ")}")
-        assertTrue(teamNames.contains(MANUTD))
-        assertTrue(teamNames.contains(LIVERPOOL))
+        assertTrue(teamNames.contains(manUtd))
+        assertTrue(teamNames.contains(liverpool))
 
         log.info("테스트 통과: 새로운 팀 추가 및 연관관계 설정 성공")
     }
@@ -214,22 +216,22 @@ class TeamApiSportsWithCoreSyncerIntegrationTest {
         // Given - 기존에 2개 팀이 있는 상태에서 1개만 DTO에 포함
         log.info("테스트 시나리오: 연관관계 제거 (2개 팀 → 1개 팀)")
 
-        val MANUTD = "Manchester United"
-        val LIVERPOOL = "Liverpool FC"
+        val manUtd = "Manchester United"
+        val liverpool = "Liverpool FC"
 
         // 1. 기존 팀 2개 저장 (Core + Api + 연관관계)
         log.info("   - 기존 데이터 준비: 2개 팀을 리그에 연결")
-        val team1 = saveTeamCoreAndApiWithRelation(101L, MANUTD)
-        val team2 = saveTeamCoreAndApiWithRelation(102L, LIVERPOOL)
-        log.info("     + $MANUTD (API ID: 101) 저장 완료")
-        log.info("     + $LIVERPOOL (API ID: 102) 저장 완료")
+        val team1 = saveTeamCoreAndApiWithRelation(101L, manUtd)
+        val team2 = saveTeamCoreAndApiWithRelation(102L, liverpool)
+        log.info("     + $manUtd (API ID: 101) 저장 완료")
+        log.info("     + $liverpool (API ID: 102) 저장 완료")
 
         // 2. 한 팀만 포함된 DTO 목록 (102L Liverpool은 제거될 예정)
         val teamDtos =
             listOf(
-                createTeamDto(101L, MANUTD),
+                createTeamDto(101L, manUtd),
             )
-        log.info("   - 입력 DTO: $MANUTD (101)만 포함 → $LIVERPOOL (102)는 제거될 예정")
+        log.info("   - 입력 DTO: $manUtd (101)만 포함 → $liverpool (102)는 제거될 예정")
 
         // When - 동기화 실행
         log.info("실행: 부분 동기화 (일부 팀 제거)")
@@ -242,7 +244,7 @@ class TeamApiSportsWithCoreSyncerIntegrationTest {
         // 1. 리그에 남아있는 팀 확인 (1개여야 함)
         val leagueTeamRelations = leagueTeamCoreRepository.findByLeagueId(leagueCore.id!!)
         val teamsInLeague = leagueTeamRelations.mapNotNull { it.team }
-        log.info("   1) 리그에 남은 팀: ${teamsInLeague.map { it.name }} (기대값: [$MANUTD])")
+        log.info("   1) 리그에 남은 팀: ${teamsInLeague.map { it.name }} (기대값: [$manUtd])")
         assertEquals(1, teamsInLeague.size)
 
         // 2. 제거된 팀이 여전히 존재하는지 확인 (엔티티는 삭제되지 않음)
@@ -251,7 +253,11 @@ class TeamApiSportsWithCoreSyncerIntegrationTest {
         log.info("   2) 제거된 팀 엔티티 존재 확인: '${removedTeamCore?.teamCore?.name}' (엔티티는 보존됨)")
 
         // 3. 연관관계만 제거되었는지 확인
-        val removedTeamRelations = leagueTeamCoreRepository.findByLeagueIdAndTeamId(leagueCore.id!!, removedTeamCore!!.teamCore!!.id!!)
+        val removedTeamRelations =
+            leagueTeamCoreRepository.findByLeagueIdAndTeamId(
+                leagueCore.id!!,
+                removedTeamCore!!.teamCore!!.id!!,
+            )
         assertEquals(0, removedTeamRelations.size)
         log.info("   3) 제거된 팀의 리그 연관관계: ${removedTeamRelations.size}개 (기대값: 0)")
 
@@ -371,7 +377,11 @@ class TeamApiSportsWithCoreSyncerIntegrationTest {
         // 제거된 팀 엔티티는 여전히 존재하지만 리그와의 연관관계만 제거되었는지 확인
         val removedTeam = teamApiRepository.findTeamApiSportsByApiId(102L)
         assertNotNull(removedTeam)
-        val removedTeamRelations = leagueTeamCoreRepository.findByLeagueIdAndTeamId(leagueCore.id!!, removedTeam!!.teamCore!!.id!!)
+        val removedTeamRelations =
+            leagueTeamCoreRepository.findByLeagueIdAndTeamId(
+                leagueCore.id!!,
+                removedTeam!!.teamCore!!.id!!,
+            )
         assertEquals(0, removedTeamRelations.size)
     }
 
@@ -932,7 +942,9 @@ class TeamApiSportsWithCoreSyncerIntegrationTest {
         val teamWithValidVenueApiId = allTeams.find { it.apiId == 103L }
         assertNotNull(teamWithValidVenueApiId)
         assertNotNull(teamWithValidVenueApiId?.venue) // apiId가 유효하므로 Venue가 연결됨
-        log.info("   3) Venue 있는 팀 확인: ${teamWithValidVenueApiId?.name} (Venue: ${teamWithValidVenueApiId?.venue?.name})")
+        log.info(
+            "   3) Venue 있는 팀 확인: ${teamWithValidVenueApiId?.name} (Venue: ${teamWithValidVenueApiId?.venue?.name})",
+        )
 
         // 4. 정상적인 팀 확인
         val normalTeam = allTeams.find { it.apiId == 101L }

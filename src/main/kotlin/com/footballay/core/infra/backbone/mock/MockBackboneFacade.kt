@@ -32,8 +32,7 @@ class MockBackboneFacade(
     fun createTeam(command: MockTeamCreateCommand): DomainResult<TeamModel, DomainFail> =
         teamService.createTeam(command)
 
-    fun deleteTeam(teamCoreUid: String): DomainResult<TeamModel, DomainFail> =
-        teamService.deleteTeam(teamCoreUid)
+    fun deleteTeam(teamCoreUid: String): DomainResult<TeamModel, DomainFail> = teamService.deleteTeam(teamCoreUid)
 
     fun createFixture(command: MockFixtureCreateCommand): DomainResult<FixtureModel, DomainFail> =
         fixtureService.createFixture(command)
@@ -41,9 +40,12 @@ class MockBackboneFacade(
     fun deleteFixture(fixtureCoreUid: String): DomainResult<FixtureModel, DomainFail> =
         fixtureService.deleteFixture(fixtureCoreUid)
 
-    fun createSimpleFixtureScenario(command: MockSimpleFixtureScenarioCommand): DomainResult<MockSimpleFixtureScenarioResult, DomainFail> =
-        scenarioService.createScenario(command)
+    fun createSimpleFixtureScenario(
+        command: MockSimpleFixtureScenarioCommand,
+    ): DomainResult<MockSimpleFixtureScenarioResult, DomainFail> = scenarioService.createScenario(command)
 
-    fun deleteSimpleFixtureScenarioByFixtureUid(fixtureCoreUid: String): DomainResult<MockSimpleFixtureScenarioResult, DomainFail> =
+    fun deleteSimpleFixtureScenarioByFixtureUid(
+        fixtureCoreUid: String,
+    ): DomainResult<MockSimpleFixtureScenarioResult, DomainFail> =
         scenarioService.deleteScenarioByFixtureUid(fixtureCoreUid)
 }

@@ -1,7 +1,7 @@
 package com.footballay.core.domain.facade
 
-import com.footballay.core.common.result.DomainResult
 import com.footballay.core.common.result.DomainFail
+import com.footballay.core.common.result.DomainResult
 import com.footballay.core.infra.persistence.apisports.entity.LeagueApiSports
 import com.footballay.core.infra.persistence.apisports.repository.LeagueApiSportsRepository
 import com.footballay.core.infra.persistence.core.entity.LeagueCore
@@ -52,8 +52,14 @@ class LeagueFacadeTest {
 
     @Test
     fun `core available 조회는 provider 없는 league도 반환하고 기존 조회는 제외한다`() {
-        val coreOnly = leagueCoreRepository.save(LeagueCore(uid = "core-only-league", name = "Core Only", available = true))
-        val providerBacked = leagueCoreRepository.save(LeagueCore(uid = "provider-league", name = "Provider", available = true))
+        val coreOnly =
+            leagueCoreRepository.save(
+                LeagueCore(uid = "core-only-league", name = "Core Only", available = true),
+            )
+        val providerBacked =
+            leagueCoreRepository.save(
+                LeagueCore(uid = "provider-league", name = "Provider", available = true),
+            )
         leagueApiSportsRepository.save(LeagueApiSports(apiId = 39L, name = "Provider", leagueCore = providerBacked))
         entityManager.flush()
         entityManager.clear()
@@ -76,8 +82,16 @@ class LeagueFacadeTest {
 
         assertThat(leagueFacade.findLeagueByUid(league.uid).successValue().name).isEqualTo("League")
         assertThat(leagueFacade.findLeagueByApiId(61L).successValue().uid).isEqualTo(league.uid)
-        assertThat(leagueFacade.findTeamsByLeagueUid(league.uid).successValue().map { it.uid }).containsExactly(team.uid)
-        assertThat(leagueFacade.findPlayersByTeamUid(team.uid).successValue().map { it.uid }).containsExactly(player.uid)
+        assertThat(
+            leagueFacade.findTeamsByLeagueUid(league.uid).successValue().map {
+                it.uid
+            },
+        ).containsExactly(team.uid)
+        assertThat(
+            leagueFacade.findPlayersByTeamUid(team.uid).successValue().map {
+                it.uid
+            },
+        ).containsExactly(player.uid)
     }
 
     @Test
@@ -88,6 +102,5 @@ class LeagueFacadeTest {
             .isEqualTo(DomainResult.Fail(DomainFail.NotFound("TeamCore", "missing-team")))
     }
 
-    private fun <T : Any> DomainResult<T, *>.successValue(): T =
-        (this as DomainResult.Success<T>).value
+    private fun <T : Any> DomainResult<T, *>.successValue(): T = (this as DomainResult.Success<T>).value
 }

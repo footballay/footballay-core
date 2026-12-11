@@ -122,8 +122,15 @@ class LeagueApiSportsSeasonWithCoreSyncer(
                 .findAllByLeagueApiSportsInWithLeagueSeasonCore(leagueReferences.leagueApiSportsById.values)
                 .associateByUnique { season ->
                     ProviderSeasonIdentity(
-                        leagueApiSportsId = requirePersistedId("LeagueApiSportsSeason.leagueApiSports", season.leagueApiSports?.id),
-                        seasonYear = requireNotNull(season.seasonYear) { "LeagueApiSportsSeason must have seasonYear. id=${season.id}" },
+                        leagueApiSportsId =
+                            requirePersistedId(
+                                "LeagueApiSportsSeason.leagueApiSports",
+                                season.leagueApiSports?.id,
+                            ),
+                        seasonYear =
+                            requireNotNull(season.seasonYear) {
+                                "LeagueApiSportsSeason must have seasonYear. id=${season.id}"
+                            },
                     )
                 }
 

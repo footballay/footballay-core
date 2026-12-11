@@ -17,9 +17,10 @@ class AiLocalizationService(
     private val playerLocalizationRepository: PlayerCoreLocalizationRepository,
 ) {
     fun applyTeamLocalizations(updates: List<AiLocalizationUpdate>): AiLocalizationApplyResult {
-        val existingByKey = teamLocalizationRepository
-            .findAllByCoreUidInAndLocaleIn(updates.map { it.coreUid }.toSet(), updates.map { it.locale }.toSet())
-            .associateBy { it.teamCore.uid to it.locale }
+        val existingByKey =
+            teamLocalizationRepository
+                .findAllByCoreUidInAndLocaleIn(updates.map { it.coreUid }.toSet(), updates.map { it.locale }.toSet())
+                .associateBy { it.teamCore.uid to it.locale }
         val changes = mutableListOf<AiLocalizationApplyChange>()
         val created = mutableListOf<TeamCoreLocalization>()
         var unchangedCount = 0
@@ -31,8 +32,18 @@ class AiLocalizationService(
                     unchangedCount++
                     continue
                 }
-                val core = requireNotNull(teamCoreRepository.findByUid(update.coreUid)) { "TeamCore not found: ${update.coreUid}" }
-                val localization = TeamCoreLocalization(teamCore = core, locale = update.locale, name = update.name, shortName = update.shortName, aiGenerated = true)
+                val core =
+                    requireNotNull(teamCoreRepository.findByUid(update.coreUid)) {
+                        "TeamCore not found: ${update.coreUid}"
+                    }
+                val localization =
+                    TeamCoreLocalization(
+                        teamCore = core,
+                        locale = update.locale,
+                        name = update.name,
+                        shortName = update.shortName,
+                        aiGenerated = true,
+                    )
                 created += localization
                 changes += AiLocalizationApplyChange(update.coreUid, update.locale, null, localization.toModel())
                 continue
@@ -56,9 +67,10 @@ class AiLocalizationService(
     }
 
     fun applyPlayerLocalizations(updates: List<AiLocalizationUpdate>): AiLocalizationApplyResult {
-        val existingByKey = playerLocalizationRepository
-            .findAllByCoreUidInAndLocaleIn(updates.map { it.coreUid }.toSet(), updates.map { it.locale }.toSet())
-            .associateBy { it.playerCore.uid to it.locale }
+        val existingByKey =
+            playerLocalizationRepository
+                .findAllByCoreUidInAndLocaleIn(updates.map { it.coreUid }.toSet(), updates.map { it.locale }.toSet())
+                .associateBy { it.playerCore.uid to it.locale }
         val changes = mutableListOf<AiLocalizationApplyChange>()
         val created = mutableListOf<PlayerCoreLocalization>()
         var unchangedCount = 0
@@ -70,8 +82,18 @@ class AiLocalizationService(
                     unchangedCount++
                     continue
                 }
-                val core = requireNotNull(playerCoreRepository.findByUid(update.coreUid)) { "PlayerCore not found: ${update.coreUid}" }
-                val localization = PlayerCoreLocalization(playerCore = core, locale = update.locale, name = update.name, shortName = update.shortName, aiGenerated = true)
+                val core =
+                    requireNotNull(playerCoreRepository.findByUid(update.coreUid)) {
+                        "PlayerCore not found: ${update.coreUid}"
+                    }
+                val localization =
+                    PlayerCoreLocalization(
+                        playerCore = core,
+                        locale = update.locale,
+                        name = update.name,
+                        shortName = update.shortName,
+                        aiGenerated = true,
+                    )
                 created += localization
                 changes += AiLocalizationApplyChange(update.coreUid, update.locale, null, localization.toModel())
                 continue

@@ -1,16 +1,6 @@
 package com.footballay.core.infra.apisports.match.persist
 
 import com.footballay.core.infra.apisports.match.MatchEntityPersistManagerImpl
-import com.footballay.core.infra.apisports.match.plan.context.MatchEntityBundle
-import com.footballay.core.infra.apisports.match.plan.context.MatchPlayerContext
-import com.footballay.core.infra.apisports.match.plan.dto.FixtureApiSportsDto
-import com.footballay.core.infra.apisports.match.plan.dto.MatchLineupPlanDto
-import com.footballay.core.infra.apisports.match.plan.dto.MatchEventDto
-import com.footballay.core.infra.apisports.match.plan.dto.MatchEventPlanDto
-import com.footballay.core.infra.apisports.match.plan.dto.MatchPlayerDto
-import com.footballay.core.infra.apisports.match.plan.dto.MatchPlayerStatPlanDto
-import com.footballay.core.infra.apisports.match.plan.dto.MatchTeamStatPlanDto
-import com.footballay.core.infra.apisports.match.plan.loader.MatchDataLoader
 import com.footballay.core.infra.apisports.match.persist.base.BaseMatchEntityManager
 import com.footballay.core.infra.apisports.match.persist.base.BaseMatchSyncResult
 import com.footballay.core.infra.apisports.match.persist.event.manager.MatchEventManager
@@ -21,6 +11,16 @@ import com.footballay.core.infra.apisports.match.persist.playerstat.manager.Play
 import com.footballay.core.infra.apisports.match.persist.playerstat.result.PlayerStatsProcessResult
 import com.footballay.core.infra.apisports.match.persist.teamstat.manager.TeamStatsManager
 import com.footballay.core.infra.apisports.match.persist.teamstat.result.TeamStatsProcessResult
+import com.footballay.core.infra.apisports.match.plan.context.MatchEntityBundle
+import com.footballay.core.infra.apisports.match.plan.context.MatchPlayerContext
+import com.footballay.core.infra.apisports.match.plan.dto.FixtureApiSportsDto
+import com.footballay.core.infra.apisports.match.plan.dto.MatchEventDto
+import com.footballay.core.infra.apisports.match.plan.dto.MatchEventPlanDto
+import com.footballay.core.infra.apisports.match.plan.dto.MatchLineupPlanDto
+import com.footballay.core.infra.apisports.match.plan.dto.MatchPlayerDto
+import com.footballay.core.infra.apisports.match.plan.dto.MatchPlayerStatPlanDto
+import com.footballay.core.infra.apisports.match.plan.dto.MatchTeamStatPlanDto
+import com.footballay.core.infra.apisports.match.plan.loader.MatchDataLoader
 import com.footballay.core.infra.persistence.apisports.entity.FixtureApiSports
 import com.footballay.core.infra.persistence.apisports.entity.LeagueApiSportsSeason
 import com.footballay.core.infra.persistence.apisports.entity.live.ApiSportsMatchEvent

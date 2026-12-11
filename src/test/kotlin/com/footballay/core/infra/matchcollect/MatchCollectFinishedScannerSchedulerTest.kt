@@ -69,7 +69,9 @@ class MatchCollectFinishedScannerSchedulerTest {
     @Test
     fun `등록 실패 시 false를 반환하고 예외를 삼킨다`() {
         val service = MatchCollectFinishedScannerScheduler(scheduler)
-        whenever(scheduler.checkExists(MatchCollectFinishedScannerScheduler.JOB_KEY)).thenThrow(RuntimeException("quartz failed"))
+        whenever(
+            scheduler.checkExists(MatchCollectFinishedScannerScheduler.JOB_KEY),
+        ).thenThrow(RuntimeException("quartz failed"))
 
         val result = service.registerCronJob()
 

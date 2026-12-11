@@ -15,5 +15,4 @@ class NoopRawResponseStorage : RawResponseStorage {
         log.info("No-op Raw Response upload")
         return RawResponseStoredObject(rawJsonObjectKey = command.rawJsonObjectKey)
     }
-
 }

@@ -2,8 +2,8 @@ package com.footballay.core.infra.persistence.core.repository
 
 import com.footballay.core.domain.fixture.FixtureStatusCode
 import com.footballay.core.domain.league.MatchCollect
-import com.footballay.core.domain.matchcollect.MatchCollectStatus
 import com.footballay.core.domain.matchcollect.AdminMatchCollectQueryModelMapper
+import com.footballay.core.domain.matchcollect.MatchCollectStatus
 import com.footballay.core.infra.persistence.core.entity.FixtureCore
 import com.footballay.core.infra.persistence.core.entity.FixtureMatchCollectState
 import com.footballay.core.infra.persistence.core.entity.LeagueCore
@@ -15,13 +15,13 @@ import jakarta.persistence.EntityManager
 import jakarta.persistence.PersistenceContext
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
-import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
-import org.springframework.data.domain.PageRequest
 import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.data.domain.PageRequest
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
@@ -275,7 +275,12 @@ class FixtureMatchCollectStateRepositoryTest {
             stateRepository.save(FixtureMatchCollectState(fixture = fixture, matchCollectStatus = statuses[index % 2]))
         }
         saveFixture("state-first-without-state")
-        stateRepository.save(FixtureMatchCollectState(fixture = saveFixture("state-first-success"), matchCollectStatus = MatchCollectStatus.SUCCESS))
+        stateRepository.save(
+            FixtureMatchCollectState(
+                fixture = saveFixture("state-first-success"),
+                matchCollectStatus = MatchCollectStatus.SUCCESS,
+            ),
+        )
         em.flush()
         em.clear()
 
@@ -287,9 +292,15 @@ class FixtureMatchCollectStateRepositoryTest {
         assertThat(first.map { it.fixture.uid }).containsExactly(tiedSecond.uid, tiedFirst.uid)
         assertThat(second.map { it.fixture.uid }).containsExactly(early.uid, undated.uid)
         assertThat(empty).isEmpty()
-        assertThat((first + second).map { it.fixture.uid }).containsExactlyElementsOf(original.content.map { it.fixture.uid })
+        assertThat(
+            (first + second).map {
+                it.fixture.uid
+            },
+        ).containsExactlyElementsOf(original.content.map { it.fixture.uid })
         assertThat(stateRepository.countByMatchCollectStatusIn(statuses)).isEqualTo(4)
-        assertThat(stateRepository.findAdminStatesByStatusesStateFirst(listOf(MatchCollectStatus.NOT_PLAYED), 0L, 2)).isEmpty()
+        assertThat(
+            stateRepository.findAdminStatesByStatusesStateFirst(listOf(MatchCollectStatus.NOT_PLAYED), 0L, 2),
+        ).isEmpty()
     }
 
     @Test
@@ -303,7 +314,9 @@ class FixtureMatchCollectStateRepositoryTest {
             val fixture = saveFixture("state-first-loaded-$index")
             fixture.homeTeam = home
             fixture.awayTeam = away
-            stateRepository.save(FixtureMatchCollectState(fixture = fixture, matchCollectStatus = MatchCollectStatus.NOT_PLAYED))
+            stateRepository.save(
+                FixtureMatchCollectState(fixture = fixture, matchCollectStatus = MatchCollectStatus.NOT_PLAYED),
+            )
         }
         em.flush()
         em.clear()

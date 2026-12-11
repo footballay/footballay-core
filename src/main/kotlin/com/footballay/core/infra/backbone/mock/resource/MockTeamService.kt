@@ -63,7 +63,5 @@ class MockTeamService(
         return DomainResult.Success(result)
     }
 
-    fun toModel(mockTeam: MockBackboneTeam): TeamModel =
-        modelMapper.toTeamModel(mockTeam.team)
-
+    fun toModel(mockTeam: MockBackboneTeam): TeamModel = modelMapper.toTeamModel(mockTeam.team)
 }

@@ -73,7 +73,12 @@ class FootballayFixtureWebServiceTest {
             TeamCoreLocalization(teamCore = entities.homeTeam, locale = SupportedLocale.KO, name = "맨체스터 유나이티드"),
         )
         teamLocalizationRepository.save(
-            TeamCoreLocalization(teamCore = entities.awayTeam, locale = SupportedLocale.EN, name = "Arsenal FC", shortName = "AFC"),
+            TeamCoreLocalization(
+                teamCore = entities.awayTeam,
+                locale = SupportedLocale.EN,
+                name = "Arsenal FC",
+                shortName = "AFC",
+            ),
         )
 
         val result = webService.getFixtureInfo(entities.fixtureCore.uid, ZoneId.of("Asia/Seoul"), SupportedLocale.KO)

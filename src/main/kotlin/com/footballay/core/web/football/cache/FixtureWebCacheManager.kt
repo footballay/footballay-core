@@ -57,7 +57,14 @@ class RedisFixtureWebCacheManager(
                 updatedAt = Instant.parse(updatedAtRaw),
             )
         }.onFailure { ex ->
-            log.warn("Failed to read fixture web cache. fixtureUid={}, endpoint={}, locale={}, key={}", identity.fixtureUid, identity.endpoint, identity.locale, key, ex)
+            log.warn(
+                "Failed to read fixture web cache. fixtureUid={}, endpoint={}, locale={}, key={}",
+                identity.fixtureUid,
+                identity.endpoint,
+                identity.locale,
+                key,
+                ex,
+            )
         }.getOrNull()
     }
 
@@ -74,7 +81,14 @@ class RedisFixtureWebCacheManager(
                 etagHash = etagHash,
             )
         }.onFailure { ex ->
-            log.warn("Failed to read fixture web cache snapshot. fixtureUid={}, endpoint={}, locale={}, key={}", identity.fixtureUid, identity.endpoint, identity.locale, key, ex)
+            log.warn(
+                "Failed to read fixture web cache snapshot. fixtureUid={}, endpoint={}, locale={}, key={}",
+                identity.fixtureUid,
+                identity.endpoint,
+                identity.locale,
+                key,
+                ex,
+            )
         }.getOrNull()
     }
 
@@ -84,7 +98,14 @@ class RedisFixtureWebCacheManager(
         return runCatching {
             hashOperations.get(key, ETAG_HASH_FIELD)
         }.onFailure { ex ->
-            log.warn("Failed to read fixture web cache etag. fixtureUid={}, endpoint={}, locale={}, key={}", identity.fixtureUid, identity.endpoint, identity.locale, key, ex)
+            log.warn(
+                "Failed to read fixture web cache etag. fixtureUid={}, endpoint={}, locale={}, key={}",
+                identity.fixtureUid,
+                identity.endpoint,
+                identity.locale,
+                key,
+                ex,
+            )
         }.getOrNull()
     }
 
@@ -105,7 +126,14 @@ class RedisFixtureWebCacheManager(
             )
             stringRedisTemplate.expire(key, CACHE_TTL)
         }.onFailure { ex ->
-            log.warn("Failed to write fixture web cache. fixtureUid={}, endpoint={}, locale={}, key={}", identity.fixtureUid, identity.endpoint, identity.locale, key, ex)
+            log.warn(
+                "Failed to write fixture web cache. fixtureUid={}, endpoint={}, locale={}, key={}",
+                identity.fixtureUid,
+                identity.endpoint,
+                identity.locale,
+                key,
+                ex,
+            )
         }
     }
 
@@ -120,6 +148,7 @@ class RedisFixtureWebCacheManager(
         const val ETAG_HASH_FIELD = "etagHash"
         const val UPDATED_AT_FIELD = "updatedAt"
         val SNAPSHOT_FIELDS: List<String> = listOf(SNAPSHOT_JSON_FIELD, ETAG_HASH_FIELD)
+
         /**
          * Fixture web cache TTL.
          *

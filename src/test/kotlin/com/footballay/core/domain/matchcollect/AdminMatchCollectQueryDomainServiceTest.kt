@@ -10,16 +10,16 @@ import com.footballay.core.infra.persistence.core.repository.FixtureMatchCollect
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
-import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.Mock
 import org.mockito.junit.jupiter.MockitoExtension
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
-import org.mockito.kotlin.whenever
 import org.mockito.kotlin.verifyNoInteractions
+import org.mockito.kotlin.whenever
 import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Pageable
@@ -56,17 +56,29 @@ class AdminMatchCollectQueryDomainServiceTest {
         if (stateFirst) {
             whenever(stateRepository.findAdminStatesByStatusesStateFirst(statuses, 0L, 50)).thenReturn(emptyList())
         } else {
-            whenever(stateRepository.findAdminStatesByStatuses(statuses, pageable)).thenReturn(PageImpl(emptyList(), pageable, 0))
+            whenever(
+                stateRepository.findAdminStatesByStatuses(statuses, pageable),
+            ).thenReturn(PageImpl(emptyList(), pageable, 0))
         }
 
         service().findAllMatchCollectStatesByStatuses(statuses, pageable)
 
         if (stateFirst) {
             verify(stateRepository).findAdminStatesByStatusesStateFirst(statuses, 0L, 50)
-            verify(stateRepository, never()).findAdminStatesByStatuses(org.mockito.kotlin.any(), org.mockito.kotlin.any())
+            verify(
+                stateRepository,
+                never(),
+            ).findAdminStatesByStatuses(org.mockito.kotlin.any(), org.mockito.kotlin.any())
         } else {
             verify(stateRepository).findAdminStatesByStatuses(statuses, pageable)
-            verify(stateRepository, never()).findAdminStatesByStatusesStateFirst(org.mockito.kotlin.any(), org.mockito.kotlin.any(), org.mockito.kotlin.any())
+            verify(
+                stateRepository,
+                never(),
+            ).findAdminStatesByStatusesStateFirst(
+                org.mockito.kotlin.any(),
+                org.mockito.kotlin.any(),
+                org.mockito.kotlin.any(),
+            )
         }
     }
 
@@ -75,12 +87,21 @@ class AdminMatchCollectQueryDomainServiceTest {
     fun allStatusesUseTimeOrderedQuery() {
         val statuses = MatchCollectStatus.entries
         val pageable = PageRequest.of(0, 50)
-        whenever(stateRepository.findAdminStatesByStatuses(statuses, pageable)).thenReturn(PageImpl(emptyList(), pageable, 0))
+        whenever(
+            stateRepository.findAdminStatesByStatuses(statuses, pageable),
+        ).thenReturn(PageImpl(emptyList(), pageable, 0))
 
         service().findAllMatchCollectStatesByStatuses(statuses, pageable)
 
         verify(stateRepository).findAdminStatesByStatuses(statuses, pageable)
-        verify(stateRepository, never()).findAdminStatesByStatusesStateFirst(org.mockito.kotlin.any(), org.mockito.kotlin.any(), org.mockito.kotlin.any())
+        verify(
+            stateRepository,
+            never(),
+        ).findAdminStatesByStatusesStateFirst(
+            org.mockito.kotlin.any(),
+            org.mockito.kotlin.any(),
+            org.mockito.kotlin.any(),
+        )
     }
 
     @Test
@@ -93,7 +114,14 @@ class AdminMatchCollectQueryDomainServiceTest {
         service().findAllMatchCollectStatesByStatuses(statuses, pageable)
 
         verify(stateRepository).findAdminStatesByStatuses(statuses, pageable)
-        verify(stateRepository, never()).findAdminStatesByStatusesStateFirst(org.mockito.kotlin.any(), org.mockito.kotlin.any(), org.mockito.kotlin.any())
+        verify(
+            stateRepository,
+            never(),
+        ).findAdminStatesByStatusesStateFirst(
+            org.mockito.kotlin.any(),
+            org.mockito.kotlin.any(),
+            org.mockito.kotlin.any(),
+        )
     }
 
     @Test

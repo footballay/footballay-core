@@ -14,6 +14,11 @@ plugins {
     id "org.jlleitschuh.gradle.ktlint" version "13.1.0"
 }
 
+// ktlint 버전을 고정해 플러그인을 올릴 때 검사 규칙이 함께 바뀌지 않게 한다.
+ktlint {
+    version = "1.5.0"
+}
+
 group = 'com.footballay'
 version = '0.2.1'
 

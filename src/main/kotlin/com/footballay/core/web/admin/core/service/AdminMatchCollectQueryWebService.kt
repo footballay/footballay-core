@@ -30,13 +30,14 @@ class AdminMatchCollectQueryWebService(
         size: Int,
     ): MatchCollectStatePageResponse {
         val pageable = pageable(page, size)
-        val result = findStatePage(
-            leagueUid = leagueUid,
-            fixtureUid = fixtureUid,
-            status = status,
-            incompleteOnly = incompleteOnly,
-            pageable = pageable,
-        )
+        val result =
+            findStatePage(
+                leagueUid = leagueUid,
+                fixtureUid = fixtureUid,
+                status = status,
+                incompleteOnly = incompleteOnly,
+                pageable = pageable,
+            )
 
         return MatchCollectStatePageResponse(
             content = result.content.map(::toResponse),
@@ -56,12 +57,13 @@ class AdminMatchCollectQueryWebService(
         size: Int,
     ): MatchCollectLeagueStatePageResponse {
         val pageable = pageable(page, size)
-        val result = findLeagueStatesOrThrow(
-            leagueUid = leagueUid,
-            status = status,
-            incompleteOnly = incompleteOnly,
-            pageable = pageable,
-        )
+        val result =
+            findLeagueStatesOrThrow(
+                leagueUid = leagueUid,
+                status = status,
+                incompleteOnly = incompleteOnly,
+                pageable = pageable,
+            )
 
         return MatchCollectLeagueStatePageResponse(
             league = toLeagueResponse(result.league),
@@ -135,8 +137,8 @@ class AdminMatchCollectQueryWebService(
             matchCollect = league.matchCollect,
         )
 
-    private fun toResponse(state: AdminMatchCollectStateModel): MatchCollectStateResponse {
-        return MatchCollectStateResponse(
+    private fun toResponse(state: AdminMatchCollectStateModel): MatchCollectStateResponse =
+        MatchCollectStateResponse(
             fixtureUid = state.fixtureUid,
             leagueUid = state.leagueUid,
             seasonYear = state.seasonYear,
@@ -150,10 +152,9 @@ class AdminMatchCollectQueryWebService(
             matchCollectStatus = state.matchCollectStatus,
             lastCollectedAt = state.lastCollectedAt,
         )
-    }
 
-    private fun toFixtureStateResponse(state: AdminMatchCollectStateModel): MatchCollectFixtureStateResponse {
-        return MatchCollectFixtureStateResponse(
+    private fun toFixtureStateResponse(state: AdminMatchCollectStateModel): MatchCollectFixtureStateResponse =
+        MatchCollectFixtureStateResponse(
             fixtureUid = state.fixtureUid,
             seasonYear = state.seasonYear,
             currentSeason = state.currentSeason,
@@ -165,5 +166,4 @@ class AdminMatchCollectQueryWebService(
             matchCollectStatus = state.matchCollectStatus,
             lastCollectedAt = state.lastCollectedAt,
         )
-    }
 }

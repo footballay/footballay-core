@@ -38,9 +38,7 @@ sealed class DomainResult<out S : Any, out F : DomainFail> {
  *
  * 성능 검증되지 않음
  */
-inline fun <S : Any, F : DomainFail, R : Any> DomainResult<S, F>.map(
-    transform: (S) -> R,
-): DomainResult<R, F> =
+inline fun <S : Any, F : DomainFail, R : Any> DomainResult<S, F>.map(transform: (S) -> R): DomainResult<R, F> =
     when (this) {
         is DomainResult.Success -> DomainResult.Success(transform(this.value))
         is DomainResult.Fail -> DomainResult.Fail(this.error)

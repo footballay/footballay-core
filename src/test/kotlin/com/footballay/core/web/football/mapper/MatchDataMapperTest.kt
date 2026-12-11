@@ -30,9 +30,29 @@ class MatchDataMapperTest {
                     fixtureUid = "testfixture0001",
                     referee = "Michael Oliver",
                     date = "2025-01-15 20:00",
-                    league = LocalizedFixtureInfoModel.League("premier-league-2024", "Premier League", null, "https://logo.png"),
-                    home = LocalizedFixtureInfoModel.Team("team-city-50", "Manchester City", null, "https://city-logo.png", null),
-                    away = LocalizedFixtureInfoModel.Team("team-liverpool-51", "Liverpool", null, "https://liverpool-logo.png", null),
+                    league =
+                        LocalizedFixtureInfoModel.League(
+                            "premier-league-2024",
+                            "Premier League",
+                            null,
+                            "https://logo.png",
+                        ),
+                    home =
+                        LocalizedFixtureInfoModel.Team(
+                            "team-city-50",
+                            "Manchester City",
+                            null,
+                            "https://city-logo.png",
+                            null,
+                        ),
+                    away =
+                        LocalizedFixtureInfoModel.Team(
+                            "team-liverpool-51",
+                            "Liverpool",
+                            null,
+                            "https://liverpool-logo.png",
+                            null,
+                        ),
                 ),
             )
 

@@ -91,7 +91,9 @@ class AdminLeagueMatchCollectWebServiceTest {
         val webService = AdminLeagueMatchCollectWebService(leagueMatchCollectFacade, clock)
 
         given(leagueMatchCollectFacade.collectMatchByFixtureUidIgnoringSchedule(fixtureUid, now))
-            .willReturn(DomainResult.Success(MatchCollectExecutionResult.Skipped(fixtureUid, "League matchCollect is NONE")))
+            .willReturn(
+                DomainResult.Success(MatchCollectExecutionResult.Skipped(fixtureUid, "League matchCollect is NONE")),
+            )
 
         val result = webService.collectMatchByFixtureUid(fixtureUid)
 
@@ -173,7 +175,9 @@ class AdminLeagueMatchCollectWebServiceTest {
         assertThat(response.syncResult?.resultType).isEqualTo("LIVE")
         assertThat(response.syncResult?.kickoffTime).isEqualTo(kickoff)
         assertThat(response.syncResult?.elapsedMin).isEqualTo(73)
-        assertThat(response.syncResult?.statusCode).isEqualTo(com.footballay.core.domain.fixture.FixtureStatusCode.SECOND_HALF)
+        assertThat(
+            response.syncResult?.statusCode,
+        ).isEqualTo(com.footballay.core.domain.fixture.FixtureStatusCode.SECOND_HALF)
     }
 
     @Test
@@ -187,7 +191,11 @@ class AdminLeagueMatchCollectWebServiceTest {
                 collected(
                     fixtureUid = fixtureUid,
                     status = MatchCollectStatus.NOT_PLAYED,
-                    syncResult = MatchDataSyncResult.NotPlayed(com.footballay.core.domain.fixture.FixtureStatusCode.CANC, kickoff),
+                    syncResult =
+                        MatchDataSyncResult.NotPlayed(
+                            com.footballay.core.domain.fixture.FixtureStatusCode.CANC,
+                            kickoff,
+                        ),
                 ),
             )
 

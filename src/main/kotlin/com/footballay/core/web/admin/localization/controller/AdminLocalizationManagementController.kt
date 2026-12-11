@@ -27,7 +27,8 @@ class AdminLocalizationManagementController(
     private val adminLocalizationWebService: AdminLocalizationWebService,
 ) {
     @GetMapping("/locales")
-    fun getSupportedLocales(): ResponseEntity<List<SupportedLocaleResponse>> = ResponseEntity.ok(adminLocalizationWebService.getSupportedLocales())
+    fun getSupportedLocales(): ResponseEntity<List<SupportedLocaleResponse>> =
+        ResponseEntity.ok(adminLocalizationWebService.getSupportedLocales())
 
     @GetMapping("/leagues")
     fun getAvailableLeagues(
@@ -72,7 +73,12 @@ class AdminLocalizationManagementController(
         @RequestBody @Valid request: LocalizationUpdateRequest,
     ): ResponseEntity<CoreLocalizationResponse> {
         val supportedLocale = locale.toSupportedLocale() ?: return ResponseEntity.badRequest().build()
-        return adminLocalizationWebService.updateLeagueLocalization(uid, supportedLocale, request.name, request.shortName).toResponseEntity()
+        return adminLocalizationWebService.updateLeagueLocalization(
+            uid,
+            supportedLocale,
+            request.name,
+            request.shortName,
+        ).toResponseEntity()
     }
 
     @PutMapping("/teams/{uid}/{locale}")
@@ -82,7 +88,12 @@ class AdminLocalizationManagementController(
         @RequestBody @Valid request: LocalizationUpdateRequest,
     ): ResponseEntity<CoreLocalizationResponse> {
         val supportedLocale = locale.toSupportedLocale() ?: return ResponseEntity.badRequest().build()
-        return adminLocalizationWebService.updateTeamLocalization(uid, supportedLocale, request.name, request.shortName).toResponseEntity()
+        return adminLocalizationWebService.updateTeamLocalization(
+            uid,
+            supportedLocale,
+            request.name,
+            request.shortName,
+        ).toResponseEntity()
     }
 
     @PutMapping("/players/{uid}/{locale}")
@@ -92,7 +103,12 @@ class AdminLocalizationManagementController(
         @RequestBody @Valid request: LocalizationUpdateRequest,
     ): ResponseEntity<CoreLocalizationResponse> {
         val supportedLocale = locale.toSupportedLocale() ?: return ResponseEntity.badRequest().build()
-        return adminLocalizationWebService.updatePlayerLocalization(uid, supportedLocale, request.name, request.shortName).toResponseEntity()
+        return adminLocalizationWebService.updatePlayerLocalization(
+            uid,
+            supportedLocale,
+            request.name,
+            request.shortName,
+        ).toResponseEntity()
     }
 
     private fun String.toSupportedLocale(): SupportedLocale? = SupportedLocale.entries.find { it.code == this }

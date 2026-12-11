@@ -15,7 +15,10 @@ import java.time.Instant
     name = "fixture_core",
     indexes = [
         Index(name = "idx_fixture_core_league_season_kickoff", columnList = "league_season_id,kickoff"),
-        Index(name = "idx_fixture_core_league_season_available_kickoff", columnList = "league_season_id,available,kickoff"),
+        Index(
+            name = "idx_fixture_core_league_season_available_kickoff",
+            columnList = "league_season_id,available,kickoff",
+        ),
     ],
 )
 open class FixtureCore(

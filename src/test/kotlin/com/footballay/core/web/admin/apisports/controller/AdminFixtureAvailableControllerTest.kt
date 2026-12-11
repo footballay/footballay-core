@@ -2,9 +2,9 @@ package com.footballay.core.web.admin.apisports.controller
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.footballay.core.common.result.DomainResult
+import com.footballay.core.web.admin.apisports.dto.AvailabilityToggleRequest
 import com.footballay.core.web.admin.apisports.dto.ToggleAvailableResponse
 import com.footballay.core.web.admin.apisports.service.AdminFixtureAvailableWebService
-import com.footballay.core.web.admin.apisports.dto.AvailabilityToggleRequest
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.mockito.BDDMockito.given
@@ -12,10 +12,10 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.mock.mockito.MockBean
+import org.springframework.http.MediaType
 import org.springframework.security.test.context.support.WithMockUser
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.web.servlet.MockMvc
-import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.put
 
 /**

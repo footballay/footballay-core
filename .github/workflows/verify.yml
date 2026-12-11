@@ -1,0 +1,51 @@
+name: Verify
+
+# develop 커밋과 main 대상 PR을 검사한다.
+# main branch protection의 required status check 이름은 job 이름(ktlint and test)이다.
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    name: ktlint and test
+    # build-image-and-trigger.yml과 같은 이유(Testcontainers와 Docker 29 호환성)로 runner 버전을 고정한다.
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Check code style
+        run: ./gradlew ktlintCheck --build-cache
+
+      - name: Run tests
+        run: ./gradlew test --build-cache
+
+      - name: Upload test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-html-report
+          path: build/reports/tests/test
+          if-no-files-found: ignore

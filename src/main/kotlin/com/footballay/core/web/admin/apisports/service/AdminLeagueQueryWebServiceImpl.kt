@@ -20,9 +20,8 @@ class AdminLeagueQueryWebServiceImpl(
 ) : AdminLeagueQueryWebService {
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional(readOnly = true)
-    override fun findAvailableLeagues(): List<AvailableLeagueDto> {
-        return leagueApiSportsRepository.findByAvailableCore().map { api ->
+    override fun findAvailableLeagues(): List<AvailableLeagueDto> =
+        leagueApiSportsRepository.findByAvailableCore().map { api ->
             LeagueWebMapper.toAvailableDto(requireNotNull(api.leagueCore), api)
         }
-    }
 }

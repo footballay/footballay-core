@@ -40,10 +40,11 @@ class FixtureMatchCollectStateReconciler(
         val fixture = target.fixture
         val state = target.state
 
-        val league = fixture.leagueSeason?.league ?: run {
-            log.error("FixtureCore has no league season - fixtureUid={}", fixture.uid)
-            error("FixtureCore has no league season: ${fixture.uid}")
-        }
+        val league =
+            fixture.leagueSeason?.league ?: run {
+                log.error("FixtureCore has no league season - fixtureUid={}", fixture.uid)
+                error("FixtureCore has no league season: ${fixture.uid}")
+            }
         if (!league.available || league.matchCollect == MatchCollect.NONE || fixture.available) {
             return skipped(fixture)
         }
@@ -58,8 +59,11 @@ class FixtureMatchCollectStateReconciler(
         }
     }
 
-    private fun markNotPlayed(fixture: FixtureCore, state: FixtureMatchCollectState?): ReconcileResult {
-        return if (state == null) {
+    private fun markNotPlayed(
+        fixture: FixtureCore,
+        state: FixtureMatchCollectState?,
+    ): ReconcileResult =
+        if (state == null) {
             stateRepository.save(
                 FixtureMatchCollectState(
                     fixture = fixture,
@@ -73,9 +77,11 @@ class FixtureMatchCollectStateReconciler(
         } else {
             skipped(fixture)
         }
-    }
 
-    private fun resetTerminalToPending(fixture: FixtureCore, state: FixtureMatchCollectState?): ReconcileResult {
+    private fun resetTerminalToPending(
+        fixture: FixtureCore,
+        state: FixtureMatchCollectState?,
+    ): ReconcileResult {
         if (state == null) return skipped(fixture)
         return if (state.matchCollectStatus in RESETTABLE_TERMINAL_STATUSES) {
             state.matchCollectStatus = MatchCollectStatus.PENDING

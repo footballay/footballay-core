@@ -41,7 +41,11 @@ class MatchCollectLiveJobTransitionManager(
         context: MatchCollectLiveJobContext,
     ) {
         if (context.phase != MatchCollectLiveJobPhase.PRE) {
-            log.warn("PreMatch result received from non-pre matchcollect job - fixtureUid={}, phase={}", fixtureUid, context.phase)
+            log.warn(
+                "PreMatch result received from non-pre matchcollect job - fixtureUid={}, phase={}",
+                fixtureUid,
+                context.phase,
+            )
             return
         }
 
@@ -55,7 +59,11 @@ class MatchCollectLiveJobTransitionManager(
         context: MatchCollectLiveJobContext,
     ) {
         if (context.phase != MatchCollectLiveJobPhase.LIVE) {
-            log.warn("Live result received from non-live matchcollect job - fixtureUid={}, phase={}", fixtureUid, context.phase)
+            log.warn(
+                "Live result received from non-live matchcollect job - fixtureUid={}, phase={}",
+                fixtureUid,
+                context.phase,
+            )
         }
     }
 
@@ -70,7 +78,11 @@ class MatchCollectLiveJobTransitionManager(
         }
 
         if (context.phase != MatchCollectLiveJobPhase.POST) {
-            log.warn("PostMatch result received from non-post matchcollect job - fixtureUid={}, phase={}", fixtureUid, context.phase)
+            log.warn(
+                "PostMatch result received from non-post matchcollect job - fixtureUid={}, phase={}",
+                fixtureUid,
+                context.phase,
+            )
             return
         }
 

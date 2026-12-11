@@ -57,12 +57,18 @@ class MatchPlayerManagerPersistenceTest {
 
         // when: 운영과 같이 loader로 team.players 컬렉션을 초기화한 뒤, 1명만 남은 context로 sync
         val context = MatchPlayerContext()
-        context.lineupMpDtoMap[MatchPlayerKeyGenerator.generateMatchPlayerKey(null, "Keep Player")] = dtoOf("Keep Player")
+        context.lineupMpDtoMap[MatchPlayerKeyGenerator.generateMatchPlayerKey(null, "Keep Player")] =
+            dtoOf("Keep Player")
         val bundle = MatchEntityBundle.createEmpty()
         matchDataLoader.loadContext(fixtureApiId, context, bundle)
         assertThat(bundle.allMatchPlayers).hasSize(2)
 
-        val result = matchPlayerManager.processMatchTeamAndPlayers(context, MatchLineupPlanDto(home = null, away = null), bundle)
+        val result =
+            matchPlayerManager.processMatchTeamAndPlayers(
+                context,
+                MatchLineupPlanDto(home = null, away = null),
+                bundle,
+            )
         em.flush() // 버그 발생 지점: cascade로 삭제 예약이 취소되면 DELETE가 나가지 않음
         em.clear()
 
@@ -96,7 +102,12 @@ class MatchPlayerManagerPersistenceTest {
         assertThat(bundle.allMatchPlayers).hasSize(3)
         assertThat(bundle.allEvents).hasSize(1)
 
-        val playerResult = matchPlayerManager.processMatchTeamAndPlayers(context, MatchLineupPlanDto(home = null, away = null), bundle)
+        val playerResult =
+            matchPlayerManager.processMatchTeamAndPlayers(
+                context,
+                MatchLineupPlanDto(home = null, away = null),
+                bundle,
+            )
         val eventResult = matchEventManager.processMatchEvents(MatchEventPlanDto(events = emptyList()), bundle)
         em.flush()
         em.clear()
@@ -107,7 +118,11 @@ class MatchPlayerManagerPersistenceTest {
         val remainingPlayers =
             em.createQuery("SELECT p.matchPlayerUid FROM ApiSportsMatchPlayer p", String::class.java).resultList
         assertThat(remainingPlayers).hasSize(2).doesNotContain(removedUid)
-        val remainingEvents = em.createQuery("SELECT COUNT(e) FROM ApiSportsMatchEvent e", java.lang.Long::class.java).singleResult
+        val remainingEvents =
+            em.createQuery(
+                "SELECT COUNT(e) FROM ApiSportsMatchEvent e",
+                java.lang.Long::class.java,
+            ).singleResult
         assertThat(remainingEvents.toLong()).isZero()
         val removedPlayerStats =
             em

@@ -104,10 +104,8 @@ class LeagueTeamCoreSyncServiceImpl(
         if (relationshipsToRemove.isNotEmpty()) {
             leagueTeamCoreRepository.deleteAll(relationshipsToRemove)
             log.info(
-                "Removed ${relationshipsToRemove.size} teams from league: leagueId=$leagueId, teamIds=${relationshipsToRemove.map {
-                    it.team
-                        ?.id
-                }}",
+                "Removed ${relationshipsToRemove.size} teams from league: " +
+                    "leagueId=$leagueId, teamIds=${relationshipsToRemove.map { it.team?.id }}",
             )
         }
     }
@@ -161,10 +159,8 @@ class LeagueTeamCoreSyncServiceImpl(
         if (newRelationships.isNotEmpty()) {
             leagueTeamCoreRepository.saveAll(newRelationships)
             log.info(
-                "Batch created ${newRelationships.size} league-team relationships: leagueId=$leagueId, teamIds=${newRelationships.map {
-                    it.team
-                        ?.id
-                }}",
+                "Batch created ${newRelationships.size} league-team relationships: " +
+                    "leagueId=$leagueId, teamIds=${newRelationships.map { it.team?.id }}",
             )
         } else {
             log.info("All league-team relationships already exist: leagueId=$leagueId")

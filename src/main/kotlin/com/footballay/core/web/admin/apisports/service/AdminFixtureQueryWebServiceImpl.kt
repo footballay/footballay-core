@@ -1,15 +1,15 @@
 package com.footballay.core.web.admin.apisports.service
 
+import com.footballay.core.domain.model.mapper.DomainModelMapper
 import com.footballay.core.infra.persistence.apisports.entity.TeamApiSports
+import com.footballay.core.infra.persistence.apisports.repository.LeagueApiSportsRepository
 import com.footballay.core.infra.persistence.core.entity.TeamCore
 import com.footballay.core.infra.persistence.core.read.AdminFixtureTeamsRow
-import com.footballay.core.domain.model.mapper.DomainModelMapper
 import com.footballay.core.infra.persistence.core.repository.FixtureCoreRepository
-import com.footballay.core.infra.persistence.apisports.repository.LeagueApiSportsRepository
 import com.footballay.core.logger
-import com.footballay.core.web.util.DateQueryResolver
 import com.footballay.core.web.admin.apisports.dto.FixtureSummaryDto
 import com.footballay.core.web.admin.apisports.mapper.FixtureWebMapper
+import com.footballay.core.web.util.DateQueryResolver
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -70,7 +70,9 @@ class AdminFixtureQueryWebServiceImpl(
         zoneId: ZoneId,
     ): List<FixtureSummaryDto> {
         val targetInstant = at ?: Instant.now(clock)
-        log.info("find FixturesByLeague called with leagueApiId=$leagueApiId, at=$targetInstant, mode=$mode, zoneId=$zoneId")
+        log.info(
+            "find FixturesByLeague called with leagueApiId=$leagueApiId, at=$targetInstant, mode=$mode, zoneId=$zoneId",
+        )
 
         // leagueApiId → LeagueApiSports.LeagueCore.uid
         val leagueApiSports =
@@ -93,7 +95,9 @@ class AdminFixtureQueryWebServiceImpl(
                     emptyList()
                 }
             }
-        log.info("Fetched Fixtures size=${fixtures.size} for leagueUid=$leagueUid, mode=$mode, at=$targetInstant, zoneId=$zoneId")
+        log.info(
+            "Fetched Fixtures size=${fixtures.size} for leagueUid=$leagueUid, mode=$mode, at=$targetInstant, zoneId=$zoneId",
+        )
         return fixtures
             .map { row ->
                 val core = row.fixture

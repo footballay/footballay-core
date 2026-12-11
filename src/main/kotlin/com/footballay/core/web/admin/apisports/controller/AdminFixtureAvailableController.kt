@@ -1,6 +1,7 @@
 package com.footballay.core.web.admin.apisports.controller
 
 import com.footballay.core.common.result.toResponseEntity
+import com.footballay.core.web.admin.apisports.dto.AvailabilityToggleRequest
 import com.footballay.core.web.admin.apisports.dto.ToggleAvailableResponse
 import com.footballay.core.web.admin.apisports.service.AdminFixtureAvailableWebService
 import io.swagger.v3.oas.annotations.Operation
@@ -11,7 +12,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.responses.ApiResponses
 import io.swagger.v3.oas.annotations.security.SecurityRequirement
 import io.swagger.v3.oas.annotations.tags.Tag
-import com.footballay.core.web.admin.apisports.dto.AvailabilityToggleRequest
 import jakarta.validation.Valid
 import jakarta.validation.constraints.Positive
 import org.springframework.http.ResponseEntity

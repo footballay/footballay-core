@@ -19,12 +19,22 @@ class QualityResultMongoRepositoryCustomImpl(
         pageable: Pageable,
     ): Page<QualityResultDocument> {
         val baseQuery = buildQuery(condition)
-        val total = mongoTemplate.count(baseQuery, QualityResultDocument::class.java, DataQualityMongoCollections.QUALITY_RESULTS)
+        val total =
+            mongoTemplate.count(
+                baseQuery,
+                QualityResultDocument::class.java,
+                DataQualityMongoCollections.QUALITY_RESULTS,
+            )
         val pageQuery =
             buildQuery(condition)
                 .with(defaultSort(pageable))
                 .with(pageable)
-        val content = mongoTemplate.find(pageQuery, QualityResultDocument::class.java, DataQualityMongoCollections.QUALITY_RESULTS)
+        val content =
+            mongoTemplate.find(
+                pageQuery,
+                QualityResultDocument::class.java,
+                DataQualityMongoCollections.QUALITY_RESULTS,
+            )
         return PageImpl(content, pageable, total)
     }
 

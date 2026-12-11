@@ -134,7 +134,7 @@ class ApiSportsBackboneEntityGenerator(
                         fixturesStatistics = true,
                         fixturesPlayers = true,
                         standings = true,
-                ),
+                    ),
                 leagueApiSports = leagueApiSports,
                 leagueSeasonCore = leagueSeasonCore,
             ),

@@ -2,9 +2,6 @@ package com.footballay.core.infra.backbone.mock.scenario
 
 import com.footballay.core.common.result.DomainFail
 import com.footballay.core.common.result.DomainResult
-import com.footballay.core.domain.model.FixtureModel
-import com.footballay.core.domain.model.LeagueModel
-import com.footballay.core.domain.model.TeamModel
 import com.footballay.core.infra.backbone.mock.resource.MockFixtureCreateCommand
 import com.footballay.core.infra.backbone.mock.resource.MockFixtureService
 import com.footballay.core.infra.backbone.mock.resource.MockLeagueCreateCommand
@@ -33,7 +30,9 @@ class MockSimpleFixtureScenarioService(
     private val clock: Clock = Clock.systemUTC(),
 ) {
     @Transactional
-    fun createScenario(command: MockSimpleFixtureScenarioCommand): DomainResult<MockSimpleFixtureScenarioResult, DomainFail> {
+    fun createScenario(
+        command: MockSimpleFixtureScenarioCommand,
+    ): DomainResult<MockSimpleFixtureScenarioResult, DomainFail> {
         validate(command)?.let { return DomainResult.Fail(it) }
 
         val scenarioUid = uidFactory.scenarioUid()
@@ -132,13 +131,16 @@ class MockSimpleFixtureScenarioService(
             errors += DomainFail.Validation.ValidationError("LEAGUE_NAME_BLANK", "리그 이름은 비어 있을 수 없습니다.", "leagueName")
         }
         if (command.homeTeamName.isBlank()) {
-            errors += DomainFail.Validation.ValidationError("HOME_TEAM_NAME_BLANK", "홈팀 이름은 비어 있을 수 없습니다.", "homeTeamName")
+            errors +=
+                DomainFail.Validation.ValidationError("HOME_TEAM_NAME_BLANK", "홈팀 이름은 비어 있을 수 없습니다.", "homeTeamName")
         }
         if (command.awayTeamName.isBlank()) {
-            errors += DomainFail.Validation.ValidationError("AWAY_TEAM_NAME_BLANK", "원정팀 이름은 비어 있을 수 없습니다.", "awayTeamName")
+            errors +=
+                DomainFail.Validation.ValidationError("AWAY_TEAM_NAME_BLANK", "원정팀 이름은 비어 있을 수 없습니다.", "awayTeamName")
         }
         if (command.homeTeamName.trim() == command.awayTeamName.trim()) {
-            errors += DomainFail.Validation.ValidationError("TEAMS_MUST_BE_DIFFERENT", "홈팀과 원정팀은 달라야 합니다.", "awayTeamName")
+            errors +=
+                DomainFail.Validation.ValidationError("TEAMS_MUST_BE_DIFFERENT", "홈팀과 원정팀은 달라야 합니다.", "awayTeamName")
         }
         return if (errors.isEmpty()) null else DomainFail.Validation(errors)
     }

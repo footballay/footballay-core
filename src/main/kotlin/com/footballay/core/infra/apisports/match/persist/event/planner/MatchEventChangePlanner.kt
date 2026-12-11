@@ -344,7 +344,11 @@ object MatchEventChangePlanner {
                         player = findMatchPlayer(pair.dto.playerMpKey, allMatchPlayers)
                         assist = findMatchPlayer(pair.dto.assistMpKey, allMatchPlayers)
                     }.also {
-                        log.debug("Planned event retention (with update): sequence={}, type={}", pair.dto.sequence, pair.dto.eventType)
+                        log.debug(
+                            "Planned event retention (with update): sequence={}, type={}",
+                            pair.dto.sequence,
+                            pair.dto.eventType,
+                        )
                     }
             } else {
                 log.debug("No changes detected: sequence={}", pair.dto.sequence)

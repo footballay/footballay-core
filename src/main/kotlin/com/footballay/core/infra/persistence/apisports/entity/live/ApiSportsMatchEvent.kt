@@ -42,25 +42,26 @@ open class ApiSportsMatchEvent(
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "assist_id")
     var assist: ApiSportsMatchPlayer? = null,
-    @Column(name = "sequence", nullable = false)
     /**
      * Core가 재정렬 후 부여한 이벤트 순서입니다.
      * 현재 Match Event snapshot을 0부터 정렬한 값으로, Frontend에 안정적인 순서를 제공합니다.
      * 동기화 시 같은 sequence 위치의 엔티티는 현재 snapshot 값으로 덮어씁니다.
      * Event 자체의 고정 ID를 의미하지 않습니다.
      */
+    @Column(name = "sequence", nullable = false)
     var sequence: Int,
     // --- event info fields ---
     @Column(name = "elapsed_time")
     var elapsedTime: Int, // 경기 시간
+    // 추가 시간
     @Column(name = "extra_time")
-    var extraTime: Int? = null, // 추가 시간
-    @Column(name = "event_type")
+    var extraTime: Int? = null,
     /**
      * 정규화된 이벤트 타입입니다. 예. `Goal`, `Card`, `Subst`, `VAR`, `ETC`.
      *
      * provider의 `Goal + Missed Penalty`는 득점이 아니므로 `ETC + Missed Penalty`로 저장됩니다.
      */
+    @Column(name = "event_type")
     var eventType: String,
     @Column(name = "detail")
     var detail: String? = null, // 이벤트 상세 정보

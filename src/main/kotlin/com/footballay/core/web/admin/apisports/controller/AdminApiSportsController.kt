@@ -1,12 +1,19 @@
 package com.footballay.core.web.admin.apisports.controller
 
 import com.footballay.core.common.result.toResponseEntity
-import com.footballay.core.web.admin.apisports.dto.LeaguesSyncResultDto
-import com.footballay.core.web.admin.apisports.dto.PlayersSyncResultDto
-import com.footballay.core.web.admin.apisports.dto.LeagueSeasonRequest
-import com.footballay.core.web.admin.apisports.dto.TeamsSyncResultDto
-import com.footballay.core.web.admin.apisports.service.AdminApiSportsWebService
 import com.footballay.core.web.admin.apisports.dto.AvailabilityToggleRequest
+import com.footballay.core.web.admin.apisports.dto.AvailableLeagueDto
+import com.footballay.core.web.admin.apisports.dto.FixtureSummaryDto
+import com.footballay.core.web.admin.apisports.dto.LeagueSeasonRequest
+import com.footballay.core.web.admin.apisports.dto.LeaguesSyncResultDto
+import com.footballay.core.web.admin.apisports.dto.PlayerApiSportsAdminResponse
+import com.footballay.core.web.admin.apisports.dto.PlayersSyncResultDto
+import com.footballay.core.web.admin.apisports.dto.TeamApiSportsAdminResponse
+import com.footballay.core.web.admin.apisports.dto.TeamsSyncResultDto
+import com.footballay.core.web.admin.apisports.service.AdminApiSportsQueryWebService
+import com.footballay.core.web.admin.apisports.service.AdminApiSportsWebService
+import com.footballay.core.web.admin.apisports.service.AdminFixtureQueryWebService
+import com.footballay.core.web.admin.apisports.service.AdminLeagueQueryWebService
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Content
@@ -15,20 +22,13 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.responses.ApiResponses
 import io.swagger.v3.oas.annotations.security.SecurityRequirement
 import io.swagger.v3.oas.annotations.tags.Tag
-import org.springframework.http.ResponseEntity
-import org.springframework.web.bind.annotation.*
-import com.footballay.core.web.admin.apisports.dto.AvailableLeagueDto
-import com.footballay.core.web.admin.apisports.service.AdminLeagueQueryWebService
-import com.footballay.core.web.admin.apisports.service.AdminFixtureQueryWebService
-import com.footballay.core.web.admin.apisports.dto.FixtureSummaryDto
-import com.footballay.core.web.admin.apisports.dto.PlayerApiSportsAdminResponse
-import com.footballay.core.web.admin.apisports.dto.TeamApiSportsAdminResponse
-import com.footballay.core.web.admin.apisports.service.AdminApiSportsQueryWebService
 import jakarta.validation.Valid
 import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Positive
+import org.springframework.http.ResponseEntity
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.validation.annotation.Validated
+import org.springframework.web.bind.annotation.*
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -118,7 +118,10 @@ class AdminApiSportsController(
 
     @Operation(summary = "현재 시즌 리그 동기화", description = OP_SYNC_LEAGUES)
     @ApiResponses(
-        ApiResponse(responseCode = "200", content = [Content(schema = Schema(implementation = LeaguesSyncResultDto::class))]),
+        ApiResponse(
+            responseCode = "200",
+            content = [Content(schema = Schema(implementation = LeaguesSyncResultDto::class))],
+        ),
         ApiResponse(
             responseCode = "400",
             description = "요청 값이 유효하지 않음",
@@ -133,7 +136,10 @@ class AdminApiSportsController(
 
     @Operation(summary = "리그의 팀 동기화", description = OP_SYNC_TEAMS)
     @ApiResponses(
-        ApiResponse(responseCode = "200", content = [Content(schema = Schema(implementation = TeamsSyncResultDto::class))]),
+        ApiResponse(
+            responseCode = "200",
+            content = [Content(schema = Schema(implementation = TeamsSyncResultDto::class))],
+        ),
         ApiResponse(responseCode = "404", description = "리그를 찾을 수 없음"),
         ApiResponse(
             responseCode = "400",
@@ -157,7 +163,10 @@ class AdminApiSportsController(
 
     @Operation(summary = "팀의 선수 동기화", description = OP_SYNC_PLAYERS)
     @ApiResponses(
-        ApiResponse(responseCode = "200", content = [Content(schema = Schema(implementation = PlayersSyncResultDto::class))]),
+        ApiResponse(
+            responseCode = "200",
+            content = [Content(schema = Schema(implementation = PlayersSyncResultDto::class))],
+        ),
         ApiResponse(responseCode = "404", description = "팀을 찾을 수 없음"),
         ApiResponse(
             responseCode = "400",
@@ -179,9 +188,15 @@ class AdminApiSportsController(
     @Operation(summary = "가용 리그 목록 조회")
     @ApiResponse(responseCode = "200")
     @GetMapping("/leagues/available")
-    fun getAvailableLeagues(): ResponseEntity<List<AvailableLeagueDto>> = ResponseEntity.ok(adminLeagueQueryWebService.findAvailableLeagues())
+    fun getAvailableLeagues(): ResponseEntity<List<AvailableLeagueDto>> =
+        ResponseEntity.ok(adminLeagueQueryWebService.findAvailableLeagues())
 
-    @Operation(summary = "리그별 픽스처 조회", description = "date(YYYY-MM-DD) 기준으로 exact/nearest 조회. date 미지정 시 서버 현재 날짜 기준. mode 기본값 exact. timezone으로 날짜 계산 기준 지정 가능 (IANA format, default: UTC)")
+    @Operation(
+        summary = "리그별 픽스처 조회",
+        description =
+            "date(YYYY-MM-DD) 기준으로 exact/nearest 조회. date 미지정 시 서버 현재 날짜 기준. mode 기본값 exact. " +
+                "timezone으로 날짜 계산 기준 지정 가능 (IANA format, default: UTC)",
+    )
     @ApiResponse(responseCode = "200")
     @GetMapping("/leagues/{leagueApiId}/fixtures")
     fun getLeagueFixtures(
@@ -268,12 +283,14 @@ class AdminApiSportsController(
         @Parameter(description = "ApiSports League ID", example = "39")
         @PathVariable
         leagueApiId: Long,
-    ): ResponseEntity<List<TeamApiSportsAdminResponse>> = ResponseEntity.ok(adminApiSportsQueryWebService.findTeamsByLeagueApiId(leagueApiId))
+    ): ResponseEntity<List<TeamApiSportsAdminResponse>> =
+        ResponseEntity.ok(adminApiSportsQueryWebService.findTeamsByLeagueApiId(leagueApiId))
 
     @Operation(summary = "팀별 선수 목록 조회", description = OP_GET_PLAYERS_BY_TEAM)
     @ApiResponse(responseCode = "200")
     @GetMapping("/teams/{teamApiId}/players")
     fun getPlayersByTeam(
         @Parameter(description = "ApiSports Team ID", example = "50") @PathVariable teamApiId: Long,
-    ): ResponseEntity<List<PlayerApiSportsAdminResponse>> = ResponseEntity.ok(adminApiSportsQueryWebService.findPlayersByTeamApiId(teamApiId))
+    ): ResponseEntity<List<PlayerApiSportsAdminResponse>> =
+        ResponseEntity.ok(adminApiSportsQueryWebService.findPlayersByTeamApiId(teamApiId))
 }

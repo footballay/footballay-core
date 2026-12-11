@@ -62,7 +62,11 @@ class QualityResultMongoRepositoryCustomImplTest {
         val queryObject = findQueryCaptor.firstValue.queryObject
         val andConditions = queryObject.getList("\$and", Document::class.java)
         val parameterCondition = andConditions.single { it.containsKey("parameters") }
-        val elemMatch = parameterCondition.get("parameters", Document::class.java).get("\$elemMatch", Document::class.java)
+        val elemMatch =
+            parameterCondition.get(
+                "parameters",
+                Document::class.java,
+            ).get("\$elemMatch", Document::class.java)
         assertThat(elemMatch["name"]).isEqualTo("fixtureId")
         assertThat(elemMatch["value"]).isEqualTo("1208397")
         assertThat(andConditions.none { it.containsKey("parameters.name") }).isTrue()
@@ -116,8 +120,9 @@ class QualityResultMongoRepositoryCustomImplTest {
             parameters = listOf(QualityResultParameterDocument(name = "fixtureId", value = "1208397")),
             canonicalHash = "hash",
             rawJsonObjectKey = "data-quality/raw/object.json.gz",
+            collectedAt = Instant.parse("2026-07-07T12:01:32Z"),
             checkedAt = Instant.parse("2026-07-07T12:01:32Z"),
-            scannerVersion = "test-v1",
+            inspectionVersion = 1,
             hasIssue = false,
             issueCount = 0,
             maxSeverity = DataQualityMaxSeverity.NONE,

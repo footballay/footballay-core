@@ -12,7 +12,6 @@ import org.springframework.context.annotation.Profile
 import org.springframework.core.io.ClassPathResource
 import org.springframework.stereotype.Component
 import java.io.IOException
-import java.nio.file.Files
 import java.time.OffsetDateTime
 
 /**
@@ -200,7 +199,8 @@ class ApiSportsV3MockFetcher(
     /**
      * 특정 경기를 지원하는 번들을 찾습니다.
      */
-    fun findBundleForFixture(fixtureId: Long): MockDataBundle? = MockDataBundles.ALL_BUNDLES.find { it.supportsFixture(fixtureId) }
+    fun findBundleForFixture(fixtureId: Long): MockDataBundle? =
+        MockDataBundles.ALL_BUNDLES.find { it.supportsFixture(fixtureId) }
 
     /**
      * JSON 파일 기반 데이터를 지원하는 번들들을 반환합니다.
@@ -1164,12 +1164,13 @@ class ApiSportsV3MockFetcher(
     }
 
     /**
-     * JSON 파일을 읽어서 문자열로 반환합니다.
+     * 클래스패스의 JSON 파일을 읽어서 문자열로 반환합니다.
+     *
+     * jar 안의 리소스는 [ClassPathResource.getFile]로 열 수 없으므로 스트림으로 읽습니다.
      */
     private fun readFile(path: String): String =
         try {
-            val file = ClassPathResource(path).file
-            Files.readString(file.toPath())
+            ClassPathResource(path).inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
         } catch (e: IOException) {
             throw RuntimeException("Mock data file reading error: $path", e)
         }

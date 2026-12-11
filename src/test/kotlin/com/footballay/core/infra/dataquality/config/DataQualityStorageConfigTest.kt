@@ -11,8 +11,8 @@ import com.footballay.core.infra.dataquality.raw.S3CompatibleRawResponseStorage
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.boot.context.properties.EnableConfigurationProperties
-import org.springframework.context.annotation.Bean
 import org.springframework.boot.test.context.runner.ApplicationContextRunner
+import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 
 /**
@@ -56,7 +56,9 @@ class DataQualityStorageConfigTest {
             ).run { context ->
                 assertThat(context).hasSingleBean(RawResponseStorage::class.java)
                 assertThat(context).hasSingleBean(RawResponseDownloadUrlGenerator::class.java)
-                assertThat(context.getBean(RawResponseStorage::class.java)).isInstanceOf(NoopRawResponseStorage::class.java)
+                assertThat(
+                    context.getBean(RawResponseStorage::class.java),
+                ).isInstanceOf(NoopRawResponseStorage::class.java)
             }
     }
 
@@ -72,7 +74,9 @@ class DataQualityStorageConfigTest {
             ).run { context ->
                 assertThat(context).hasSingleBean(RawResponseStorage::class.java)
                 assertThat(context).hasSingleBean(RawResponseDownloadUrlGenerator::class.java)
-                assertThat(context.getBean(RawResponseStorage::class.java)).isInstanceOf(S3CompatibleRawResponseStorage::class.java)
+                assertThat(
+                    context.getBean(RawResponseStorage::class.java),
+                ).isInstanceOf(S3CompatibleRawResponseStorage::class.java)
                 assertThat(context.getBean(RawResponseStorage::class.java))
                     .isSameAs(context.getBean(RawResponseDownloadUrlGenerator::class.java))
             }
@@ -81,7 +85,11 @@ class DataQualityStorageConfigTest {
     @Test
     fun `S3 storage wins over noop storage when both configs are loaded`() {
         ApplicationContextRunner()
-            .withUserConfiguration(TestConfig::class.java, DataQualityStorageConfig::class.java, DataQualityNoopConfig::class.java)
+            .withUserConfiguration(
+                TestConfig::class.java,
+                DataQualityStorageConfig::class.java,
+                DataQualityNoopConfig::class.java,
+            )
             .withPropertyValues(
                 "footballay.data-quality.enabled=true",
                 "footballay.data-quality.storage.enabled=true",
@@ -91,14 +99,20 @@ class DataQualityStorageConfigTest {
             ).run { context ->
                 assertThat(context).hasSingleBean(RawResponseStorage::class.java)
                 assertThat(context).hasSingleBean(RawResponseDownloadUrlGenerator::class.java)
-                assertThat(context.getBean(RawResponseStorage::class.java)).isInstanceOf(S3CompatibleRawResponseStorage::class.java)
+                assertThat(
+                    context.getBean(RawResponseStorage::class.java),
+                ).isInstanceOf(S3CompatibleRawResponseStorage::class.java)
             }
     }
 
     @Test
     fun `registers S3 storage and Kafka publisher when all raw collection flags are enabled`() {
         ApplicationContextRunner()
-            .withUserConfiguration(TestConfig::class.java, DataQualityStorageConfig::class.java, DataQualityKafkaProducerConfig::class.java)
+            .withUserConfiguration(
+                TestConfig::class.java,
+                DataQualityStorageConfig::class.java,
+                DataQualityKafkaProducerConfig::class.java,
+            )
             .withPropertyValues(
                 "spring.kafka.bootstrap-servers=localhost:9092",
                 "footballay.data-quality.enabled=true",
@@ -112,7 +126,9 @@ class DataQualityStorageConfigTest {
             ).run { context ->
                 assertThat(context).hasSingleBean(S3CompatibleRawResponseStorage::class.java)
                 assertThat(context).hasSingleBean(RawResponsePublisher::class.java)
-                assertThat(context.getBean(RawResponsePublisher::class.java)).isInstanceOf(KafkaRawResponsePublisher::class.java)
+                assertThat(
+                    context.getBean(RawResponsePublisher::class.java),
+                ).isInstanceOf(KafkaRawResponsePublisher::class.java)
             }
     }
 

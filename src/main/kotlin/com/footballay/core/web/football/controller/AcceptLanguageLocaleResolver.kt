@@ -18,16 +18,16 @@ class AcceptLanguageLocaleResolver {
 
         val locale =
             ranges
-            .asSequence()
-            .filter { it.weight > 0.0 }
-            .mapNotNull { range ->
-                val languageRange = range.range.lowercase(Locale.ROOT)
-                when {
-                    languageRange == "en" || languageRange.startsWith("en-") -> SupportedLocale.EN
-                    languageRange == "ko" || languageRange.startsWith("ko-") -> SupportedLocale.KO
-                    else -> null
-                }
-            }.firstOrNull()
+                .asSequence()
+                .filter { it.weight > 0.0 }
+                .mapNotNull { range ->
+                    val languageRange = range.range.lowercase(Locale.ROOT)
+                    when {
+                        languageRange == "en" || languageRange.startsWith("en-") -> SupportedLocale.EN
+                        languageRange == "ko" || languageRange.startsWith("ko-") -> SupportedLocale.KO
+                        else -> null
+                    }
+                }.firstOrNull()
 
         return locale ?: SupportedLocale.EN
     }

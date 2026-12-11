@@ -50,7 +50,9 @@ class OpenApiConfig {
                             .type(SecurityScheme.Type.APIKEY)
                             .`in`(SecurityScheme.In.COOKIE)
                             .name("JSESSIONID")
-                            .description("Session cookie authentication. Login at /login first, then the session cookie will be used automatically."),
+                            .description(
+                                "Session cookie authentication. Login at /login first, then the session cookie will be used automatically.",
+                            ),
                     ),
             )
 

@@ -50,12 +50,21 @@ class MatchEntityQueryServiceImpl(
         log.debug("Loading fixture with events for fixture: {}", fixtureApiId)
         val rows = fixtureRepository.findEventsByFixtureApiId(fixtureApiId)
         return rows.firstOrNull()?.let { first ->
-            val playerStatsByUid = buildMap {
-                rows.forEach { row ->
-                    if (row.player != null && row.playerStatistics != null) put(row.player.matchPlayerUid, row.playerStatistics)
-                    if (row.assist != null && row.assistStatistics != null) put(row.assist.matchPlayerUid, row.assistStatistics)
+            val playerStatsByUid =
+                buildMap {
+                    rows.forEach { row ->
+                        if (row.player != null &&
+                            row.playerStatistics != null
+                        ) {
+                            put(row.player.matchPlayerUid, row.playerStatistics)
+                        }
+                        if (row.assist != null &&
+                            row.assistStatistics != null
+                        ) {
+                            put(row.assist.matchPlayerUid, row.assistStatistics)
+                        }
+                    }
                 }
-            }
             LoadedMatchEvents(first.fixture, playerStatsByUid)
         }
     }

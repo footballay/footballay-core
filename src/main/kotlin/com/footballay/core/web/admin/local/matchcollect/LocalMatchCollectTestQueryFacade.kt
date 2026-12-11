@@ -79,7 +79,10 @@ class LocalMatchCollectTestQueryFacade(
             matchCollect = league.matchCollect,
         )
 
-    private fun toFixtureSnapshot(fixture: FixtureCore, apiSportsFixtureId: Long?): LocalMatchCollectFixtureSnapshot {
+    private fun toFixtureSnapshot(
+        fixture: FixtureCore,
+        apiSportsFixtureId: Long?,
+    ): LocalMatchCollectFixtureSnapshot {
         val season = requireSeason(fixture)
         return LocalMatchCollectFixtureSnapshot(
             fixtureUid = fixture.uid,
@@ -93,10 +96,11 @@ class LocalMatchCollectTestQueryFacade(
         )
     }
 
-    private fun requireSeason(fixture: FixtureCore) = fixture.leagueSeason ?: run {
-        log.error("FixtureCore has no league season - fixtureUid={}", fixture.uid)
-        error("FixtureCore has no league season: ${fixture.uid}")
-    }
+    private fun requireSeason(fixture: FixtureCore) =
+        fixture.leagueSeason ?: run {
+            log.error("FixtureCore has no league season - fixtureUid={}", fixture.uid)
+            error("FixtureCore has no league season: ${fixture.uid}")
+        }
 
     private fun toStateSnapshot(state: FixtureMatchCollectState): LocalMatchCollectStateSnapshot =
         LocalMatchCollectStateSnapshot(

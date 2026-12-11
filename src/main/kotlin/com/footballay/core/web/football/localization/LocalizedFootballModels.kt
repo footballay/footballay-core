@@ -22,6 +22,7 @@ data class LocalizedFixtureInfoModel(
         val shortName: String?,
         val logo: String?,
     )
+
     data class Team(
         val teamUid: String,
         val name: String,
@@ -53,6 +54,7 @@ data class LocalizedFixtureEventsModel(
         val shortName: String?,
         val playerColor: FixtureEventsModel.UniformColorModel?,
     )
+
     data class Player(
         val matchPlayerUid: String,
         val playerUid: String?,
@@ -100,6 +102,7 @@ data class LocalizedFixtureStatisticsModel(
         val teamStatistics: FixtureStatisticsModel.TeamStatistics,
         val playerStatistics: List<PlayerWithStatistics>,
     )
+
     data class Team(
         val teamUid: String,
         val name: String,
@@ -107,10 +110,12 @@ data class LocalizedFixtureStatisticsModel(
         val logo: String?,
         val playerColor: FixtureStatisticsModel.UniformColorModel?,
     )
+
     data class PlayerWithStatistics(
         val player: Player,
         val statistics: FixtureStatisticsModel.PlayerStatistics,
     )
+
     data class Player(
         val matchPlayerUid: String,
         val playerUid: String?,

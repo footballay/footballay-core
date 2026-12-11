@@ -1,8 +1,8 @@
 package com.footballay.core.infra.apisports.shared.fetch.response
 
-import com.footballay.core.config.JacksonConfig
 import com.fasterxml.jackson.databind.node.ObjectNode
 import com.fasterxml.jackson.module.kotlin.readValue
+import com.footballay.core.config.JacksonConfig
 import com.footballay.core.infra.apisports.match.ApiSportsFixtureSingle
 import com.footballay.core.infra.apisports.match.FullMatchSyncDto
 import com.footballay.core.infra.apisports.shared.fetch.impl.ApiSportsV3MockFetcher
@@ -20,7 +20,8 @@ class ApiSportsFixtureResponseTest {
     @DisplayName("코치 객체가 null이거나 없어도 정상 선수 정보를 읽습니다")
     fun lineupAllowsAbsentCoach(coach: String) {
         val coachField = if (coach == "missing") "" else "\"coach\": null,"
-        val json = """
+        val json =
+            """
             {
               "team": {"id": 1, "name": "Home", "logo": null},
               $coachField
@@ -28,7 +29,7 @@ class ApiSportsFixtureResponseTest {
               "startXI": [{"player": {"id": null, "name": "Player", "number": 9, "pos": "F", "grid": null}}],
               "substitutes": []
             }
-        """.trimIndent()
+            """.trimIndent()
 
         val lineup = objectMapper.readValue(json, ApiSportsFixture.Single.Lineup::class.java)
 
@@ -40,20 +41,25 @@ class ApiSportsFixtureResponseTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = [
-        "missing", "null", "{}",
-        "{\"id\":null,\"name\":null,\"photo\":null}",
-        "{\"id\":7,\"name\":\"Coach\",\"photo\":\"photo.png\"}",
-        "{\"id\":null,\"name\":\"Coach\",\"photo\":\"photo.png\"}",
-        "{\"id\":7,\"name\":null,\"photo\":\"photo.png\"}",
-    ])
+    @ValueSource(
+        strings = [
+            "missing", "null", "{}",
+            "{\"id\":null,\"name\":null,\"photo\":null}",
+            "{\"id\":7,\"name\":\"Coach\",\"photo\":\"photo.png\"}",
+            "{\"id\":null,\"name\":\"Coach\",\"photo\":\"photo.png\"}",
+            "{\"id\":7,\"name\":null,\"photo\":\"photo.png\"}",
+        ],
+    )
     @DisplayName("코치 객체와 내부 필드의 유무를 동기화 DTO 변환에서도 그대로 보존한다")
     fun coachConversionPreservesProvidedFields(coachJson: String) {
         val baseline = ApiSportsV3MockFetcher(objectMapper).fetchFixtureSingle(1208397L)
         val tree = objectMapper.valueToTree<ObjectNode>(baseline)
         val lineup = tree["response"][0]["lineups"][0] as ObjectNode
-        if (coachJson == "missing") lineup.remove("coach")
-        else lineup.set<ObjectNode>("coach", objectMapper.readTree(coachJson))
+        if (coachJson == "missing") {
+            lineup.remove("coach")
+        } else {
+            lineup.set<ObjectNode>("coach", objectMapper.readTree(coachJson))
+        }
 
         val parsed = objectMapper.readValue<ApiSportsFixtureSingle>(tree.toString())
         val converted = FullMatchSyncDto.of(parsed)

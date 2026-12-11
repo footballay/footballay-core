@@ -75,7 +75,13 @@ class AdminPlayerFormControllerIntegrationTest {
             ).also(em::persist)
         val homeTeam = ApiSportsMatchTeam().also(em::persist)
         val awayTeam = ApiSportsMatchTeam().also(em::persist)
-        FixtureApiSports(apiId = round.toLong(), core = core, season = null, homeTeam = homeTeam, awayTeam = awayTeam).also(em::persist)
+        FixtureApiSports(
+            apiId = round.toLong(),
+            core = core,
+            season = null,
+            homeTeam = homeTeam,
+            awayTeam = awayTeam,
+        ).also(em::persist)
         listOf(homeTeam to homeLines, awayTeam to awayLines).forEach { (team, lines) ->
             lines.forEach { line ->
                 val matchPlayer =
@@ -119,7 +125,12 @@ class AdminPlayerFormControllerIntegrationTest {
                 awayLines = listOf(Line("midfielder", "M", 90, passesTotal = 50, passesAccurate = 40, rating = 6.8)),
             )
         }
-        fixture(4, homeLines = listOf(Line("striker", "F", 90, goals = 3)), awayLines = emptyList(), status = FixtureStatusCode.NS)
+        fixture(
+            4,
+            homeLines = listOf(Line("striker", "F", 90, goals = 3)),
+            awayLines = emptyList(),
+            status = FixtureStatusCode.NS,
+        )
         em.flush()
         em.clear()
     }
@@ -137,7 +148,9 @@ class AdminPlayerFormControllerIntegrationTest {
             jsonPath("$.meta.ratedPlayers") { value(2) }
             jsonPath("$.meta.positions[?(@.position == 'F')].metrics[?(@.metric == 'GOALS')].unit") { value("per90") }
             jsonPath("$.players.length()") { value(2) }
-            jsonPath("$.players[*].player.uid") { value(org.hamcrest.Matchers.containsInAnyOrder("striker", "midfielder")) }
+            jsonPath("$.players[*].player.uid") {
+                value(org.hamcrest.Matchers.containsInAnyOrder("striker", "midfielder"))
+            }
             jsonPath("$.players[?(@.player.uid == 'striker')].team.uid") { value("home-team") }
             jsonPath("$.players[?(@.player.uid == 'striker')].appearances") { value(3) }
             jsonPath("$.players[?(@.player.uid == 'striker')].minutes") { value(270) }
@@ -186,7 +199,9 @@ class AdminPlayerFormControllerIntegrationTest {
             status { isOk() }
             jsonPath("$.summary.status") { value("NO_RECENT_MINUTES") }
             jsonPath("$.metrics.length()") { value(0) }
-            jsonPath("$.matches[*].participation") { value(org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.equalTo("BENCH"))) }
+            jsonPath("$.matches[*].participation") {
+                value(org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.equalTo("BENCH")))
+            }
         }
     }
 

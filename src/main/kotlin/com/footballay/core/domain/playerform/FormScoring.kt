@@ -24,7 +24,10 @@ object FormScoring {
         population: Collection<Double>,
         lowerIsBetter: Boolean,
     ): Double {
-        val worse = population.count { other -> if (lowerIsBetter) other > value + EPSILON else other < value - EPSILON }
+        val worse =
+            population.count { other ->
+                if (lowerIsBetter) other > value + EPSILON else other < value - EPSILON
+            }
         val tied = population.count { other -> abs(other - value) <= EPSILON }
         return (worse + tied / 2.0) / population.size * 100.0
     }
@@ -37,7 +40,8 @@ object FormScoring {
 
     fun score(metrics: List<MetricEvaluation>): Double = AVERAGE + metrics.sumOf { it.contribution }
 
-    fun confidence(metrics: List<MetricEvaluation>): Double = metrics.sumOf { it.weight * it.reliability } / metrics.sumOf { it.weight }
+    fun confidence(metrics: List<MetricEvaluation>): Double =
+        metrics.sumOf { it.weight * it.reliability } / metrics.sumOf { it.weight }
 
     /**
      * 점수(높음/낮음)와 근거(출전 비율)로 나눕니다.

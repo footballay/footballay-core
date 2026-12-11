@@ -128,7 +128,10 @@ class PlayerFormCalculatorTest {
         }
 
     /** T4 부상: 앞의 3경기만 뛰고 최근 5경기는 명단에 없음 */
-    private fun injured() = (1..3).map { round -> app("injured", "T4", round, minutes = 90, goals = 1, shots = 4, shotsOnTarget = 2, rating = 7.5) }
+    private fun injured() =
+        (1..3).map { round ->
+            app("injured", "T4", round, minutes = 90, goals = 1, shots = 4, shotsOnTarget = 2, rating = 7.5)
+        }
 
     private fun evaluate() = calculator.calculate(regulars() + joker() + lucky() + star() + injured(), window = 5)
 
@@ -185,7 +188,13 @@ class PlayerFormCalculatorTest {
         val lucky = result.player("lucky")
         assertThat(lucky.matches.map { it.fixtureUid }).containsExactly("T2-r8", "T2-r7", "T2-r6", "T2-r5", "T2-r4")
         assertThat(lucky.matches.map { it.participation })
-            .containsExactly(Participation.PLAYED, Participation.BENCH, Participation.BENCH, Participation.BENCH, Participation.BENCH)
+            .containsExactly(
+                Participation.PLAYED,
+                Participation.BENCH,
+                Participation.BENCH,
+                Participation.BENCH,
+                Participation.BENCH,
+            )
         assertThat(lucky.appearances).isEqualTo(1)
 
         val star = result.player("star")

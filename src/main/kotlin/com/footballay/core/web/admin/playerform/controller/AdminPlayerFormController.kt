@@ -47,7 +47,8 @@ class AdminPlayerFormController(
         asOf: Instant?,
         @Parameter(description = "G | D | M | F") @RequestParam(required = false) position: String?,
         @RequestParam(required = false) teamUid: String?,
-        @Parameter(description = "점수를 받지 못한 선수(최근 출전 없음 등)도 포함") @RequestParam(defaultValue = "false") includeUnrated: Boolean,
+        @Parameter(description = "점수를 받지 못한 선수(최근 출전 없음 등)도 포함") @RequestParam(defaultValue = "false") includeUnrated:
+            Boolean,
     ): ResponseEntity<AdminLeagueFormRankingResponse> =
         adminPlayerFormWebService
             .ranking(leagueUid, seasonYear, window, asOf, position, teamUid, includeUnrated)

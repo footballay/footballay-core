@@ -43,7 +43,10 @@ interface ApiSportsMatchPlayerStatisticsRepository : JpaRepository<ApiSportsMatc
      *
      * 홈/원정을 OR 조인으로 합치지 않고 두 쿼리로 나눕니다([findLeagueAwayFormRows]).
      */
-    @Query(LEAGUE_FORM_ROW_SELECT + " JOIN fa.homeTeam mt JOIN f.homeTeam team LEFT JOIN f.awayTeam opponent " + LEAGUE_FORM_ROW_WHERE)
+    @Query(
+        LEAGUE_FORM_ROW_SELECT + " JOIN fa.homeTeam mt JOIN f.homeTeam team LEFT JOIN f.awayTeam opponent " +
+            LEAGUE_FORM_ROW_WHERE,
+    )
     fun findLeagueHomeFormRows(
         @Param("leagueSeasonId") leagueSeasonId: Long,
         @Param("statuses") statuses: Collection<FixtureStatusCode>,
@@ -51,7 +54,10 @@ interface ApiSportsMatchPlayerStatisticsRepository : JpaRepository<ApiSportsMatc
     ): List<LeagueFormAppearanceRow>
 
     /** 원정 팀 선수들의 경기 통계. [findLeagueHomeFormRows] 와 같은 조건입니다. */
-    @Query(LEAGUE_FORM_ROW_SELECT + " JOIN fa.awayTeam mt JOIN f.awayTeam team LEFT JOIN f.homeTeam opponent " + LEAGUE_FORM_ROW_WHERE)
+    @Query(
+        LEAGUE_FORM_ROW_SELECT + " JOIN fa.awayTeam mt JOIN f.awayTeam team LEFT JOIN f.homeTeam opponent " +
+            LEAGUE_FORM_ROW_WHERE,
+    )
     fun findLeagueAwayFormRows(
         @Param("leagueSeasonId") leagueSeasonId: Long,
         @Param("statuses") statuses: Collection<FixtureStatusCode>,

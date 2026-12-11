@@ -74,7 +74,8 @@ object ShrinkageEstimator {
     }
 
     /** μ = ΣA / ΣE */
-    private fun pooledMean(totals: List<Observation>): Double = totals.sumOf { it.amount } / totals.sumOf { it.exposure }
+    private fun pooledMean(totals: List<Observation>): Double =
+        totals.sumOf { it.amount } / totals.sumOf { it.exposure }
 
     /**
      * 기준량 1 단위당 운에 의한 흔들림 w
@@ -104,7 +105,8 @@ object ShrinkageEstimator {
         for (matches in players.map { observations -> observations.filter { it.exposure > 0 } }) {
             if (matches.size < 2) continue
             val playerMean = matches.total().amount / matches.total().exposure
-            squaredDeviations += matches.sumOf { match -> match.exposure * square(match.amount / match.exposure - playerMean) }
+            squaredDeviations +=
+                matches.sumOf { match -> match.exposure * square(match.amount / match.exposure - playerMean) }
             degreesOfFreedom += matches.size - 1
         }
         return if (degreesOfFreedom > 0) squaredDeviations / degreesOfFreedom else null

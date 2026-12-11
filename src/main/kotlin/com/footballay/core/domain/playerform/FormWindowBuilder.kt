@@ -60,7 +60,10 @@ class FormWindowBuilder(
     private fun recentFixturesByTeam(
         appearances: List<FormAppearance>,
         window: Int,
-    ): Map<String, List<TeamFixture>> = appearances.groupBy { it.teamUid }.mapValues { (_, teamRows) -> latestFixtures(teamRows, window) }
+    ): Map<String, List<TeamFixture>> =
+        appearances.groupBy { it.teamUid }.mapValues { (_, teamRows) ->
+            latestFixtures(teamRows, window)
+        }
 
     private fun latestFixtures(
         teamRows: List<FormAppearance>,

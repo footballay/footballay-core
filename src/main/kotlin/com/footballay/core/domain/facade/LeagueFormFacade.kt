@@ -47,7 +47,9 @@ class LeagueFormFacade(
         return try {
             val data =
                 leagueFormQueryService.findSeasonAppearances(leagueUid, seasonYear, before)
-                    ?: return DomainResult.Fail(DomainFail.NotFound("LeagueSeasonCore", "$leagueUid:${seasonYear ?: "current"}"))
+                    ?: return DomainResult.Fail(
+                        DomainFail.NotFound("LeagueSeasonCore", "$leagueUid:${seasonYear ?: "current"}"),
+                    )
             DomainResult.Success(
                 LeagueFormReport(
                     leagueUid = data.leagueUid,
@@ -58,7 +60,13 @@ class LeagueFormFacade(
                 ),
             )
         } catch (e: Exception) {
-            log.error("Failed to evaluate league player forms - leagueUid={}, seasonYear={}, window={}", leagueUid, seasonYear, window, e)
+            log.error(
+                "Failed to evaluate league player forms - leagueUid={}, seasonYear={}, window={}",
+                leagueUid,
+                seasonYear,
+                window,
+                e,
+            )
             DomainResult.Fail(DomainFail.Unknown("Failed to evaluate league player forms"))
         }
     }

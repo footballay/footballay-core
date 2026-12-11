@@ -50,7 +50,8 @@ class LeagueFormQueryServiceImpl(
             leagueUid = league.uid,
             leagueName = league.name,
             seasonYear = season.seasonYear,
-            appearances = home.mapNotNull { it.toAppearance(home = true) } + away.mapNotNull { it.toAppearance(home = false) },
+            appearances =
+                home.mapNotNull { it.toAppearance(home = true) } + away.mapNotNull { it.toAppearance(home = false) },
         )
     }
 

@@ -21,7 +21,10 @@ class PlayerFormCalculator(
         val profiles = windowBuilder.build(appearances, window)
         val baselines = estimateBaselines(profiles)
         val rated = scoreRatedPlayers(profiles, baselines)
-        val unrated = profiles.filter { it.status != FormStatus.RATED }.map { profile -> evaluation(profile, score = null) }
+        val unrated =
+            profiles.filter { it.status != FormStatus.RATED }.map { profile ->
+                evaluation(profile, score = null)
+            }
 
         return LeagueFormEvaluation(
             algorithmVersion = parameters.version,
@@ -62,14 +65,19 @@ class PlayerFormCalculator(
         profiles
             .filter { it.status == FormStatus.RATED }
             .groupBy { checkNotNull(it.position) }
-            .flatMap { (position, members) -> scorePosition(members, parameters.weightsOf(position), baselines.getValue(position)) }
+            .flatMap { (position, members) ->
+                scorePosition(members, parameters.weightsOf(position), baselines.getValue(position))
+            }
 
     private fun scorePosition(
         members: List<PlayerFormProfile>,
         weights: Map<FormMetric, Double>,
         priors: Map<FormMetric, ShrinkagePrior>,
     ): List<PlayerFormEvaluation> {
-        val shrunkByMetric = weights.keys.associateWith { metric -> shrinkRecentRecords(metric, members, priors.getValue(metric)) }
+        val shrunkByMetric =
+            weights.keys.associateWith { metric ->
+                shrinkRecentRecords(metric, members, priors.getValue(metric))
+            }
         return members.map { member -> evaluation(member, scorePlayer(member, weights, shrunkByMetric)) }
     }
 
@@ -114,7 +122,10 @@ class PlayerFormCalculator(
         shrunkByMetric: Map<FormMetric, ShrunkMetric>,
     ): FormScore {
         val totalWeight = weights.values.sum()
-        val metrics = weights.map { (metric, weight) -> evaluateMetric(member, metric, weight, totalWeight, shrunkByMetric.getValue(metric)) }
+        val metrics =
+            weights.map { (metric, weight) ->
+                evaluateMetric(member, metric, weight, totalWeight, shrunkByMetric.getValue(metric))
+            }
         val score = FormScoring.score(metrics)
         return FormScore(
             score = score,
@@ -179,7 +190,10 @@ class PlayerFormCalculator(
             PositionBaseline(
                 position = position,
                 ratedPlayers = profiles.count { it.status == FormStatus.RATED && it.position == position },
-                metrics = parameters.weightsOf(position).map { (metric, weight) -> MetricBaseline(metric, weight, baselines.getValue(position).getValue(metric)) },
+                metrics =
+                    parameters.weightsOf(position).map { (metric, weight) ->
+                        MetricBaseline(metric, weight, baselines.getValue(position).getValue(metric))
+                    },
             )
         }
 
@@ -187,7 +201,12 @@ class PlayerFormCalculator(
     private fun rankByScore(rated: List<PlayerFormEvaluation>): List<PlayerFormEvaluation> {
         val ordered = rated.sortedWith(BY_SCORE)
         val positionRanks = positionRanks(ordered)
-        return ordered.mapIndexed { index, player -> player.copy(rank = index + 1, positionRank = positionRanks.getValue(player.playerUid)) }
+        return ordered.mapIndexed {
+            index,
+            player,
+            ->
+            player.copy(rank = index + 1, positionRank = positionRanks.getValue(player.playerUid))
+        }
     }
 
     private fun positionRanks(ordered: List<PlayerFormEvaluation>): Map<String, Int> =
@@ -197,7 +216,12 @@ class PlayerFormCalculator(
             .flatMap { samePosition -> samePosition.mapIndexed { index, player -> player.playerUid to index + 1 } }
             .toMap()
 
-    private fun sortForDisplay(unrated: List<PlayerFormEvaluation>): List<PlayerFormEvaluation> = unrated.sortedWith(compareBy({ it.teamName }, { it.playerName }, { it.playerUid }))
+    private fun sortForDisplay(unrated: List<PlayerFormEvaluation>): List<PlayerFormEvaluation> =
+        unrated.sortedWith(
+            compareBy({
+                it.teamName
+            }, { it.playerName }, { it.playerUid }),
+        )
 
     private companion object {
         val BY_SCORE =

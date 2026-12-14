@@ -54,8 +54,8 @@ data class LineupReport(
     val idNullAtFirst: Ratio?,
     val idNullAtKickoff: Ratio?,
     val idCompleteAt: Instant?,
-    val starterChangesAfterFirst: Int,
-    val formationChangesAfterFirst: Int,
+    val starterChangesAfterOfficial: Int,
+    val formationChangesAfterOfficial: Int,
 )
 
 data class LineupCompleteness(

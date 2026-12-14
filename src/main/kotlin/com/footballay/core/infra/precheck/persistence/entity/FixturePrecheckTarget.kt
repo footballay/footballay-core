@@ -44,4 +44,18 @@ open class FixturePrecheckTarget(
     var createdAt: Instant,
     @Column(name = "updated_at", nullable = false, columnDefinition = "TIMESTAMP WITH TIME ZONE")
     var updatedAt: Instant,
+    /**
+     * 판정 리포트(JSON). poller가 들고 있던 오래된 엔티티를 저장할 때 덮어쓰지 않도록
+     * 엔티티로는 쓰지 않고 [com.footballay.core.infra.precheck.persistence.repository.FixturePrecheckTargetRepository.updateReport]로만 씁니다.
+     */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "report", insertable = false, updatable = false)
+    var report: String? = null,
+    @Column(
+        name = "report_computed_at",
+        insertable = false,
+        updatable = false,
+        columnDefinition = "TIMESTAMP WITH TIME ZONE",
+    )
+    var reportComputedAt: Instant? = null,
 )

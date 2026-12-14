@@ -3,8 +3,11 @@ package com.footballay.core.infra.precheck.persistence.repository
 import com.footballay.core.infra.precheck.model.PrecheckTargetStatus
 import com.footballay.core.infra.precheck.persistence.entity.FixturePrecheckTarget
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.stereotype.Repository
+import org.springframework.transaction.annotation.Transactional
+import java.time.Instant
 
 @Repository
 interface FixturePrecheckTargetRepository : JpaRepository<FixturePrecheckTarget, Long> {
@@ -38,4 +41,20 @@ interface FixturePrecheckTargetRepository : JpaRepository<FixturePrecheckTarget,
         """,
     )
     fun findWithFixturesById(id: Long): FixturePrecheckTarget?
+
+    @Modifying
+    @Transactional
+    @Query(
+        value = """
+            update fixture_precheck_target
+            set report = cast(:report as jsonb), report_computed_at = :computedAt
+            where id = :id
+        """,
+        nativeQuery = true,
+    )
+    fun updateReport(
+        id: Long,
+        report: String,
+        computedAt: Instant,
+    ): Int
 }

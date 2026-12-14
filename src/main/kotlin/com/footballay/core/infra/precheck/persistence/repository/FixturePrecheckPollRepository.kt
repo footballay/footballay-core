@@ -15,7 +15,7 @@ interface FixturePrecheckPollRepository : JpaRepository<FixturePrecheckPoll, Lon
         """
         select new com.footballay.core.infra.precheck.persistence.repository.PrecheckPollRow(
             p.id, p.provider, p.phase, p.requestedAt, p.durationMs, p.httpStatus, p.errorCode,
-            p.rateLimitRemaining, p.contentHash, p.changed, p.summary
+            p.rateLimitRemaining, p.contentHash, p.changed, p.summary, p.rawObjectKey
         )
         from FixturePrecheckPoll p
         where p.target.id = :targetId and (:provider is null or p.provider = :provider)
@@ -32,7 +32,7 @@ interface FixturePrecheckPollRepository : JpaRepository<FixturePrecheckPoll, Lon
         """
         select new com.footballay.core.infra.precheck.persistence.repository.PrecheckPollRow(
             p.id, p.provider, p.phase, p.requestedAt, p.durationMs, p.httpStatus, p.errorCode,
-            p.rateLimitRemaining, p.contentHash, p.changed, p.summary
+            p.rateLimitRemaining, p.contentHash, p.changed, p.summary, p.rawObjectKey
         )
         from FixturePrecheckPoll p
         where p.target.id = :targetId and p.provider = :provider and p.durationMs is not null
@@ -44,9 +44,6 @@ interface FixturePrecheckPollRepository : JpaRepository<FixturePrecheckPoll, Lon
         targetId: Long,
         provider: PrecheckProvider,
     ): PrecheckPollRow?
-
-    /** 판정용. 원문(gzip)까지 읽으므로 경기 1개 단위로만 부릅니다. */
-    fun findByTargetIdOrderByRequestedAtAscIdAsc(targetId: Long): List<FixturePrecheckPoll>
 
     @Query(
         "select count(p) from FixturePrecheckPoll p where p.target.id = :targetId and p.provider = :provider and p.durationMs is not null",
@@ -69,4 +66,5 @@ data class PrecheckPollRow(
     val contentHash: String?,
     val changed: Boolean,
     val summary: String?,
+    val rawObjectKey: String?,
 )

@@ -48,16 +48,11 @@ open class FixturePrecheckPoll(
     var contentHash: String? = null,
     @Column(name = "changed", nullable = false)
     var changed: Boolean = false,
+    /** S3 원문 키. 업로드에 실패했으면 null입니다. */
     @Column(name = "raw_object_key")
     var rawObjectKey: String? = null,
     /** 목록 화면용 요약(JSON): 상태, minute, 스코어, 이벤트 수 등. */
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "summary")
     var summary: String? = null,
-    /**
-     * 응답 원문 gzip. raw 저장소(S3)가 꺼진 환경에서도 경기 데이터를 잃지 않으려고 DB에 둡니다.
-     * 목록 조회는 projection으로 이 컬럼을 읽지 않습니다.
-     */
-    @Column(name = "raw_gzip")
-    var rawGzip: ByteArray? = null,
 )

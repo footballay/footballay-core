@@ -99,7 +99,7 @@ object PrecheckEvaluator {
 
         var starterChanges = 0
         var formationChanges = 0
-        withLineup.zipWithNext().forEach { (a, b) ->
+        withoutPredictedLineups(withLineup).zipWithNext().forEach { (a, b) ->
             if (starterKey(a.observation!!) != starterKey(b.observation!!)) starterChanges++
             if (formations(a.observation) != formations(b.observation)) formationChanges++
         }
@@ -113,10 +113,14 @@ object PrecheckEvaluator {
             idNullAtFirst = first?.observation?.let(::lineupIdNull),
             idNullAtKickoff = atKickoff?.observation?.let(::lineupIdNull),
             idCompleteAt = idComplete?.requestedAt,
-            starterChangesAfterFirst = starterChanges,
-            formationChangesAfterFirst = formationChanges,
+            starterChangesAfterOfficial = starterChanges,
+            formationChangesAfterOfficial = formationChanges,
         )
     }
+
+    /** Sportmonks 예상 라인업(confirmed=false)을 뺍니다. ApiSports는 확정 여부를 주지 않으므로(null) 그대로 둡니다. */
+    private fun withoutPredictedLineups(withLineup: List<TimelineEntry>): List<TimelineEntry> =
+        withLineup.filter { it.observation!!.lineupConfirmed != false }
 
     private fun hasFullLineup(o: FixtureObservation): Boolean {
         val lineups = o.lineups ?: return false

@@ -2,6 +2,7 @@ package com.footballay.core.infra.precheck.poll
 
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.footballay.core.infra.precheck.config.PrecheckProperties
+import com.footballay.core.infra.precheck.evaluate.PrecheckReportService
 import com.footballay.core.infra.precheck.model.PrecheckPhase
 import com.footballay.core.infra.precheck.model.PrecheckProvider
 import com.footballay.core.infra.precheck.model.PrecheckTargetStatus
@@ -12,6 +13,7 @@ import com.footballay.core.infra.precheck.persistence.entity.FixturePrecheckPoll
 import com.footballay.core.infra.precheck.persistence.entity.FixturePrecheckTarget
 import com.footballay.core.infra.precheck.persistence.repository.FixturePrecheckPollRepository
 import com.footballay.core.infra.precheck.persistence.repository.FixturePrecheckTargetRepository
+import com.footballay.core.infra.precheck.raw.PrecheckRawStore
 import com.footballay.core.infra.precheck.scheduler.PrecheckJobRegistrar
 import com.footballay.core.infra.precheck.source.ObservationSource
 import com.footballay.core.infra.precheck.source.SourceResult
@@ -22,10 +24,12 @@ import org.springframework.stereotype.Component
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 
 /**
- * poll 1회: 두 provider를 부르고, 호출마다 poll 행(요약 + gzip 원문)을 남기고, 구간을 넘깁니다.
- * 판정(지표·이슈)은 아직 하지 않습니다. 원문이 모두 남으므로 경기 후에 다시 계산할 수 있습니다.
+ * poll 1회: 두 provider를 부르고, 원문은 S3에, 호출 기록·요약은 poll 행에 남기고, 구간을 넘깁니다.
+ * 판정은 종료 관측 시점과 POST 체크포인트마다 S3 원문 전체로 다시 계산해 target에 저장합니다.
  */
 @Component
 class PrecheckPoller(
@@ -35,6 +39,8 @@ class PrecheckPoller(
     private val sportmonksSource: SportmonksObservationSource,
     private val apiSportsSource: ApiSportsObservationSource,
     private val jobRegistrar: PrecheckJobRegistrar,
+    private val rawStore: PrecheckRawStore,
+    private val reportService: PrecheckReportService,
     private val objectMapper: ObjectMapper,
     private val clock: Clock = Clock.systemUTC(),
 ) {
@@ -111,6 +117,7 @@ class PrecheckPoller(
                     target.status = PrecheckTargetStatus.POST
                     targetRepository.save(target)
                     jobRegistrar.switchToPost(targetId, now)
+                    refreshReport(targetId)
                     return
                 }
             }
@@ -118,11 +125,19 @@ class PrecheckPoller(
                 if (lastCheckpoint) {
                     writeState(target, nextState)
                     finish(target, PrecheckTargetStatus.DONE, now)
+                    refreshReport(targetId)
                     return
                 }
         }
         writeState(target, nextState)
         targetRepository.save(target)
+        if (phase == PrecheckPhase.POST) refreshReport(targetId)
+    }
+
+    /** 종료 관측과 POST 체크포인트마다 판정을 다시 계산해 저장합니다. 실패해도 poll 흐름은 멈추지 않습니다. */
+    private fun refreshReport(targetId: Long) {
+        runCatching { reportService.computeAndSave(targetId) }
+            .onFailure { log.error("Precheck report computation failed. targetId={}", targetId, it) }
     }
 
     /** rate limit 여유가 없으면 호출하지 않고 건너뜀 행만 남깁니다. 반환값 null = 건너뜀. */
@@ -163,6 +178,16 @@ class PrecheckPoller(
         val raw = result.rawJson
         val hash = raw?.let { RawContent.hash(objectMapper, it) }
         val previousHash = pollRepository.findLastCalled(target.id!!, source.provider)?.contentHash
+        val rawKey =
+            if (raw != null && hash != null) {
+                val key = rawObjectKey(target.id!!, source.provider, phase, result.call.requestedAt, hash)
+                runCatching { rawStore.put(key, RawContent.gzip(raw)) }
+                    .onFailure { log.warn("Precheck raw upload failed. targetId={}, key={}", target.id, key, it) }
+                    .map { key }
+                    .getOrNull()
+            } else {
+                null
+            }
         pollRepository.save(
             FixturePrecheckPoll(
                 target = target,
@@ -176,11 +201,22 @@ class PrecheckPoller(
                 contentHash = hash,
                 changed = hash != null && hash != previousHash,
                 summary = result.observation?.let { objectMapper.writeValueAsString(summarize(it)) },
-                rawGzip = raw?.let(RawContent::gzip),
+                rawObjectKey = rawKey,
             ),
         )
         return result
     }
+
+    private fun rawObjectKey(
+        targetId: Long,
+        provider: PrecheckProvider,
+        phase: PrecheckPhase,
+        requestedAt: Instant,
+        hash: String,
+    ): String =
+        "$RAW_PREFIX/${provider.name.lowercase()}/$targetId/${RAW_TIME.format(
+            requestedAt,
+        )}_${phase}_${hash.take(12)}.json.gz"
 
     private fun finish(
         target: FixturePrecheckTarget,
@@ -229,6 +265,8 @@ class PrecheckPoller(
 
     companion object {
         const val MAX_CALLS_PER_TARGET = 400L
+        const val RAW_PREFIX = "precheck/raw"
+        private val RAW_TIME = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss.SSS'Z'").withZone(ZoneOffset.UTC)
         const val MIN_SM_RATE_LIMIT_REMAINING = 20
 
         /** 남은 호출이 적으면 이 시간 동안 Sportmonks를 쉬었다가 한 번 다시 묻습니다. PRE 간격(5분)보다 길어야 합니다. */

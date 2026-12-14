@@ -23,14 +23,16 @@ class PrecheckEvaluatorTest {
     private val kickoff = Instant.parse("2026-12-14T20:00:00Z")
 
     @Test
-    @DisplayName("G1: Sportmonks는 확정(confirmed) 시점, ApiSports는 최초 공개 시점을 비교하고 id null과 선발 변경을 센다")
+    @DisplayName("G1: Sportmonks는 확정(confirmed) 시점, ApiSports는 최초 공개 시점을 비교하고 id null과 확정 이후 선발 변경을 센다")
     fun lineupTiming() {
         val predicted = lineups(homeIds = (1L..11L).toList())
         val official = lineups(homeIds = (1L..10L).toList() + 99L)
+        val corrected = lineups(homeIds = (1L..10L).toList() + 77L)
         val entries =
             listOf(
                 entry(SPORTMONKS, "18:35", PrecheckPhase.PRE, obs(SPORTMONKS, lineups = predicted, confirmed = false)),
                 entry(SPORTMONKS, "18:55", PrecheckPhase.PRE, obs(SPORTMONKS, lineups = official, confirmed = true)),
+                entry(SPORTMONKS, "19:20", PrecheckPhase.PRE, obs(SPORTMONKS, lineups = corrected, confirmed = true)),
                 entry(API_SPORTS, "18:35", PrecheckPhase.PRE, obs(API_SPORTS, lineups = null)),
                 entry(
                     API_SPORTS,
@@ -60,7 +62,8 @@ class PrecheckEvaluatorTest {
         val sm = report.providers.getValue(SPORTMONKS).lineup
         assertThat(sm.leadMinutes).isEqualTo(85)
         assertThat(sm.confirmedLeadMinutes).isEqualTo(65)
-        assertThat(sm.starterChangesAfterFirst).isEqualTo(1)
+        // 예상 → 확정 전환(18:35 → 18:55)은 세지 않고, 확정 이후 정정(18:55 → 19:20)만 셉니다.
+        assertThat(sm.starterChangesAfterOfficial).isEqualTo(1)
         val apiSports = report.providers.getValue(API_SPORTS).lineup
         assertThat(apiSports.leadMinutes).isEqualTo(60)
         assertThat(apiSports.idNullAtFirst).isEqualTo(Ratio(11, 40))

@@ -1,5 +1,6 @@
 package com.footballay.core.web.admin.precheck
 
+import com.fasterxml.jackson.databind.JsonNode
 import com.footballay.core.infra.precheck.model.PrecheckPhase
 import com.footballay.core.infra.precheck.model.PrecheckProvider
 import com.footballay.core.infra.precheck.model.PrecheckTargetStatus
@@ -124,3 +125,8 @@ data class PrecheckPollResponse(
             )
     }
 }
+
+data class PrecheckReportResponse(
+    val computedAt: Instant?,
+    val report: JsonNode,
+)

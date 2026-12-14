@@ -1,14 +1,15 @@
 package com.footballay.core.web.admin.precheck
 
+import com.fasterxml.jackson.databind.ObjectMapper
 import com.footballay.core.infra.precheck.candidate.CandidateService
 import com.footballay.core.infra.precheck.candidate.RefreshResult
-import com.footballay.core.infra.precheck.evaluate.PrecheckReport
 import com.footballay.core.infra.precheck.evaluate.PrecheckReportService
 import com.footballay.core.infra.precheck.model.PrecheckProvider
 import com.footballay.core.infra.precheck.model.PrecheckTargetStatus
 import com.footballay.core.infra.precheck.persistence.repository.FixturePrecheckPollRepository
 import com.footballay.core.infra.precheck.persistence.repository.FixturePrecheckTargetRepository
 import com.footballay.core.infra.precheck.poll.RawContent
+import com.footballay.core.infra.precheck.raw.PrecheckRawStore
 import com.footballay.core.infra.precheck.register.RegistrationResult
 import com.footballay.core.infra.precheck.register.TargetRegistrationService
 import com.footballay.core.infra.precheck.scheduler.PrecheckJobRegistrar
@@ -45,6 +46,8 @@ class AdminPrecheckController(
     private val pollRepository: FixturePrecheckPollRepository,
     private val jobRegistrar: PrecheckJobRegistrar,
     private val reportService: PrecheckReportService,
+    private val rawStore: PrecheckRawStore,
+    private val objectMapper: ObjectMapper,
 ) {
     @Operation(summary = "비교 리그 목록")
     @GetMapping("/leagues")
@@ -126,21 +129,32 @@ class AdminPrecheckController(
         @RequestParam(required = false) provider: PrecheckProvider?,
     ): List<PrecheckPollResponse> = pollRepository.findRows(id, provider).map(PrecheckPollResponse::of)
 
-    @Operation(summary = "판정 리포트 (G1 라인업, G2 라이브, G3 수렴, 공통 이슈, API). 저장된 원문으로 조회 시점에 계산")
+    @Operation(summary = "저장된 판정 리포트. 경기 종료 관측과 POST 체크포인트마다 갱신됩니다. 아직 없으면 204")
     @GetMapping("/targets/{id}/report")
     fun report(
         @PathVariable id: Long,
-    ): PrecheckReport = reportService.report(id)
+    ): ResponseEntity<PrecheckReportResponse> {
+        val saved = reportService.saved(id) ?: return ResponseEntity.noContent().build()
+        return ResponseEntity.ok(PrecheckReportResponse(saved.computedAt, objectMapper.readTree(saved.json)))
+    }
 
-    @Operation(summary = "poll 원문 JSON")
+    @Operation(summary = "판정 리포트를 지금 다시 계산해 저장 (S3 원문 전체를 읽음, 외부 API 호출 없음)")
+    @PostMapping("/targets/{id}/report/recompute")
+    fun recompute(
+        @PathVariable id: Long,
+    ): PrecheckReportResponse {
+        val saved = reportService.computeAndSave(id)
+        return PrecheckReportResponse(saved.computedAt, objectMapper.readTree(saved.json))
+    }
+
+    @Operation(summary = "poll 원문 JSON (S3에서 읽음)")
     @GetMapping("/polls/{pollId}/raw", produces = [MediaType.APPLICATION_JSON_VALUE])
-    @Transactional(readOnly = true)
     fun raw(
         @PathVariable pollId: Long,
     ): ResponseEntity<String> {
         val poll = pollRepository.findById(pollId).orElseThrow { NoSuchElementException("poll $pollId 가 없습니다.") }
-        val gzip = poll.rawGzip ?: return ResponseEntity.noContent().build()
-        return ResponseEntity.ok(RawContent.gunzip(gzip))
+        val key = poll.rawObjectKey ?: return ResponseEntity.noContent().build()
+        return ResponseEntity.ok(RawContent.gunzip(rawStore.get(key)))
     }
 
     @ExceptionHandler(NoSuchElementException::class)

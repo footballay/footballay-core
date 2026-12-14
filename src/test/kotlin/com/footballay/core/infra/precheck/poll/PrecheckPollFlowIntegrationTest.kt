@@ -2,6 +2,7 @@ package com.footballay.core.infra.precheck.poll
 
 import com.fasterxml.jackson.module.kotlin.readValue
 import com.footballay.core.infra.precheck.config.PrecheckProperties
+import com.footballay.core.infra.precheck.evaluate.PrecheckReportService
 import com.footballay.core.infra.precheck.model.PrecheckPhase
 import com.footballay.core.infra.precheck.model.PrecheckProvider
 import com.footballay.core.infra.precheck.model.PrecheckTargetStatus
@@ -10,6 +11,7 @@ import com.footballay.core.infra.precheck.persistence.repository.FixturePrecheck
 import com.footballay.core.infra.precheck.persistence.repository.FixturePrecheckRepository
 import com.footballay.core.infra.precheck.persistence.repository.FixturePrecheckTargetRepository
 import com.footballay.core.infra.precheck.persistence.repository.LeaguePrecheckRepository
+import com.footballay.core.infra.precheck.raw.PrecheckRawStore
 import com.footballay.core.infra.precheck.register.TargetRegistrationService
 import com.footballay.core.infra.precheck.scheduler.PrecheckJobRegistrar
 import com.footballay.core.infra.precheck.source.CallRecord
@@ -46,7 +48,7 @@ import java.time.ZoneOffset
 
 /**
  * 실제 PostgreSQL(V18·V19)에서 등록 → PRE → LIVE → POST → DONE 흐름을 돕니다.
- * 외부 호출은 실측 응답 JSON을 돌려주는 가짜 source로 바꾸고, Quartz 등록은 호출 여부만 확인합니다.
+ * 외부 호출은 실측 응답 JSON을 돌려주는 가짜 source로, S3는 메모리 저장소로 바꾸고, Quartz 등록은 호출 여부만 확인합니다.
  */
 @Testcontainers
 @DataJpaTest
@@ -70,6 +72,7 @@ class PrecheckPollFlowIntegrationTest {
     private val jobRegistrar = mockk<PrecheckJobRegistrar>(relaxed = true)
     private val smSource = mockk<SportmonksObservationSource>()
     private val asSource = mockk<ApiSportsObservationSource>()
+    private val rawStore = InMemoryRawStore()
 
     private val smPreRaw = PrecheckTestJson.read("sm_fixture_19722060_pre.json")
     private val smFtRaw = PrecheckTestJson.read("sm_fixture_19735082_ft.json")
@@ -91,7 +94,7 @@ class PrecheckPollFlowIntegrationTest {
     }
 
     @Test
-    @DisplayName("등록 → PRE → LIVE 양쪽 종료 → POST → 마지막 체크포인트 DONE, 호출마다 원문이 gzip으로 남는다")
+    @DisplayName("등록 → PRE → LIVE 양쪽 종료 → POST → DONE. 원문은 S3 키로 남고 종료 관측 시점에 판정이 저장된다")
     fun fullFlow() {
         val registeredAt = Instant.parse("2026-12-14T18:00:00Z")
         val result = registration(registeredAt).register(sm.id!!, apiSports.id!!)
@@ -109,8 +112,10 @@ class PrecheckPollFlowIntegrationTest {
         val smPre = prePolls.single { it.provider == PrecheckProvider.SPORTMONKS }
         assertThat(smPre.changed).isTrue()
         assertThat(objectMapper.readValue<Map<String, Any?>>(smPre.summary!!)["lineupConfirmed"]).isEqualTo(true)
-        val stored = pollRepository.findById(smPre.id).get()
-        assertThat(RawContent.gunzip(stored.rawGzip!!)).isEqualTo(smPreRaw)
+        assertThat(
+            smPre.rawObjectKey,
+        ).startsWith("precheck/raw/sportmonks/${result.targetId}/20261214T183500.000Z_PRE_")
+        assertThat(RawContent.gunzip(rawStore.get(smPre.rawObjectKey!!))).isEqualTo(smPreRaw)
 
         // 같은 내용을 다시 받으면 changed=false
         poller(Instant.parse("2026-12-14T18:40:00Z")).poll(result.targetId, PrecheckPhase.PRE)
@@ -131,6 +136,13 @@ class PrecheckPollFlowIntegrationTest {
         assertThat(state.asFinishedAt).isNotNull()
         verify { jobRegistrar.unschedulePre(result.targetId) }
         verify { jobRegistrar.switchToPost(result.targetId, liveAt) }
+
+        // 종료 관측 시점에 S3 원문 전체로 판정해 target.report에 저장한다.
+        assertThat(afterLive.reportComputedAt).isNotNull()
+        val report = objectMapper.readTree(afterLive.report)
+        assertThat(report.at("/comparison/finalScore/SPORTMONKS").asText()).isEqualTo("0-3")
+        assertThat(report.at("/providers/SPORTMONKS/issues/substitutionDirection/playerIsIn").asInt()).isEqualTo(8)
+        assertThat(report.at("/providers/API_SPORTS/api/calls").asInt()).isEqualTo(3)
 
         // 구간이 넘어간 뒤 남은 LIVE trigger가 울려도 호출하지 않는다.
         poller(Instant.parse("2026-12-14T21:55:30Z")).poll(result.targetId, PrecheckPhase.LIVE)
@@ -204,6 +216,7 @@ class PrecheckPollFlowIntegrationTest {
 
     private fun poller(at: Instant): PrecheckPoller {
         now = at
+        val reportService = PrecheckReportService(targetRepository, pollRepository, rawStore, objectMapper, fixed(at))
         return PrecheckPoller(
             properties,
             targetRepository,
@@ -211,6 +224,8 @@ class PrecheckPollFlowIntegrationTest {
             smSource,
             asSource,
             jobRegistrar,
+            rawStore,
+            reportService,
             objectMapper,
             fixed(at),
         )
@@ -263,6 +278,19 @@ class PrecheckPollFlowIntegrationTest {
         awayTeamName = "Tottenham",
         fetchedAt = Instant.parse("2026-12-14T13:00:00Z"),
     )
+
+    private class InMemoryRawStore : PrecheckRawStore {
+        private val objects = mutableMapOf<String, ByteArray>()
+
+        override fun put(
+            key: String,
+            gzip: ByteArray,
+        ) {
+            objects[key] = gzip
+        }
+
+        override fun get(key: String): ByteArray = objects.getValue(key)
+    }
 
     companion object {
         @Container

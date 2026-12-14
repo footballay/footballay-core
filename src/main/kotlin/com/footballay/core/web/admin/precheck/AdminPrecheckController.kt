@@ -2,6 +2,8 @@ package com.footballay.core.web.admin.precheck
 
 import com.footballay.core.infra.precheck.candidate.CandidateService
 import com.footballay.core.infra.precheck.candidate.RefreshResult
+import com.footballay.core.infra.precheck.evaluate.PrecheckReport
+import com.footballay.core.infra.precheck.evaluate.PrecheckReportService
 import com.footballay.core.infra.precheck.model.PrecheckProvider
 import com.footballay.core.infra.precheck.model.PrecheckTargetStatus
 import com.footballay.core.infra.precheck.persistence.repository.FixturePrecheckPollRepository
@@ -42,6 +44,7 @@ class AdminPrecheckController(
     private val targetRepository: FixturePrecheckTargetRepository,
     private val pollRepository: FixturePrecheckPollRepository,
     private val jobRegistrar: PrecheckJobRegistrar,
+    private val reportService: PrecheckReportService,
 ) {
     @Operation(summary = "비교 리그 목록")
     @GetMapping("/leagues")
@@ -122,6 +125,12 @@ class AdminPrecheckController(
         @PathVariable id: Long,
         @RequestParam(required = false) provider: PrecheckProvider?,
     ): List<PrecheckPollResponse> = pollRepository.findRows(id, provider).map(PrecheckPollResponse::of)
+
+    @Operation(summary = "판정 리포트 (G1 라인업, G2 라이브, G3 수렴, 공통 이슈, API). 저장된 원문으로 조회 시점에 계산")
+    @GetMapping("/targets/{id}/report")
+    fun report(
+        @PathVariable id: Long,
+    ): PrecheckReport = reportService.report(id)
 
     @Operation(summary = "poll 원문 JSON")
     @GetMapping("/polls/{pollId}/raw", produces = [MediaType.APPLICATION_JSON_VALUE])

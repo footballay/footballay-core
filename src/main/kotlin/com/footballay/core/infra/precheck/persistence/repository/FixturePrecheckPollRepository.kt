@@ -45,6 +45,9 @@ interface FixturePrecheckPollRepository : JpaRepository<FixturePrecheckPoll, Lon
         provider: PrecheckProvider,
     ): PrecheckPollRow?
 
+    /** 판정용. 원문(gzip)까지 읽으므로 경기 1개 단위로만 부릅니다. */
+    fun findByTargetIdOrderByRequestedAtAscIdAsc(targetId: Long): List<FixturePrecheckPoll>
+
     @Query(
         "select count(p) from FixturePrecheckPoll p where p.target.id = :targetId and p.provider = :provider and p.durationMs is not null",
     )

@@ -76,6 +76,11 @@ footballay:
   mock-backbone:
     admin-api:
       enabled: false
+  # Sportmonks 품질 사전 관찰(pre-check). 제거 가능한 실험 모듈입니다.
+  precheck:
+    enabled: ${FOOTBALLAY_PRECHECK_ENABLED:false}
+    sportmonks:
+      api-token: ${SPORTMONKS_API_TOKEN:}
 
 # 세션 쿠키 설정
 cookies:

@@ -7,6 +7,7 @@ import java.time.Duration
 data class PrecheckProperties(
     val enabled: Boolean = false,
     val sportmonks: Sportmonks = Sportmonks(),
+    val http: Http = Http(),
 ) {
     init {
         require(!enabled || sportmonks.apiToken.isNotBlank()) {
@@ -17,9 +18,13 @@ data class PrecheckProperties(
     data class Sportmonks(
         val apiToken: String = "",
         val baseUrl: String = "https://api.sportmonks.com/v3",
-        val connectTimeout: Duration = Duration.ofSeconds(5),
-        val readTimeout: Duration = Duration.ofSeconds(20),
     ) {
         override fun toString(): String = "Sportmonks(apiToken=***, baseUrl=$baseUrl)"
     }
+
+    /** 두 provider 호출에 같이 씁니다. */
+    data class Http(
+        val connectTimeout: Duration = Duration.ofSeconds(5),
+        val readTimeout: Duration = Duration.ofSeconds(20),
+    )
 }

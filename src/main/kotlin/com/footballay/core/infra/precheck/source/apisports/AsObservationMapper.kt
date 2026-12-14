@@ -1,6 +1,5 @@
 package com.footballay.core.infra.precheck.source.apisports
 
-import com.footballay.core.infra.apisports.shared.fetch.response.ApiSportsFixture
 import com.footballay.core.infra.precheck.model.PrecheckProvider
 import com.footballay.core.infra.precheck.observation.CanonicalMetric
 import com.footballay.core.infra.precheck.observation.EventKind
@@ -20,6 +19,7 @@ import java.time.Instant
 /**
  * ApiSports fixture 응답 → [FixtureObservation]. 순수 함수입니다.
  * ApiSports는 섹션을 고를 수 없으므로 목록 필드는 항상 "요청함"(빈 목록 가능)입니다.
+ * 응답에 섹션 키 자체가 없으면 null로 둡니다.
  */
 object AsObservationMapper {
     private val TEAM_STAT_TYPES =
@@ -39,11 +39,12 @@ object AsObservationMapper {
         )
 
     fun map(
-        single: ApiSportsFixture.Single,
+        fixture: AsFixture,
+        requestedFixtureId: Long,
         observedAt: Instant,
     ): FixtureObservation {
-        val homeId = single.teams.home.id
-        val awayId = single.teams.away.id
+        val homeId = fixture.teams?.home?.id
+        val awayId = fixture.teams?.away?.id
 
         fun sideOf(teamId: Long?): Side? =
             when {
@@ -53,31 +54,37 @@ object AsObservationMapper {
                 else -> null
             }
 
+        val status = fixture.fixture?.status
         return FixtureObservation(
             provider = PrecheckProvider.API_SPORTS,
-            providerFixtureId = single.fixture.id,
+            providerFixtureId = fixture.fixture?.id ?: requestedFixtureId,
             observedAt = observedAt,
             includeSet = null,
-            status = normalizeStatus(single.fixture.status.short),
-            rawStatus = single.fixture.status.short,
-            minute = single.fixture.status.elapsed,
-            scheduledKickoffAt = Instant.ofEpochSecond(single.fixture.timestamp),
-            actualKickoffAt = epochOrNull(single.fixture.periods.first),
-            secondHalfStartAt = epochOrNull(single.fixture.periods.second),
+            status = normalizeStatus(status?.short),
+            rawStatus = status?.short,
+            minute = status?.elapsed,
+            scheduledKickoffAt = fixture.fixture?.timestamp?.let(Instant::ofEpochSecond),
+            actualKickoffAt = fixture.fixture?.periods?.first?.let(Instant::ofEpochSecond),
+            secondHalfStartAt = fixture.fixture?.periods?.second?.let(Instant::ofEpochSecond),
             teams =
-                TeamPair(
-                    home = TeamObs(id = homeId, name = single.teams.home.name),
-                    away = TeamObs(id = awayId, name = single.teams.away.name),
-                ),
+                fixture.teams?.let {
+                    TeamPair(
+                        home = it.home?.let { t -> TeamObs(id = t.id, name = t.name) },
+                        away = it.away?.let { t -> TeamObs(id = t.id, name = t.name) },
+                    )
+                },
             score =
-                ScorePair(home = single.goals.home, away = single.goals.away).takeIf {
+                fixture.goals?.let { ScorePair(home = it.home, away = it.away) }?.takeIf {
                     it.home != null ||
                         it.away != null
                 },
-            lineups = single.lineups.map { lineup(it, sideOf(it.team.id)) },
-            events = single.events.map { event(it, sideOf(it.team.id)) },
-            teamStats = teamStats(single.statistics, ::sideOf),
-            playerStats = single.players.flatMap { team -> team.players.map { playerStat(it, sideOf(team.team.id)) } },
+            lineups = fixture.lineups?.map { lineup(it, sideOf(it.team?.id)) },
+            events = fixture.events?.map { event(it, sideOf(it.team?.id)) },
+            teamStats = fixture.statistics?.let { teamStats(it, ::sideOf) },
+            playerStats =
+                fixture.players?.flatMap { team ->
+                    team.players.orEmpty().map { playerStat(it, sideOf(team.team?.id)) }
+                },
             lineupConfirmed = null,
         )
     }
@@ -100,40 +107,34 @@ object AsObservationMapper {
             else -> NormalizedStatus.UNKNOWN
         }
 
-    /**
-     * 기존 DTO의 `periods.first/second`는 non-null Long이라 응답의 null이 0으로 들어옵니다(실측: FT 후에도 null).
-     * 0은 실제 시각일 수 없으므로 null로 되돌립니다.
-     */
-    private fun epochOrNull(epochSecond: Long): Instant? = epochSecond.takeIf { it > 0 }?.let(Instant::ofEpochSecond)
-
     private fun lineup(
-        lineup: ApiSportsFixture.Single.Lineup,
+        lineup: AsFixture.Lineup,
         side: Side?,
     ) = TeamLineupObs(
         side = side,
-        teamId = lineup.team.id,
+        teamId = lineup.team?.id,
         formation = lineup.formation,
-        starters = lineup.startXI.map { lineupPlayer(it.player) },
-        bench = lineup.substitutes.map { lineupPlayer(it.player) },
+        starters = lineup.startXI.orEmpty().map { lineupPlayer(it.player) },
+        bench = lineup.substitutes.orEmpty().map { lineupPlayer(it.player) },
     )
 
-    private fun lineupPlayer(player: ApiSportsFixture.Single.Lineup.LineupPlayer.Player) =
+    private fun lineupPlayer(player: AsFixture.LineupPlayer?) =
         LineupPlayerObs(
-            playerId = player.id,
-            name = player.name,
-            jerseyNumber = player.number,
-            position = player.pos,
-            grid = player.grid,
+            playerId = player?.id,
+            name = player?.name,
+            jerseyNumber = player?.number,
+            position = player?.pos,
+            grid = player?.grid,
         )
 
     private fun event(
-        event: ApiSportsFixture.Single.Event,
+        event: AsFixture.Event,
         side: Side?,
     ) = EventObs(
         kind = eventKind(event.type, event.detail),
         rawType = "${event.type}/${event.detail}",
-        minute = event.time.elapsed,
-        extraMinute = event.time.extra,
+        minute = event.time?.elapsed,
+        extraMinute = event.time?.extra,
         side = side,
         playerId = event.player?.id,
         playerName = event.player?.name,
@@ -143,10 +144,10 @@ object AsObservationMapper {
     )
 
     private fun eventKind(
-        type: String,
-        detail: String,
+        type: String?,
+        detail: String?,
     ): EventKind =
-        when (type.lowercase()) {
+        when (type?.lowercase()) {
             "goal" ->
                 when (detail) {
                     "Own Goal" -> EventKind.OWN_GOAL
@@ -168,15 +169,21 @@ object AsObservationMapper {
 
     /** 값이 null이거나 숫자로 읽을 수 없으면 키를 넣지 않습니다. "55%" → 55.0 */
     private fun teamStats(
-        statistics: List<ApiSportsFixture.Single.TeamStatistics>,
+        statistics: List<AsFixture.TeamStatistics>,
         sideOf: (Long?) -> Side?,
     ): Map<Side, Map<CanonicalMetric, MetricValue>> {
         val result = Side.entries.associateWith { mutableMapOf<CanonicalMetric, MetricValue>() }
         statistics.forEach { team ->
-            val side = sideOf(team.team.id) ?: return@forEach
-            team.statistics.forEach { item ->
+            val side = sideOf(team.team?.id) ?: return@forEach
+            team.statistics.orEmpty().forEach { item ->
                 val metric = TEAM_STAT_TYPES[item.type] ?: return@forEach
-                val value = item.value?.removeSuffix("%")?.trim()?.toDoubleOrNull() ?: return@forEach
+                val node = item.value ?: return@forEach
+                val value =
+                    when {
+                        node.isNumber -> node.doubleValue()
+                        node.isTextual -> node.asText().removeSuffix("%").trim().toDoubleOrNull()
+                        else -> null
+                    } ?: return@forEach
                 result.getValue(side)[metric] = MetricValue(value)
             }
         }
@@ -185,14 +192,14 @@ object AsObservationMapper {
 
     /** `passes.accuracy`는 이름과 달리 정확한 패스 "수"입니다(실측 "26"). */
     private fun playerStat(
-        player: ApiSportsFixture.Single.PlayerStatistics.Player,
+        entry: AsFixture.PlayerEntry,
         side: Side?,
     ): PlayerStatObs {
-        val stat = player.statistics.firstOrNull()
+        val stat = entry.statistics?.firstOrNull()
         return PlayerStatObs(
             side = side,
-            playerId = player.player.id,
-            name = player.player.name,
+            playerId = entry.player?.id,
+            name = entry.player?.name,
             minutes = stat?.games?.minutes,
             rating = stat?.games?.rating?.toDoubleOrNull(),
             passesTotal = stat?.passes?.total,

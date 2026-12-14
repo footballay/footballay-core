@@ -1,8 +1,6 @@
 package com.footballay.core.infra.precheck.source.apisports
 
-import com.fasterxml.jackson.core.type.TypeReference
-import com.footballay.core.infra.apisports.shared.fetch.response.ApiSportsFixture
-import com.footballay.core.infra.apisports.shared.fetch.response.ApiSportsV3Envelope
+import com.fasterxml.jackson.databind.node.ObjectNode
 import com.footballay.core.infra.precheck.model.PrecheckProvider
 import com.footballay.core.infra.precheck.observation.CanonicalMetric
 import com.footballay.core.infra.precheck.observation.EventKind
@@ -20,18 +18,20 @@ import java.time.Instant
 class AsObservationMapperTest {
     private val observedAt = Instant.parse("2026-12-14T10:41:00Z")
 
-    private val single: ApiSportsFixture.Single =
+    private val rawJson = PrecheckTestJson.read("as_fixture_1575255_ft.json")
+
+    private fun parse(json: String): AsFixture =
         PrecheckTestJson.objectMapper
-            .readValue(
-                PrecheckTestJson.read("as_fixture_1575255_ft.json"),
-                object : TypeReference<ApiSportsV3Envelope<ApiSportsFixture.Single>>() {},
-            ).response
+            .readValue(json, AsFixtureResponse::class.java)
+            .response!!
             .single()
 
+    private val fixture: AsFixture = parse(rawJson)
+
     @Test
-    @DisplayName("기존 DTO가 null periods를 0으로 받아도 실제 킥오프는 null로 되돌린다")
+    @DisplayName("응답의 null periods는 0이 아니라 null로 남는다")
     fun mapsHeaderAndNullPeriods() {
-        val obs = AsObservationMapper.map(single, observedAt)
+        val obs = AsObservationMapper.map(fixture, 1575255L, observedAt)
 
         assertThat(obs.provider).isEqualTo(PrecheckProvider.API_SPORTS)
         assertThat(obs.providerFixtureId).isEqualTo(1575255L)
@@ -39,7 +39,6 @@ class AsObservationMapperTest {
         assertThat(obs.rawStatus).isEqualTo("FT")
         assertThat(obs.minute).isEqualTo(90)
         assertThat(obs.scheduledKickoffAt).isEqualTo(Instant.ofEpochSecond(1797186600))
-        assertThat(single.fixture.periods.first).isEqualTo(0L)
         assertThat(obs.actualKickoffAt).isNull()
         assertThat(obs.secondHalfStartAt).isNull()
         assertThat(obs.score).isEqualTo(ScorePair(home = 0, away = 3))
@@ -51,7 +50,7 @@ class AsObservationMapperTest {
     @Test
     @DisplayName("팀 통계: 퍼센트 문자열을 숫자로 읽고 derived가 아니다")
     fun mapsTeamStats() {
-        val stats = requireNotNull(AsObservationMapper.map(single, observedAt).teamStats)
+        val stats = requireNotNull(AsObservationMapper.map(fixture, 1575255L, observedAt).teamStats)
 
         assertThat(stats.getValue(Side.HOME)[CanonicalMetric.POSSESSION_PCT]).isEqualTo(MetricValue(40.0))
         assertThat(stats.getValue(Side.HOME)[CanonicalMetric.RED_CARDS]).isEqualTo(MetricValue(1.0))
@@ -63,7 +62,7 @@ class AsObservationMapperTest {
     @Test
     @DisplayName("이벤트: 종류 정규화, 이벤트 id 없음, 교체 player/assist는 해석 없이 그대로")
     fun mapsEvents() {
-        val events = requireNotNull(AsObservationMapper.map(single, observedAt).events)
+        val events = requireNotNull(AsObservationMapper.map(fixture, 1575255L, observedAt).events)
 
         assertThat(events).hasSize(17)
         assertThat(events).allSatisfy { assertThat(it.providerEventId).isNull() }
@@ -80,7 +79,7 @@ class AsObservationMapperTest {
     @Test
     @DisplayName("라인업과 선수 통계: passes.accuracy는 정확한 패스 수로 읽는다")
     fun mapsLineupsAndPlayerStats() {
-        val obs = AsObservationMapper.map(single, observedAt)
+        val obs = AsObservationMapper.map(fixture, 1575255L, observedAt)
 
         val lineups = requireNotNull(obs.lineups)
         assertThat(lineups).hasSize(2)
@@ -106,5 +105,23 @@ class AsObservationMapperTest {
         assertThat(AsObservationMapper.normalizeStatus("PEN")).isEqualTo(NormalizedStatus.FINISHED)
         assertThat(AsObservationMapper.normalizeStatus("INT")).isEqualTo(NormalizedStatus.SUSPENDED)
         assertThat(AsObservationMapper.normalizeStatus("LIVE")).isEqualTo(NormalizedStatus.UNKNOWN)
+    }
+
+    @Test
+    @DisplayName("공용 DTO라면 역직렬화가 실패할 null(팀 이름, 이벤트 type)도 해당 필드만 null로 읽는다")
+    fun toleratesNullsInRequiredLookingFields() {
+        val root = PrecheckTestJson.objectMapper.readTree(rawJson)
+        val first = root.path("response").get(0)
+        (first.path("teams").path("home") as ObjectNode).putNull("name")
+        (first.path("events").get(0) as ObjectNode).putNull("type")
+        (first.path("events").get(0).path("time") as ObjectNode).putNull("elapsed")
+
+        val obs = AsObservationMapper.map(parse(root.toString()), 1575255L, observedAt)
+
+        assertThat(obs.teams?.home?.name).isNull()
+        assertThat(obs.teams?.home?.id).isEqualTo(162L)
+        assertThat(obs.events!!.first().kind).isEqualTo(EventKind.OTHER)
+        assertThat(obs.events!!.first().minute).isNull()
+        assertThat(obs.events).hasSize(17)
     }
 }

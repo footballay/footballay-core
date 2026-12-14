@@ -57,6 +57,21 @@ class SportmonksClient(
         }
     }
 
+    /** 후보 목록용 시즌 일정입니다. Stage 버킷을 써서 Fixture 예산을 깎지 않습니다. */
+    fun fetchSeasonSchedule(seasonId: Long): SmScheduleCall {
+        val (status, body) =
+            restClient
+                .get()
+                .uri { it.path("/football/schedules/seasons/{id}").build(seasonId) }
+                .exchange { _, response ->
+                    response.statusCode.value() to response.body.readAllBytes().toString(Charsets.UTF_8)
+                }!!
+        if (status !in 200..299) {
+            return SmScheduleCall(null, errorCode(status, body))
+        }
+        return SmScheduleCall(objectMapper.readValue(body, SmScheduleResponse::class.java), null)
+    }
+
     private fun errorCode(
         status: Int,
         body: String,
@@ -75,5 +90,10 @@ data class SmCall(
     val rawJson: String?,
     val response: SmFixtureResponse?,
     val rateLimitRemaining: Int?,
+    val errorCode: String?,
+)
+
+data class SmScheduleCall(
+    val response: SmScheduleResponse?,
     val errorCode: String?,
 )

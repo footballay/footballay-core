@@ -1,0 +1,160 @@
+package com.footballay.core.web.admin.precheck
+
+import com.footballay.core.infra.precheck.candidate.CandidateService
+import com.footballay.core.infra.precheck.candidate.RefreshResult
+import com.footballay.core.infra.precheck.model.PrecheckProvider
+import com.footballay.core.infra.precheck.model.PrecheckTargetStatus
+import com.footballay.core.infra.precheck.persistence.repository.FixturePrecheckPollRepository
+import com.footballay.core.infra.precheck.persistence.repository.FixturePrecheckTargetRepository
+import com.footballay.core.infra.precheck.poll.RawContent
+import com.footballay.core.infra.precheck.register.RegistrationResult
+import com.footballay.core.infra.precheck.register.TargetRegistrationService
+import com.footballay.core.infra.precheck.scheduler.PrecheckJobRegistrar
+import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.security.SecurityRequirement
+import io.swagger.v3.oas.annotations.tags.Tag
+import org.springframework.format.annotation.DateTimeFormat
+import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
+import org.springframework.http.ResponseEntity
+import org.springframework.security.access.prepost.PreAuthorize
+import org.springframework.transaction.annotation.Transactional
+import org.springframework.web.bind.annotation.ExceptionHandler
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.bind.annotation.RestController
+import java.time.Duration
+import java.time.Instant
+
+/** Sportmonks 품질 사전 관찰(pre-check). 제거 가능한 실험 모듈입니다. */
+@Tag(name = "Admin - Sportmonks Precheck", description = "Sportmonks vs ApiSports 사전 관찰")
+@SecurityRequirement(name = "cookieAuth")
+@RestController
+@PreAuthorize("hasRole('ADMIN')")
+@RequestMapping("/api/v1/admin/precheck")
+class AdminPrecheckController(
+    private val candidateService: CandidateService,
+    private val registrationService: TargetRegistrationService,
+    private val targetRepository: FixturePrecheckTargetRepository,
+    private val pollRepository: FixturePrecheckPollRepository,
+    private val jobRegistrar: PrecheckJobRegistrar,
+) {
+    @Operation(summary = "비교 리그 목록")
+    @GetMapping("/leagues")
+    fun leagues(): List<PrecheckLeagueResponse> = candidateService.leagues().map(PrecheckLeagueResponse::of)
+
+    @Operation(summary = "저장된 후보 경기 (외부 호출 없음). 기간 기본값은 지금-12시간 ~ +7일")
+    @GetMapping("/candidates")
+    fun candidates(
+        @RequestParam leaguePrecheckId: Long,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) from: Instant?,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) to: Instant?,
+    ): PrecheckCandidateListResponse {
+        val now = Instant.now()
+        val list =
+            candidateService.candidates(
+                leaguePrecheckId,
+                from ?: now.minus(Duration.ofHours(12)),
+                to ?: now.plus(Duration.ofDays(7)),
+            )
+        return PrecheckCandidateListResponse(
+            list.leaguePrecheckId,
+            list.lastFetchedAt,
+            list.sportmonks.map(PrecheckCandidateResponse::of),
+            list.apisports.map(PrecheckCandidateResponse::of),
+        )
+    }
+
+    @Operation(summary = "후보 갱신 (Sportmonks 1회 + ApiSports 1회 호출, 1분 방어)")
+    @PostMapping("/candidates/refresh")
+    fun refresh(
+        @RequestParam leaguePrecheckId: Long,
+    ): RefreshResult = candidateService.refresh(leaguePrecheckId)
+
+    @Operation(summary = "관측 대상 등록 (Quartz job 등록)")
+    @PostMapping("/targets")
+    fun register(
+        @RequestBody request: PrecheckRegisterRequest,
+    ): RegistrationResult =
+        registrationService.register(request.sportmonksFixturePrecheckId, request.apisportsFixturePrecheckId)
+
+    @Operation(summary = "관측 대상 목록")
+    @GetMapping("/targets")
+    @Transactional(readOnly = true)
+    fun targets(
+        @RequestParam(required = false) status: PrecheckTargetStatus?,
+    ): List<PrecheckTargetResponse> {
+        val targets =
+            if (status == null) {
+                targetRepository.findAllWithFixtures()
+            } else {
+                targetRepository.findWithFixturesByStatusIn(listOf(status))
+            }
+        return targets.map { PrecheckTargetResponse.of(it) }
+    }
+
+    @Operation(summary = "관측 대상 상세 (Quartz trigger 다음 실행 시각 포함)")
+    @GetMapping("/targets/{id}")
+    @Transactional(readOnly = true)
+    fun target(
+        @PathVariable id: Long,
+    ): PrecheckTargetResponse {
+        val target = targetRepository.findWithFixturesById(id) ?: throw NoSuchElementException("target $id 가 없습니다.")
+        return PrecheckTargetResponse.of(target, jobRegistrar.triggerSummaries(id))
+    }
+
+    @Operation(summary = "관측 대상 취소 (poll 기록은 보존)")
+    @PostMapping("/targets/{id}/cancel")
+    fun cancel(
+        @PathVariable id: Long,
+    ): Map<String, Any> {
+        val target = registrationService.cancel(id)
+        return mapOf("id" to target.id!!, "status" to target.status)
+    }
+
+    @Operation(summary = "poll 기록 (원문 제외)")
+    @GetMapping("/targets/{id}/polls")
+    fun polls(
+        @PathVariable id: Long,
+        @RequestParam(required = false) provider: PrecheckProvider?,
+    ): List<PrecheckPollResponse> = pollRepository.findRows(id, provider).map(PrecheckPollResponse::of)
+
+    @Operation(summary = "poll 원문 JSON")
+    @GetMapping("/polls/{pollId}/raw", produces = [MediaType.APPLICATION_JSON_VALUE])
+    @Transactional(readOnly = true)
+    fun raw(
+        @PathVariable pollId: Long,
+    ): ResponseEntity<String> {
+        val poll = pollRepository.findById(pollId).orElseThrow { NoSuchElementException("poll $pollId 가 없습니다.") }
+        val gzip = poll.rawGzip ?: return ResponseEntity.noContent().build()
+        return ResponseEntity.ok(RawContent.gunzip(gzip))
+    }
+
+    @ExceptionHandler(NoSuchElementException::class)
+    fun notFound(e: NoSuchElementException) =
+        ResponseEntity.status(HttpStatus.NOT_FOUND).body(
+            mapOf(
+                "message" to e.message,
+            ),
+        )
+
+    @ExceptionHandler(IllegalArgumentException::class)
+    fun badRequest(e: IllegalArgumentException) =
+        ResponseEntity.status(HttpStatus.BAD_REQUEST).body(
+            mapOf(
+                "message" to e.message,
+            ),
+        )
+
+    @ExceptionHandler(IllegalStateException::class)
+    fun conflict(e: IllegalStateException) =
+        ResponseEntity.status(HttpStatus.CONFLICT).body(
+            mapOf(
+                "message" to e.message,
+            ),
+        )
+}

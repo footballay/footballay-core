@@ -51,6 +51,26 @@ class ApiSportsPrecheckClient(
         }
     }
 
+    /** 후보 목록용 리그·시즌 전체 일정입니다. 응답 형태가 `/fixtures?id=`와 같아 같은 DTO로 읽습니다. */
+    fun fetchFixturesOfLeague(
+        leagueId: Long,
+        season: Int,
+    ): AsLeagueFixturesCall {
+        val (status, body) =
+            restClient
+                .get()
+                .uri { it.path("/fixtures").queryParam("league", leagueId).queryParam("season", season).build() }
+                .exchange { _, response ->
+                    response.statusCode.value() to response.body.readAllBytes().toString(Charsets.UTF_8)
+                }!!
+        if (status !in 200..299) {
+            return AsLeagueFixturesCall(null, "HTTP_$status")
+        }
+        val parsed = objectMapper.readValue(body, AsFixtureResponse::class.java)
+        val errorCode = if (parsed.errors != null && !parsed.errors.isEmpty) "API_ERRORS" else null
+        return AsLeagueFixturesCall(parsed, errorCode)
+    }
+
     private fun elapsedMs(startNanos: Long) = (System.nanoTime() - startNanos) / 1_000_000
 }
 
@@ -62,5 +82,10 @@ data class AsCall(
     val rawJson: String?,
     val response: AsFixtureResponse?,
     val dailyRemaining: Int?,
+    val errorCode: String?,
+)
+
+data class AsLeagueFixturesCall(
+    val response: AsFixtureResponse?,
     val errorCode: String?,
 )

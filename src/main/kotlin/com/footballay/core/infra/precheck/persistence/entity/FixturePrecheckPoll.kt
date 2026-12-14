@@ -54,4 +54,10 @@ open class FixturePrecheckPoll(
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "summary")
     var summary: String? = null,
+    /**
+     * 응답 원문 gzip. raw 저장소(S3)가 꺼진 환경에서도 경기 데이터를 잃지 않으려고 DB에 둡니다.
+     * 목록 조회는 projection으로 이 컬럼을 읽지 않습니다.
+     */
+    @Column(name = "raw_gzip")
+    var rawGzip: ByteArray? = null,
 )

@@ -40,6 +40,9 @@ object PrecheckEvaluator {
     private val CUMULATIVE =
         CanonicalMetric.entries - setOf(CanonicalMetric.POSSESSION_PCT, CanonicalMetric.PASS_ACCURACY_PCT)
 
+    /** 2026-12-14 관측에서 두 provider의 같은 감소는 0~60초 차이로 보였습니다. provider 간 반영 지연 여유를 두어 5분으로 잡습니다. */
+    private val SHARED_REGRESSION_WINDOW: Duration = Duration.ofMinutes(5)
+
     fun evaluate(
         scheduledKickoffAt: Instant?,
         entries: List<TimelineEntry>,
@@ -47,7 +50,15 @@ object PrecheckEvaluator {
         val sorted = entries.sortedBy { it.requestedAt }
         val byProvider = PrecheckProvider.entries.associateWith { p -> sorted.filter { it.provider == p } }
         val reference = reference(scheduledKickoffAt, byProvider.getValue(PrecheckProvider.SPORTMONKS))
-        val reports = byProvider.mapValues { (_, list) -> providerReport(reference, list) }
+        val regressions =
+            byProvider.mapValues { (_, list) ->
+                cumulativeRegressions(list.filter { it.observation != null })
+            }
+        val reports =
+            byProvider.mapValues { (provider, list) ->
+                val others = regressions.filterKeys { it != provider }.values.flatten()
+                providerReport(reference, list, separateSharedRegressions(regressions.getValue(provider), others))
+            }
         return PrecheckReport(reference, reports, comparison(byProvider, reports))
     }
 
@@ -69,13 +80,14 @@ object PrecheckEvaluator {
     private fun providerReport(
         ref: ReferenceTimes,
         entries: List<TimelineEntry>,
+        regressions: CumulativeStatRegressions,
     ): ProviderReport {
         val observed = entries.filter { it.observation != null }
         return ProviderReport(
             lineup = lineup(ref, observed),
             live = live(ref, observed),
             post = post(observed),
-            issues = issues(observed),
+            issues = issues(observed, regressions),
             api = api(entries),
         )
     }
@@ -186,7 +198,6 @@ object PrecheckEvaluator {
             halfTimeFirstSeenAt = ht?.requestedAt,
             secondHalfFirstSeenAt = secondHalf?.requestedAt,
             finishedFirstSeenAt = finished?.requestedAt,
-            contentStallMaxSeconds = stallMax(observed) { it.contentHash },
             statsStallMaxSeconds = stallMax(observed) { it.observation!!.teamStats?.toString() },
             minuteLagMaxMinutes = minuteLagMax(ref, observed),
             statFirstSeenAt = statFirstSeen,
@@ -196,7 +207,10 @@ object PrecheckEvaluator {
         )
     }
 
-    /** 진행 중(전·후반·연장) poll 사이에서 [key]가 바뀌지 않은 최장 구간. HT는 원래 멈춰 있으므로 구간을 끊습니다. */
+    /**
+     * 진행 중(전·후반·연장) poll 사이에서 [key]가 바뀌지 않은 최장 구간. HT는 원래 멈춰 있으므로 구간을 끊습니다.
+     * 스코어·이벤트는 20분 넘게 안 바뀌는 게 정상이라 경기 중 계속 바뀌는 팀 통계에만 씁니다.
+     */
     private fun stallMax(
         observed: List<TimelineEntry>,
         key: (TimelineEntry) -> String?,
@@ -222,7 +236,7 @@ object PrecheckEvaluator {
         return max
     }
 
-    /** 벽시계로 계산한 경기 분 − provider가 보고한 minute. 기준 시각이 없으면 계산하지 않습니다. */
+    /** 실제 경과 시간으로 계산한 경기 분 − provider가 보고한 minute. 기준 시각이 없으면 계산하지 않습니다. */
     private fun minuteLagMax(
         ref: ReferenceTimes,
         observed: List<TimelineEntry>,
@@ -322,7 +336,10 @@ object PrecheckEvaluator {
 
     // ---------- 공통 이슈 ----------
 
-    private fun issues(observed: List<TimelineEntry>): IssueReport {
+    private fun issues(
+        observed: List<TimelineEntry>,
+        regressions: CumulativeStatRegressions,
+    ): IssueReport {
         val final = observed.lastOrNull()?.observation
         return IssueReport(
             statusRegressions = statusRegressions(observed),
@@ -333,7 +350,7 @@ object PrecheckEvaluator {
             idNullAtFinal = final?.let(::idNullBySection).orEmpty(),
             playersMissingFromLineup = final?.let(::playersMissingFromLineup).orEmpty(),
             valueRangeViolations = final?.let(::valueRange).orEmpty(),
-            cumulativeStatRegressions = cumulativeRegressions(observed),
+            cumulativeStatRegressions = regressions,
         )
     }
 
@@ -526,7 +543,17 @@ object PrecheckEvaluator {
         return result
     }
 
-    private fun cumulativeRegressions(observed: List<TimelineEntry>): List<String> =
+    private data class StatRegression(
+        val at: Instant,
+        val metric: CanonicalMetric,
+        val side: Side,
+        val from: Double,
+        val to: Double,
+    ) {
+        override fun toString() = "$at: $metric.$side $from → $to"
+    }
+
+    private fun cumulativeRegressions(observed: List<TimelineEntry>): List<StatRegression> =
         observed.zipWithNext().flatMap { (a, b) ->
             val before = a.observation!!.teamStats ?: return@flatMap emptyList()
             val after = b.observation!!.teamStats ?: return@flatMap emptyList()
@@ -534,10 +561,28 @@ object PrecheckEvaluator {
                 Side.entries.mapNotNull { s ->
                     val x = before[s]?.get(m)?.value
                     val y = after[s]?.get(m)?.value
-                    if (x != null && y != null && y < x) "${b.requestedAt}: $m.$s $x → $y" else null
+                    if (x != null && y != null && y < x) StatRegression(b.requestedAt, m, s, x, y) else null
                 }
             }
         }
+
+    private fun separateSharedRegressions(
+        own: List<StatRegression>,
+        others: List<StatRegression>,
+    ): CumulativeStatRegressions {
+        val (shared, only) = own.partition { mine -> others.any { isSameDrop(mine, it) } }
+        return CumulativeStatRegressions(shared.map { it.toString() }, only.map { it.toString() })
+    }
+
+    /** 절대값은 provider마다 다를 수 있어(예: 선수 합 파생) 줄어든 폭으로 비교합니다. */
+    private fun isSameDrop(
+        a: StatRegression,
+        b: StatRegression,
+    ): Boolean =
+        a.metric == b.metric &&
+            a.side == b.side &&
+            a.from - a.to == b.from - b.to &&
+            Duration.between(a.at, b.at).abs() <= SHARED_REGRESSION_WINDOW
 
     // ---------- C-API ----------
 

@@ -62,7 +62,8 @@ object AsObservationMapper {
             includeSet = null,
             status = normalizeStatus(status?.short),
             rawStatus = status?.short,
-            minute = status?.elapsed,
+            // ApiSports는 추가시간을 extra로 따로 줍니다(45 + 2). 경기 분은 둘을 더한 값입니다.
+            minute = status?.elapsed?.let { it + (status.extra ?: 0) },
             scheduledKickoffAt = fixture.fixture?.timestamp?.let(Instant::ofEpochSecond),
             actualKickoffAt = fixture.fixture?.periods?.first?.let(Instant::ofEpochSecond),
             secondHalfStartAt = fixture.fixture?.periods?.second?.let(Instant::ofEpochSecond),

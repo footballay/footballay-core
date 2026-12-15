@@ -98,6 +98,18 @@ class AsObservationMapperTest {
     }
 
     @Test
+    @DisplayName("경기 분은 elapsed에 추가시간 extra를 더한 값이다")
+    fun addsExtraTimeToMinute() {
+        val root = PrecheckTestJson.objectMapper.readTree(rawJson)
+        val status = root.path("response").get(0).path("fixture").path("status") as ObjectNode
+        status.put("short", "1H").put("elapsed", 45).put("extra", 3)
+
+        val obs = AsObservationMapper.map(parse(root.toString()), 1575255L, observedAt)
+
+        assertThat(obs.minute).isEqualTo(48)
+    }
+
+    @Test
     @DisplayName("status.short 정규화")
     fun normalizesStatus() {
         assertThat(AsObservationMapper.normalizeStatus("NS")).isEqualTo(NormalizedStatus.NOT_STARTED)

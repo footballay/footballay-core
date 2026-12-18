@@ -1,6 +1,7 @@
 package com.footballay.core.infra.precheck.poll
 
 import com.fasterxml.jackson.module.kotlin.readValue
+import com.footballay.core.infra.precheck.candidate.CandidateService
 import com.footballay.core.infra.precheck.config.PrecheckProperties
 import com.footballay.core.infra.precheck.evaluate.PrecheckReportService
 import com.footballay.core.infra.precheck.model.PrecheckPhase
@@ -18,10 +19,15 @@ import com.footballay.core.infra.precheck.source.CallRecord
 import com.footballay.core.infra.precheck.source.PrecheckTestJson
 import com.footballay.core.infra.precheck.source.SourceResult
 import com.footballay.core.infra.precheck.source.apisports.ApiSportsObservationSource
+import com.footballay.core.infra.precheck.source.apisports.ApiSportsPrecheckClient
 import com.footballay.core.infra.precheck.source.apisports.AsFixtureResponse
+import com.footballay.core.infra.precheck.source.apisports.AsLeagueFixturesCall
 import com.footballay.core.infra.precheck.source.apisports.AsObservationMapper
 import com.footballay.core.infra.precheck.source.sportmonks.SmFixtureResponse
 import com.footballay.core.infra.precheck.source.sportmonks.SmObservationMapper
+import com.footballay.core.infra.precheck.source.sportmonks.SmScheduleCall
+import com.footballay.core.infra.precheck.source.sportmonks.SmScheduleResponse
+import com.footballay.core.infra.precheck.source.sportmonks.SportmonksClient
 import com.footballay.core.infra.precheck.source.sportmonks.SportmonksObservationSource
 import io.mockk.every
 import io.mockk.mockk
@@ -38,6 +44,8 @@ import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionTemplate
 import org.testcontainers.containers.PostgreSQLContainer
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
@@ -65,6 +73,8 @@ class PrecheckPollFlowIntegrationTest {
 
     @Autowired lateinit var pollRepository: FixturePrecheckPollRepository
 
+    @Autowired lateinit var transactionManager: PlatformTransactionManager
+
     private val objectMapper = PrecheckTestJson.objectMapper
     private val kickoff = Instant.parse("2026-12-14T20:00:00Z")
     private val properties =
@@ -80,6 +90,10 @@ class PrecheckPollFlowIntegrationTest {
 
     /** 가짜 source의 호출 시각. poller 시계와 맞춥니다. */
     private var now: Instant = kickoff
+
+    /** 가짜 source가 돌려줄 킥오프. 실측 JSON은 다른 경기라서 등록한 경기 킥오프로 덮어씁니다. */
+    private var smObservedKickoff: Instant = kickoff
+    private var asObservedKickoff: Instant = kickoff
 
     private lateinit var sm: FixturePrecheck
     private lateinit var apiSports: FixturePrecheck
@@ -200,6 +214,84 @@ class PrecheckPollFlowIntegrationTest {
     }
 
     @Test
+    @DisplayName("PRE 응답에서 두 provider 킥오프가 모두 늦춰지면 후보 킥오프를 고치고 trigger를 다시 건다")
+    fun reschedulesWhenPreObservesLaterKickoff() {
+        val targetId = registration(Instant.parse("2026-12-14T18:00:00Z")).register(sm.id!!, apiSports.id!!).targetId
+        val moved = kickoff.plusSeconds(3600)
+        smObservedKickoff = moved
+        asObservedKickoff = moved
+        stubSm(smPreRaw, PrecheckPhase.PRE, remaining = 170)
+        stubAs(asFtRaw)
+
+        val at = Instant.parse("2026-12-14T18:35:00Z")
+        poller(at).poll(targetId, PrecheckPhase.PRE)
+        flush()
+
+        assertThat(fixtureRepository.findById(sm.id!!).get().kickoffAt).isEqualTo(moved)
+        assertThat(fixtureRepository.findById(apiSports.id!!).get().kickoffAt).isEqualTo(moved)
+        verify { jobRegistrar.reschedule(targetId, moved, at) }
+    }
+
+    @Test
+    @DisplayName("한 provider만 킥오프를 늦추면 후보만 고치고, 이른 쪽 킥오프가 그대로라 trigger는 다시 걸지 않는다")
+    fun keepsScheduleWhenEarlierKickoffUnchanged() {
+        val targetId = registration(Instant.parse("2026-12-14T18:00:00Z")).register(sm.id!!, apiSports.id!!).targetId
+        smObservedKickoff = kickoff.plusSeconds(3600)
+        stubSm(smPreRaw, PrecheckPhase.PRE, remaining = 170)
+        stubAs(asFtRaw)
+
+        poller(Instant.parse("2026-12-14T18:35:00Z")).poll(targetId, PrecheckPhase.PRE)
+        flush()
+
+        assertThat(fixtureRepository.findById(sm.id!!).get().kickoffAt).isEqualTo(kickoff.plusSeconds(3600))
+        verify(exactly = 0) { jobRegistrar.reschedule(any(), any(), any()) }
+    }
+
+    @Test
+    @DisplayName("후보 갱신에서 등록된 경기의 킥오프가 바뀌면 trigger를 다시 걸고 결과에 target id를 남긴다")
+    fun refreshReschedulesMovedTarget() {
+        val targetId = registration(Instant.parse("2026-12-10T00:00:00Z")).register(sm.id!!, apiSports.id!!).targetId
+        flush()
+        val moved = kickoff.plusSeconds(2 * 3600)
+        val smClient = mockk<SportmonksClient>()
+        val asClient = mockk<ApiSportsPrecheckClient>()
+        every { smClient.fetchSeasonSchedule(any()) } returns
+            SmScheduleCall(
+                objectMapper.readValue(
+                    """{"data":[{"fixtures":[{"id":19722058,"starting_at_timestamp":${moved.epochSecond}}]}]}""",
+                    SmScheduleResponse::class.java,
+                ),
+                null,
+            )
+        every { asClient.fetchFixturesOfLeague(any(), any()) } returns
+            AsLeagueFixturesCall(
+                objectMapper.readValue(
+                    """{"response":[{"fixture":{"id":1557512,"timestamp":${moved.epochSecond}}}]}""",
+                    AsFixtureResponse::class.java,
+                ),
+                null,
+            )
+        val refreshedAt = Instant.parse("2026-12-14T13:30:00Z")
+        val service =
+            CandidateService(
+                properties,
+                leagueRepository,
+                fixtureRepository,
+                targetRepository,
+                registration(refreshedAt),
+                smClient,
+                asClient,
+                TransactionTemplate(transactionManager),
+                fixed(refreshedAt),
+            )
+
+        val result = service.refresh(sm.league.id!!)
+
+        assertThat(result.rescheduledTargetIds).containsExactly(targetId)
+        verify { jobRegistrar.reschedule(targetId, moved, refreshedAt) }
+    }
+
+    @Test
     @DisplayName("킥오프가 15분 넘게 다르면 경고와 함께 등록한다")
     fun warnsOnKickoffGap() {
         apiSports.kickoffAt = kickoff.plusSeconds(20 * 60)
@@ -221,6 +313,8 @@ class PrecheckPollFlowIntegrationTest {
             properties,
             targetRepository,
             pollRepository,
+            fixtureRepository,
+            registration(at),
             smSource,
             asSource,
             jobRegistrar,
@@ -239,7 +333,10 @@ class PrecheckPollFlowIntegrationTest {
         val fixture = objectMapper.readValue(raw, SmFixtureResponse::class.java).data!!
         every { smSource.observe(19722058L, phase) } answers {
             SourceResult(
-                observation = SmObservationMapper.map(fixture, now, SportmonksObservationSource.includeFor(phase)),
+                observation =
+                    SmObservationMapper
+                        .map(fixture, now, SportmonksObservationSource.includeFor(phase))
+                        .copy(scheduledKickoffAt = smObservedKickoff),
                 rawJson = raw,
                 call = CallRecord(now, 900, 200, null, remaining),
             )
@@ -250,7 +347,8 @@ class PrecheckPollFlowIntegrationTest {
         val fixture = objectMapper.readValue(raw, AsFixtureResponse::class.java).response!!.single()
         every { asSource.observe(1557512L, any()) } answers {
             SourceResult(
-                observation = AsObservationMapper.map(fixture, 1557512L, now),
+                observation =
+                    AsObservationMapper.map(fixture, 1557512L, now).copy(scheduledKickoffAt = asObservedKickoff),
                 rawJson = raw,
                 call = CallRecord(now, 600, 200, null, 7000),
             )

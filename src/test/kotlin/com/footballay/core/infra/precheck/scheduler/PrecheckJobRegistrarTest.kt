@@ -52,6 +52,35 @@ class PrecheckJobRegistrarTest {
     }
 
     @Test
+    @DisplayName("킥오프가 늦춰지면 PRE·LIVE trigger를 새 킥오프 기준으로 다시 건다")
+    fun reschedulesToLaterKickoff() {
+        registrar.scheduleInitial(4L, kickoff, Instant.parse("2026-12-14T13:00:00Z"))
+        val newKickoff = Instant.parse("2026-12-15T20:00:00Z")
+
+        registrar.reschedule(4L, newKickoff, Instant.parse("2026-12-14T18:40:00Z"))
+
+        val pre = scheduler.getTrigger(PrecheckJobRegistrar.triggerKey(4L, "pre"))
+        val live = scheduler.getTrigger(PrecheckJobRegistrar.triggerKey(4L, "live"))
+        assertThat(pre.startTime.toInstant()).isEqualTo(Instant.parse("2026-12-15T18:30:00Z"))
+        assertThat(pre.endTime.toInstant()).isEqualTo(newKickoff)
+        assertThat(live.startTime.toInstant()).isEqualTo(newKickoff)
+        assertThat(live.endTime.toInstant()).isEqualTo(Instant.parse("2026-12-16T00:00:00Z"))
+    }
+
+    @Test
+    @DisplayName("앞당겨진 킥오프가 이미 지났으면 PRE trigger를 지우고 지금부터 LIVE를 건다")
+    fun reschedulesToPassedKickoff() {
+        registrar.scheduleInitial(5L, kickoff, Instant.parse("2026-12-14T13:00:00Z"))
+        val now = Instant.parse("2026-12-14T18:40:00Z")
+
+        registrar.reschedule(5L, Instant.parse("2026-12-14T18:30:00Z"), now)
+
+        assertThat(scheduler.getTrigger(PrecheckJobRegistrar.triggerKey(5L, "pre"))).isNull()
+        assertThat(scheduler.getTrigger(PrecheckJobRegistrar.triggerKey(5L, "live")).startTime.toInstant())
+            .isEqualTo(now)
+    }
+
+    @Test
     @DisplayName("POST 전환은 PRE·LIVE trigger를 지우고 체크포인트 9개를 걸며 마지막에만 last 표시를 한다")
     fun switchesToPost() {
         registrar.scheduleInitial(3L, kickoff, Instant.parse("2026-12-14T13:00:00Z"))

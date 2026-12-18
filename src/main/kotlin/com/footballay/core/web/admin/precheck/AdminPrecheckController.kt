@@ -9,6 +9,10 @@ import com.footballay.core.infra.precheck.model.PrecheckTargetStatus
 import com.footballay.core.infra.precheck.persistence.repository.FixturePrecheckPollRepository
 import com.footballay.core.infra.precheck.persistence.repository.FixturePrecheckTargetRepository
 import com.footballay.core.infra.precheck.poll.RawContent
+import com.footballay.core.infra.precheck.quality.PrecheckQualityService
+import com.footballay.core.infra.precheck.quality.PrecheckStatus
+import com.footballay.core.infra.precheck.quality.PrecheckStatusService
+import com.footballay.core.infra.precheck.quality.QualityData
 import com.footballay.core.infra.precheck.raw.PrecheckRawStore
 import com.footballay.core.infra.precheck.register.RegistrationResult
 import com.footballay.core.infra.precheck.register.TargetRegistrationService
@@ -48,7 +52,24 @@ class AdminPrecheckController(
     private val reportService: PrecheckReportService,
     private val rawStore: PrecheckRawStore,
     private val objectMapper: ObjectMapper,
+    private val qualityService: PrecheckQualityService,
+    private val statusService: PrecheckStatusService,
 ) {
+    @Operation(summary = "동작 상태: 설정, 상태별 target 수, 진행 중 target의 마지막 poll과 다음 실행, Sportmonks 최근 rate limit")
+    @GetMapping("/status")
+    fun status(): PrecheckStatus = statusService.status()
+
+    @Operation(
+        summary =
+            "Sportmonks 데이터 품질 차트 데이터. 끝난(DONE) 경기만, 킥오프 기준 [from, to). " +
+                "배열마다 경기 1개 = 1행이며 집계는 하지 않습니다",
+    )
+    @GetMapping("/quality")
+    fun quality(
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) from: Instant?,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) to: Instant?,
+    ): QualityData = qualityService.quality(from, to)
+
     @Operation(summary = "비교 리그 목록")
     @GetMapping("/leagues")
     fun leagues(): List<PrecheckLeagueResponse> = candidateService.leagues().map(PrecheckLeagueResponse::of)
@@ -88,19 +109,19 @@ class AdminPrecheckController(
     ): RegistrationResult =
         registrationService.register(request.sportmonksFixturePrecheckId, request.apisportsFixturePrecheckId)
 
-    @Operation(summary = "관측 대상 목록")
+    @Operation(summary = "관측 대상 목록. 리포트가 있으면 판정 요약(headline)을 붙입니다")
     @GetMapping("/targets")
     @Transactional(readOnly = true)
     fun targets(
         @RequestParam(required = false) status: PrecheckTargetStatus?,
-    ): List<PrecheckTargetResponse> {
+    ): List<PrecheckTargetListItem> {
         val targets =
             if (status == null) {
                 targetRepository.findAllWithFixtures()
             } else {
                 targetRepository.findWithFixturesByStatusIn(listOf(status))
             }
-        return targets.map { PrecheckTargetResponse.of(it) }
+        return targets.map { PrecheckTargetListItem.of(it, qualityService.headline(it)) }
     }
 
     @Operation(summary = "관측 대상 상세 (Quartz trigger 다음 실행 시각 포함)")

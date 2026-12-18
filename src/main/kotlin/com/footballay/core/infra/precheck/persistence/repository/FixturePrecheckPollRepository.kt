@@ -45,6 +45,20 @@ interface FixturePrecheckPollRepository : JpaRepository<FixturePrecheckPoll, Lon
         provider: PrecheckProvider,
     ): PrecheckPollRow?
 
+    /** 모든 target을 통틀어 가장 최근에 받은 rate limit 남은 횟수입니다. */
+    @Query(
+        """
+        select new com.footballay.core.infra.precheck.persistence.repository.PrecheckRateLimitRow(
+            p.target.id, p.requestedAt, p.rateLimitRemaining
+        )
+        from FixturePrecheckPoll p
+        where p.provider = :provider and p.rateLimitRemaining is not null
+        order by p.requestedAt desc, p.id desc
+        limit 1
+        """,
+    )
+    fun findLatestRateLimit(provider: PrecheckProvider): PrecheckRateLimitRow?
+
     @Query(
         "select count(p) from FixturePrecheckPoll p where p.target.id = :targetId and p.provider = :provider and p.durationMs is not null",
     )
@@ -67,4 +81,10 @@ data class PrecheckPollRow(
     val changed: Boolean,
     val summary: String?,
     val rawObjectKey: String?,
+)
+
+data class PrecheckRateLimitRow(
+    val targetId: Long,
+    val requestedAt: Instant,
+    val remaining: Int?,
 )

@@ -105,6 +105,9 @@ class PrecheckJobRegistrar(
     fun triggerSummaries(targetId: Long): List<String> =
         scheduler.getTriggersOfJob(jobKey(targetId)).map { "${it.key.name}@${it.nextFireTime?.toInstant()}" }
 
+    fun nextFireAt(targetId: Long): Instant? =
+        scheduler.getTriggersOfJob(jobKey(targetId)).mapNotNull { it.nextFireTime?.toInstant() }.minOrNull()
+
     private fun ensureJob(targetId: Long) {
         val job =
             JobBuilder

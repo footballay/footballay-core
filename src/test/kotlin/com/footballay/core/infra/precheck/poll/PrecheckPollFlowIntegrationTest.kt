@@ -7,6 +7,7 @@ import com.footballay.core.infra.precheck.evaluate.PrecheckReportService
 import com.footballay.core.infra.precheck.model.PrecheckPhase
 import com.footballay.core.infra.precheck.model.PrecheckProvider
 import com.footballay.core.infra.precheck.model.PrecheckTargetStatus
+import com.footballay.core.infra.precheck.observation.NormalizedStatus
 import com.footballay.core.infra.precheck.persistence.entity.FixturePrecheck
 import com.footballay.core.infra.precheck.persistence.repository.FixturePrecheckPollRepository
 import com.footballay.core.infra.precheck.persistence.repository.FixturePrecheckRepository
@@ -94,6 +95,10 @@ class PrecheckPollFlowIntegrationTest {
     /** 가짜 source가 돌려줄 킥오프. 실측 JSON은 다른 경기라서 등록한 경기 킥오프로 덮어씁니다. */
     private var smObservedKickoff: Instant = kickoff
     private var asObservedKickoff: Instant = kickoff
+
+    /** null이면 실측 JSON의 상태를 그대로 씁니다. */
+    private var smObservedStatus: NormalizedStatus? = null
+    private var asObservedStatus: NormalizedStatus? = null
 
     private lateinit var sm: FixturePrecheck
     private lateinit var apiSports: FixturePrecheck
@@ -248,6 +253,55 @@ class PrecheckPollFlowIntegrationTest {
     }
 
     @Test
+    @DisplayName("PRE에서 두 provider가 모두 연기를 알리면 NOT_PLAYED로 끝내고 job을 지운다")
+    fun finishesAsNotPlayedInPre() {
+        val targetId = registration(Instant.parse("2026-12-14T18:00:00Z")).register(sm.id!!, apiSports.id!!).targetId
+        smObservedStatus = NormalizedStatus.POSTPONED
+        asObservedStatus = NormalizedStatus.POSTPONED
+        stubSm(smPreRaw, PrecheckPhase.PRE, remaining = 170)
+        stubAs(asFtRaw)
+
+        poller(Instant.parse("2026-12-14T18:35:00Z")).poll(targetId, PrecheckPhase.PRE)
+        flush()
+
+        assertThat(targetRepository.findById(targetId).get().status).isEqualTo(PrecheckTargetStatus.NOT_PLAYED)
+        verify { jobRegistrar.delete(targetId) }
+    }
+
+    @Test
+    @DisplayName("PRE에서 한 provider만 연기를 알리면 끝내지 않고 계속 관측한다")
+    fun keepsObservingWhenOnlyOneProviderPostpones() {
+        val targetId = registration(Instant.parse("2026-12-14T18:00:00Z")).register(sm.id!!, apiSports.id!!).targetId
+        smObservedStatus = NormalizedStatus.POSTPONED
+        asObservedStatus = NormalizedStatus.NOT_STARTED
+        stubSm(smPreRaw, PrecheckPhase.PRE, remaining = 170)
+        stubAs(asFtRaw)
+
+        poller(Instant.parse("2026-12-14T18:35:00Z")).poll(targetId, PrecheckPhase.PRE)
+        flush()
+
+        assertThat(targetRepository.findById(targetId).get().status).isEqualTo(PrecheckTargetStatus.PRE)
+        verify(exactly = 0) { jobRegistrar.delete(any()) }
+    }
+
+    @Test
+    @DisplayName("LIVE에서 두 provider가 모두 취소를 알리면 NOT_PLAYED로 끝낸다")
+    fun finishesAsNotPlayedInLive() {
+        val targetId = registration(Instant.parse("2026-12-14T18:00:00Z")).register(sm.id!!, apiSports.id!!).targetId
+        smObservedStatus = NormalizedStatus.CANCELLED
+        asObservedStatus = NormalizedStatus.CANCELLED
+        stubSm(smFtRaw, PrecheckPhase.LIVE, remaining = 150)
+        stubAs(asFtRaw)
+
+        poller(Instant.parse("2026-12-14T20:00:30Z")).poll(targetId, PrecheckPhase.LIVE)
+        flush()
+
+        assertThat(targetRepository.findById(targetId).get().status).isEqualTo(PrecheckTargetStatus.NOT_PLAYED)
+        verify { jobRegistrar.delete(targetId) }
+        verify(exactly = 0) { jobRegistrar.switchToPost(any(), any()) }
+    }
+
+    @Test
     @DisplayName("후보 갱신에서 등록된 경기의 킥오프가 바뀌면 trigger를 다시 걸고 결과에 target id를 남긴다")
     fun refreshReschedulesMovedTarget() {
         val targetId = registration(Instant.parse("2026-12-10T00:00:00Z")).register(sm.id!!, apiSports.id!!).targetId
@@ -336,7 +390,9 @@ class PrecheckPollFlowIntegrationTest {
                 observation =
                     SmObservationMapper
                         .map(fixture, now, SportmonksObservationSource.includeFor(phase))
-                        .copy(scheduledKickoffAt = smObservedKickoff),
+                        .let {
+                            it.copy(scheduledKickoffAt = smObservedKickoff, status = smObservedStatus ?: it.status)
+                        },
                 rawJson = raw,
                 call = CallRecord(now, 900, 200, null, remaining),
             )
@@ -348,7 +404,11 @@ class PrecheckPollFlowIntegrationTest {
         every { asSource.observe(1557512L, any()) } answers {
             SourceResult(
                 observation =
-                    AsObservationMapper.map(fixture, 1557512L, now).copy(scheduledKickoffAt = asObservedKickoff),
+                    AsObservationMapper
+                        .map(fixture, 1557512L, now)
+                        .let {
+                            it.copy(scheduledKickoffAt = asObservedKickoff, status = asObservedStatus ?: it.status)
+                        },
                 rawJson = raw,
                 call = CallRecord(now, 600, 200, null, 7000),
             )

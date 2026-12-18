@@ -95,15 +95,17 @@ class PrecheckPoller(
                 asFinishedAt = state.asFinishedAt ?: apiSports.observation?.takeIf { it.status in ENDED }?.observedAt,
             )
 
+        // 연기·취소는 경기 전(PRE)에도 끝냅니다. 한쪽만 알리면 오보일 수 있어 양쪽이 같이 알릴 때만 끝냅니다.
+        if (phase != PrecheckPhase.POST && bothNotPlayed(sm?.observation, apiSports.observation)) {
+            writeState(target, nextState)
+            finish(target, PrecheckTargetStatus.NOT_PLAYED, now)
+            return
+        }
+
         when (phase) {
             PrecheckPhase.PRE -> followKickoffChange(target, sm?.observation, apiSports.observation, now)
             PrecheckPhase.LIVE -> {
                 if (previousStatus != PrecheckTargetStatus.LIVE) jobRegistrar.unschedulePre(targetId)
-                if (bothNotPlayed(sm?.observation, apiSports.observation)) {
-                    writeState(target, nextState)
-                    finish(target, PrecheckTargetStatus.NOT_PLAYED, now)
-                    return
-                }
                 val kickoffAt = TargetRegistrationService.kickoffOf(target)
                 val reason =
                     when {

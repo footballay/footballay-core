@@ -112,3 +112,6 @@ footballay:
     enabled: false
   startup-match-job-cleanup:
     enabled: false
+  player-form:
+    job:
+      enabled: false

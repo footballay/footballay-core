@@ -192,8 +192,61 @@ class PrecheckEvaluatorTest {
         assertThat(
             issues.substitutionDirection,
         ).isEqualTo(SubstitutionDirection(total = 1, playerIsIn = 0, playerIsOut = 1, unknown = 0))
-        assertThat(issues.cumulativeStatRegressions).singleElement().asString().contains("SHOTS_TOTAL.HOME 8.0 → 7.0")
+        assertThat(issues.cumulativeStatRegressions.onlyThisProvider)
+            .singleElement()
+            .asString()
+            .contains("SHOTS_TOTAL.HOME 8.0 → 7.0")
+        assertThat(issues.cumulativeStatRegressions.sharedWithOtherProvider).isEmpty()
         assertThat(issues.scoreEventMismatch).isEqualTo("score 1-0 vs goal events 0")
+    }
+
+    @Test
+    @DisplayName("공통: 다른 provider도 5분 안에 같은 폭으로 줄인 누적 통계는 공통 정정으로, 한쪽만 줄면 그 provider만의 감소로 나눈다")
+    fun sharedRegressions() {
+        fun live(
+            provider: PrecheckProvider,
+            time: String,
+            passes: Double,
+            corners: Double,
+        ) = entry(
+            provider,
+            time,
+            PrecheckPhase.LIVE,
+            obs(
+                provider,
+                NormalizedStatus.LIVE_1H,
+                teamStats =
+                    mapOf(
+                        Side.AWAY to
+                            mapOf(
+                                CanonicalMetric.PASSES_TOTAL to MetricValue(passes),
+                                CanonicalMetric.CORNERS to MetricValue(corners),
+                            ),
+                    ),
+            ),
+        )
+        val entries =
+            listOf(
+                live(SPORTMONKS, "20:15:00", 683.0, 9.0),
+                live(SPORTMONKS, "20:15:30", 682.0, 9.0),
+                live(SPORTMONKS, "20:30:00", 690.0, 8.0),
+                // 절대값은 달라도 같은 폭(−1)으로 30초 뒤에 줄었으므로 공통 정정입니다.
+                live(API_SPORTS, "20:15:00", 693.0, 9.0),
+                live(API_SPORTS, "20:16:00", 692.0, 9.0),
+                // 같은 폭이지만 SM 감소와 29분 넘게 떨어져 있어 ApiSports만의 감소입니다.
+                live(API_SPORTS, "20:40:00", 700.0, 9.0),
+                live(API_SPORTS, "20:45:00", 699.0, 9.0),
+            )
+
+        val report = PrecheckEvaluator.evaluate(kickoff, entries)
+
+        val sm = report.providers.getValue(SPORTMONKS).issues.cumulativeStatRegressions
+        assertThat(sm.sharedWithOtherProvider).containsExactly("2026-12-14T20:15:30Z: PASSES_TOTAL.AWAY 683.0 → 682.0")
+        assertThat(sm.onlyThisProvider).containsExactly("2026-12-14T20:30:00Z: CORNERS.AWAY 9.0 → 8.0")
+        val apiSports = report.providers.getValue(API_SPORTS).issues.cumulativeStatRegressions
+        assertThat(apiSports.sharedWithOtherProvider)
+            .containsExactly("2026-12-14T20:16:00Z: PASSES_TOTAL.AWAY 693.0 → 692.0")
+        assertThat(apiSports.onlyThisProvider).containsExactly("2026-12-14T20:45:00Z: PASSES_TOTAL.AWAY 700.0 → 699.0")
     }
 
     @Test

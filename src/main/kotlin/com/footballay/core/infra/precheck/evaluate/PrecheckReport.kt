@@ -78,7 +78,6 @@ data class LiveReport(
     val halfTimeFirstSeenAt: Instant?,
     val secondHalfFirstSeenAt: Instant?,
     val finishedFirstSeenAt: Instant?,
-    val contentStallMaxSeconds: Long?,
     val statsStallMaxSeconds: Long?,
     val minuteLagMaxMinutes: Long?,
     val statFirstSeenAt: Map<String, Instant>,
@@ -106,7 +105,16 @@ data class IssueReport(
     val idNullAtFinal: Map<String, Ratio>,
     val playersMissingFromLineup: List<String>,
     val valueRangeViolations: List<String>,
-    val cumulativeStatRegressions: List<String>,
+    val cumulativeStatRegressions: CumulativeStatRegressions,
+)
+
+/**
+ * 경기 중 줄어들면 안 되는 누적 지표가 줄어든 기록입니다.
+ * 다른 provider에서도 같은 지표가 같은 폭으로 비슷한 시각에 줄었다면 공통 원천의 정정으로 보고 [sharedWithOtherProvider]에 둡니다.
+ */
+data class CumulativeStatRegressions(
+    val sharedWithOtherProvider: List<String>,
+    val onlyThisProvider: List<String>,
 )
 
 /**

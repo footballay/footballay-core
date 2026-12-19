@@ -128,7 +128,7 @@ object PrecheckReportFixture {
         200,
         null,
         if (provider == SPORTMONKS) 150 else null,
-        observation.hashCode().toString(),
+        observation.toString(),
         observation,
     )
 

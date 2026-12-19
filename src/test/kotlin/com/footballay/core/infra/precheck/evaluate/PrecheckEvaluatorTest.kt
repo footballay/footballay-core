@@ -309,7 +309,7 @@ class PrecheckEvaluatorTest {
         200,
         null,
         150,
-        hash ?: observation.hashCode().toString(),
+        hash ?: observation.toString(),
         observation,
     )
 

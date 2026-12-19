@@ -125,46 +125,47 @@ class AdminPrecheckController(
     }
 
     @Operation(summary = "관측 대상 상세 (Quartz trigger 다음 실행 시각 포함)")
-    @GetMapping("/targets/{id}")
+    @GetMapping("/targets/{targetId}")
     @Transactional(readOnly = true)
     fun target(
-        @PathVariable id: Long,
+        @PathVariable targetId: Long,
     ): PrecheckTargetResponse {
-        val target = targetRepository.findWithFixturesById(id) ?: throw NoSuchElementException("target $id 가 없습니다.")
-        return PrecheckTargetResponse.of(target, jobRegistrar.triggerSummaries(id))
+        val target =
+            targetRepository.findWithFixturesById(targetId) ?: throw NoSuchElementException("target $targetId 가 없습니다.")
+        return PrecheckTargetResponse.of(target, jobRegistrar.triggerSummaries(targetId))
     }
 
     @Operation(summary = "관측 대상 취소 (poll 기록은 보존)")
-    @PostMapping("/targets/{id}/cancel")
+    @PostMapping("/targets/{targetId}/cancel")
     fun cancel(
-        @PathVariable id: Long,
+        @PathVariable targetId: Long,
     ): Map<String, Any> {
-        val target = registrationService.cancel(id)
+        val target = registrationService.cancel(targetId)
         return mapOf("id" to target.id!!, "status" to target.status)
     }
 
     @Operation(summary = "poll 기록 (원문 제외)")
-    @GetMapping("/targets/{id}/polls")
+    @GetMapping("/targets/{targetId}/polls")
     fun polls(
-        @PathVariable id: Long,
+        @PathVariable targetId: Long,
         @RequestParam(required = false) provider: PrecheckProvider?,
-    ): List<PrecheckPollResponse> = pollRepository.findRows(id, provider).map(PrecheckPollResponse::of)
+    ): List<PrecheckPollResponse> = pollRepository.findRows(targetId, provider).map(PrecheckPollResponse::of)
 
     @Operation(summary = "저장된 판정 리포트. 경기 종료 관측과 POST 체크포인트마다 갱신됩니다. 아직 없으면 204")
-    @GetMapping("/targets/{id}/report")
+    @GetMapping("/targets/{targetId}/report")
     fun report(
-        @PathVariable id: Long,
+        @PathVariable targetId: Long,
     ): ResponseEntity<PrecheckReportResponse> {
-        val saved = reportService.saved(id) ?: return ResponseEntity.noContent().build()
+        val saved = reportService.saved(targetId) ?: return ResponseEntity.noContent().build()
         return ResponseEntity.ok(PrecheckReportResponse(saved.computedAt, objectMapper.readTree(saved.json)))
     }
 
     @Operation(summary = "판정 리포트를 지금 다시 계산해 저장 (S3 원문 전체를 읽음, 외부 API 호출 없음)")
-    @PostMapping("/targets/{id}/report/recompute")
+    @PostMapping("/targets/{targetId}/report/recompute")
     fun recompute(
-        @PathVariable id: Long,
+        @PathVariable targetId: Long,
     ): PrecheckReportResponse {
-        val saved = reportService.computeAndSave(id)
+        val saved = reportService.computeAndSave(targetId)
         return PrecheckReportResponse(saved.computedAt, objectMapper.readTree(saved.json))
     }
 

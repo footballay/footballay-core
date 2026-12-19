@@ -8,6 +8,7 @@ import com.footballay.core.infra.precheck.persistence.entity.FixturePrecheck
 import com.footballay.core.infra.precheck.persistence.entity.FixturePrecheckTarget
 import com.footballay.core.infra.precheck.persistence.entity.LeaguePrecheck
 import com.footballay.core.infra.precheck.persistence.repository.PrecheckPollRow
+import com.footballay.core.infra.precheck.quality.ReportHeadline
 import java.time.Instant
 
 data class PrecheckLeagueResponse(
@@ -93,6 +94,38 @@ data class PrecheckTargetResponse(
             t.createdAt,
             t.updatedAt,
             triggers,
+        )
+    }
+}
+
+/** 목록용입니다. 진행 상태(state)와 trigger는 상세 조회에만 둡니다. */
+data class PrecheckTargetListItem(
+    val id: Long,
+    val status: PrecheckTargetStatus,
+    val sportmonks: PrecheckCandidateResponse,
+    val apisports: PrecheckCandidateResponse,
+    val smCallCount: Int,
+    val asCallCount: Int,
+    val createdAt: Instant,
+    val updatedAt: Instant,
+    val reportComputedAt: Instant?,
+    val headline: ReportHeadline?,
+) {
+    companion object {
+        fun of(
+            t: FixturePrecheckTarget,
+            headline: ReportHeadline?,
+        ) = PrecheckTargetListItem(
+            t.id!!,
+            t.status,
+            PrecheckCandidateResponse.of(t.sportmonksFixture),
+            PrecheckCandidateResponse.of(t.apisportsFixture),
+            t.smCallCount,
+            t.asCallCount,
+            t.createdAt,
+            t.updatedAt,
+            t.reportComputedAt,
+            headline,
         )
     }
 }

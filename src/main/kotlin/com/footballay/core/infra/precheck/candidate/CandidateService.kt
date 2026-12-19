@@ -5,7 +5,9 @@ import com.footballay.core.infra.precheck.model.PrecheckProvider
 import com.footballay.core.infra.precheck.persistence.entity.FixturePrecheck
 import com.footballay.core.infra.precheck.persistence.entity.LeaguePrecheck
 import com.footballay.core.infra.precheck.persistence.repository.FixturePrecheckRepository
+import com.footballay.core.infra.precheck.persistence.repository.FixturePrecheckTargetRepository
 import com.footballay.core.infra.precheck.persistence.repository.LeaguePrecheckRepository
+import com.footballay.core.infra.precheck.register.TargetRegistrationService
 import com.footballay.core.infra.precheck.source.apisports.ApiSportsPrecheckClient
 import com.footballay.core.infra.precheck.source.sportmonks.SportmonksClient
 import com.footballay.core.logger
@@ -17,12 +19,15 @@ import java.time.Instant
 
 /**
  * 후보 경기 목록. 조회는 DB만 읽고, 외부 호출은 [refresh]를 명시적으로 부를 때만 합니다.
+ * 갱신으로 등록된 경기의 킥오프가 바뀌면 그 target의 trigger도 다시 겁니다.
  */
 @Service
 class CandidateService(
     private val properties: PrecheckProperties,
     private val leagueRepository: LeaguePrecheckRepository,
     private val fixtureRepository: FixturePrecheckRepository,
+    private val targetRepository: FixturePrecheckTargetRepository,
+    private val registrationService: TargetRegistrationService,
     private val sportmonksClient: SportmonksClient,
     private val apiSportsClient: ApiSportsPrecheckClient,
     private val transactionTemplate: TransactionTemplate,
@@ -73,18 +78,26 @@ class CandidateService(
                     emptyList()
                 }
 
-        transactionTemplate.executeWithoutResult {
-            upsert(league, PrecheckProvider.SPORTMONKS, smCandidates, now)
-            upsert(league, PrecheckProvider.API_SPORTS, asCandidates, now)
-        }
+        val rescheduled =
+            transactionTemplate.execute {
+                // 같은 트랜잭션에서 읽은 후보 엔티티를 upsert가 고치므로, 갱신 전 킥오프를 먼저 적어 둡니다.
+                val targets = targetRepository.findWithFixturesByStatusIn(TargetRegistrationService.BEFORE_KICKOFF)
+                val kickoffBefore = targets.associate { it.id!! to TargetRegistrationService.kickoffOf(it) }
+                upsert(league, PrecheckProvider.SPORTMONKS, smCandidates, now)
+                upsert(league, PrecheckProvider.API_SPORTS, asCandidates, now)
+                targets
+                    .filter { registrationService.rescheduleIfKickoffMoved(it, kickoffBefore[it.id], now) }
+                    .map { it.id!! }
+            }.orEmpty()
         log.info(
-            "Precheck candidates refreshed. league={}, sm={}, as={}, errors={}",
+            "Precheck candidates refreshed. league={}, sm={}, as={}, errors={}, rescheduled={}",
             league.name,
             smCandidates.size,
             asCandidates.size,
             errors,
+            rescheduled,
         )
-        return RefreshResult(true, smCandidates.size, asCandidates.size, errors)
+        return RefreshResult(true, smCandidates.size, asCandidates.size, errors, rescheduled)
     }
 
     private fun fetchSportmonks(league: LeaguePrecheck): List<Candidate> {
@@ -174,4 +187,6 @@ data class RefreshResult(
     val sportmonksCount: Int,
     val apisportsCount: Int,
     val errors: List<String>,
+    /** 이번 갱신에서 킥오프가 바뀌어 trigger를 다시 건 target id입니다. */
+    val rescheduledTargetIds: List<Long> = emptyList(),
 )

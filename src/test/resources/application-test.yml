@@ -115,3 +115,6 @@ footballay:
   player-form:
     job:
       enabled: false
+  match-collect:
+    recollect:
+      enabled: false

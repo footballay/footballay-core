@@ -9,6 +9,7 @@ import com.footballay.core.infra.persistence.core.read.AvailableFixtureJobInput
 import com.footballay.core.infra.persistence.core.read.FixtureCoreAndApiSports
 import com.footballay.core.infra.persistence.core.read.FixtureScheduleReadRow
 import com.footballay.core.infra.persistence.core.read.FixtureWithMatchCollectState
+import com.footballay.core.infra.persistence.core.read.MatchRecollectTarget
 import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
@@ -423,4 +424,26 @@ interface FixtureCoreRepository : JpaRepository<FixtureCore, Long> {
         @Param("leagueUid") leagueUid: String,
         @Param("before") before: Instant,
     ): Instant?
+
+    /**
+     * 경기 재수집 대상. 킥오프가 `[kickoffFromInclusive, kickoffToExclusive)` 안에 있고,
+     * 경기 수집을 켠 리그(사용 중, `matchCollect <> NONE`)의 경기이거나 available 경기면 대상입니다.
+     */
+    @Query(
+        """
+        SELECT new com.footballay.core.infra.persistence.core.read.MatchRecollectTarget(f.uid, f.available)
+        FROM FixtureCore f
+        JOIN f.leagueSeason ls
+        JOIN ls.league l
+        WHERE f.kickoff >= :kickoffFromInclusive
+          AND f.kickoff < :kickoffToExclusive
+          AND ((l.available = true AND l.matchCollect <> :noneCollect) OR f.available = true)
+        ORDER BY f.kickoff ASC, f.id ASC
+    """,
+    )
+    fun findMatchRecollectTargets(
+        @Param("kickoffFromInclusive") kickoffFromInclusive: Instant,
+        @Param("kickoffToExclusive") kickoffToExclusive: Instant,
+        @Param("noneCollect") noneCollect: MatchCollect,
+    ): List<MatchRecollectTarget>
 }

@@ -17,6 +17,7 @@ import org.springframework.boot.context.event.ApplicationReadyEvent
 import org.springframework.context.event.EventListener
 import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Component
+import java.util.TimeZone
 
 /** 경기 수집을 켠 리그 전부의 폼을 다시 계산합니다. 어드민 "다시 계산"과 같은 [PlayerFormRefresher.refresh] 를 부릅니다. */
 @DisallowConcurrentExecution
@@ -65,13 +66,20 @@ class PlayerFormRefreshScheduler(
                     .withIdentity(TRIGGER_KEY)
                     .forJob(JOB_KEY)
                     .withSchedule(
-                        CronScheduleBuilder.cronSchedule(properties.job.cron).withMisfireHandlingInstructionDoNothing(),
+                        CronScheduleBuilder
+                            .cronSchedule(properties.job.cron)
+                            .inTimeZone(TimeZone.getTimeZone(properties.job.timeZone))
+                            .withMisfireHandlingInstructionDoNothing(),
                     ).build()
             if (scheduler.checkExists(JOB_KEY)) {
                 scheduler.deleteJob(JOB_KEY)
             }
             scheduler.scheduleJob(job, trigger)
-            log.info("Player form refresh job registered - cron={}", properties.job.cron)
+            log.info(
+                "Player form refresh job registered - cron={}, timeZone={}",
+                properties.job.cron,
+                properties.job.timeZone,
+            )
         } catch (e: Exception) {
             log.error("Failed to register player form refresh job", e)
         }

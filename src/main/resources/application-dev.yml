@@ -138,6 +138,8 @@ footballay:
   match-collect:
     finished-scanner:
       enabled: false
+    recollect:
+      enabled: false
   data-quality:
     storage:
       bucket: MOCK-DATA-QUALITY-BUCKET-NAME

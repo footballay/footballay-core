@@ -15,7 +15,8 @@ import org.springframework.context.annotation.Configuration
  *     min-minutes: 20
  *     disabled-metrics: [dribbles]
  *     job:
- *       cron: "0 0 5 * * ?"
+ *       cron: "0 30 7,19 * * ?"
+ *       time-zone: Asia/Seoul
  * ```
  */
 @ConfigurationProperties(prefix = PlayerFormProperties.PREFIX)
@@ -32,8 +33,9 @@ class PlayerFormProperties {
     class Job {
         var enabled: Boolean = true
 
-        /** 서버 시간대 기준. 경기 재수집이 끝난 뒤에 돌도록 잡습니다. */
-        var cron: String = "0 0 5 * * ?"
+        /** 경기 재수집(KST 07시, 19시) 30분 뒤. `footballay.match-collect.recollect.cron` 과 같이 바꿉니다. */
+        var cron: String = "0 30 7,19 * * ?"
+        var timeZone: String = "Asia/Seoul"
     }
 
     fun toSettings() =

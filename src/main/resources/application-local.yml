@@ -135,6 +135,8 @@ footballay:
   match-collect:
     finished-scanner:
       enabled: false
+    recollect:
+      enabled: false
   data-quality:
     raw-collection:
       enabled: true

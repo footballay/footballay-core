@@ -1,6 +1,8 @@
 package com.footballay.core.infra.precheck.persistence
 
 import com.fasterxml.jackson.databind.ObjectMapper
+import com.fasterxml.jackson.databind.node.ObjectNode
+import com.footballay.core.config.JacksonConfig
 import com.footballay.core.infra.precheck.model.PrecheckFindingKind
 import com.footballay.core.infra.precheck.model.PrecheckPhase
 import com.footballay.core.infra.precheck.model.PrecheckProvider
@@ -15,6 +17,9 @@ import com.footballay.core.infra.precheck.persistence.repository.FixturePrecheck
 import com.footballay.core.infra.precheck.persistence.repository.FixturePrecheckRepository
 import com.footballay.core.infra.precheck.persistence.repository.FixturePrecheckTargetRepository
 import com.footballay.core.infra.precheck.persistence.repository.LeaguePrecheckRepository
+import com.footballay.core.infra.precheck.persistence.repository.PrecheckStatusCount
+import com.footballay.core.infra.precheck.quality.PrecheckQualityService
+import com.footballay.core.infra.precheck.quality.PrecheckReportFixture
 import jakarta.persistence.EntityManager
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
@@ -146,17 +151,129 @@ class PrecheckPersistenceIntegrationTest {
             .isInstanceOf(DataIntegrityViolationException::class.java)
     }
 
+    @Test
+    @DisplayName("상태별 target 수와, 모든 target을 통틀어 가장 최근에 받은 Sportmonks rate limit을 읽는다")
+    fun countsAndLatestRateLimit() {
+        val league = premierLeague()
+        val live = target(league, 1L, PrecheckTargetStatus.LIVE)
+        val done = target(league, 2L, PrecheckTargetStatus.DONE)
+        target(league, 3L, PrecheckTargetStatus.DONE)
+        poll(live, PrecheckProvider.SPORTMONKS, now, rateLimit = 120)
+        poll(done, PrecheckProvider.SPORTMONKS, now.minusSeconds(60), rateLimit = 90)
+        // 더 최근이지만 rate limit이 없는 호출(오류 등)과 ApiSports 호출은 건너뜁니다.
+        poll(done, PrecheckProvider.SPORTMONKS, now.plusSeconds(30), rateLimit = null)
+        poll(done, PrecheckProvider.API_SPORTS, now.plusSeconds(60), rateLimit = 7000)
+        em.flush()
+        em.clear()
+
+        assertThat(targetRepository.countByStatus()).containsExactlyInAnyOrder(
+            PrecheckStatusCount(PrecheckTargetStatus.LIVE, 1),
+            PrecheckStatusCount(PrecheckTargetStatus.DONE, 2),
+        )
+        val latest = pollRepository.findLatestRateLimit(PrecheckProvider.SPORTMONKS)!!
+        assertThat(latest.targetId).isEqualTo(live.id)
+        assertThat(latest.requestedAt).isEqualTo(now)
+        assertThat(latest.remaining).isEqualTo(120)
+    }
+
+    @Test
+    @DisplayName("quality는 킥오프 범위 안의 DONE 경기 중 읽을 수 있는 리포트만 넣고, 나머지는 이유별로 센다")
+    fun qualityFiltersAndCountsExcluded() {
+        val league = premierLeague()
+        val mapper = JacksonConfig().objectMapper()
+        val reportJson = mapper.writeValueAsString(PrecheckReportFixture.report())
+        // 형식이 바뀌기 전 리포트(누적 통계 감소가 목록이던 때)를 흉내 냅니다.
+        val oldShape =
+            (mapper.readTree(reportJson) as ObjectNode).also { root ->
+                root["providers"].forEach { (it["issues"] as ObjectNode).putArray("cumulativeStatRegressions") }
+            }
+        val inRange = Instant.parse("2026-12-14T20:00:00Z")
+        val readable = target(league, 1L, PrecheckTargetStatus.DONE, kickoff = inRange)
+        val earlier = target(league, 2L, PrecheckTargetStatus.DONE, kickoff = inRange.minusSeconds(3600))
+        target(league, 3L, PrecheckTargetStatus.DONE, kickoff = inRange)
+        val unreadable = target(league, 4L, PrecheckTargetStatus.DONE, kickoff = inRange)
+        target(league, 5L, PrecheckTargetStatus.NOT_PLAYED, kickoff = inRange)
+        val outOfRange = target(league, 6L, PrecheckTargetStatus.DONE, kickoff = Instant.parse("2026-12-20T15:00:00Z"))
+        target(league, 7L, PrecheckTargetStatus.LIVE, kickoff = inRange)
+        em.flush()
+        listOf(readable, earlier, outOfRange).forEach { targetRepository.updateReport(it.id!!, reportJson, now) }
+        targetRepository.updateReport(unreadable.id!!, mapper.writeValueAsString(oldShape), now)
+        em.clear()
+
+        val data =
+            PrecheckQualityService(targetRepository, mapper)
+                .quality(Instant.parse("2026-12-14T00:00:00Z"), Instant.parse("2026-12-15T00:00:00Z"))
+
+        assertThat(data.matchCount).isEqualTo(2)
+        // 킥오프 순서입니다.
+        assertThat(data.lineupLeadMinutes.map { it.match.targetId }).containsExactly(earlier.id, readable.id)
+        assertThat(data.lineupLeadMinutes.first().match.label).isEqualTo("Crystal Palace–Manchester United")
+        assertThat(data.lineupLeadMinutes.first().value.sm).isEqualTo(65)
+        assertThat(data.excluded).containsExactlyInAnyOrderEntriesOf(
+            mapOf(
+                "NOT_PLAYED" to 1,
+                "CANCELLED" to 0,
+                "BUDGET_EXHAUSTED" to 0,
+                "NO_REPORT" to 1,
+                "REPORT_UNREADABLE" to 1,
+            ),
+        )
+    }
+
+    private fun target(
+        league: LeaguePrecheck,
+        seq: Long,
+        status: PrecheckTargetStatus,
+        kickoff: Instant = Instant.parse("2026-12-13T19:00:00Z"),
+    ): FixturePrecheckTarget {
+        val asFixture =
+            fixtureRepository.save(
+                candidate(league, PrecheckProvider.API_SPORTS, 1_000_000L + seq, kickoff),
+            )
+        val smFixture =
+            fixtureRepository.save(
+                candidate(league, PrecheckProvider.SPORTMONKS, 2_000_000L + seq, kickoff),
+            )
+        return targetRepository.save(
+            FixturePrecheckTarget(
+                apisportsFixture = asFixture,
+                sportmonksFixture = smFixture,
+                status = status,
+                createdAt = now,
+                updatedAt = now,
+            ),
+        )
+    }
+
+    private fun poll(
+        target: FixturePrecheckTarget,
+        provider: PrecheckProvider,
+        at: Instant,
+        rateLimit: Int?,
+    ) = pollRepository.save(
+        FixturePrecheckPoll(
+            target = target,
+            provider = provider,
+            phase = PrecheckPhase.LIVE,
+            requestedAt = at,
+            durationMs = 300,
+            httpStatus = 200,
+            rateLimitRemaining = rateLimit,
+        ),
+    )
+
     private fun premierLeague(): LeaguePrecheck = leagueRepository.findAll().single { it.sportmonksLeagueId == 8L }
 
     private fun candidate(
         league: LeaguePrecheck,
         provider: PrecheckProvider,
         providerFixtureId: Long,
+        kickoffAt: Instant = Instant.parse("2026-12-13T19:00:00Z"),
     ) = FixturePrecheck(
         league = league,
         provider = provider,
         providerFixtureId = providerFixtureId,
-        kickoffAt = Instant.parse("2026-12-13T19:00:00Z"),
+        kickoffAt = kickoffAt,
         homeTeamName = "Crystal Palace",
         awayTeamName = "Manchester United",
         fetchedAt = now,

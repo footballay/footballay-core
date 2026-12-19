@@ -9,6 +9,10 @@ import com.footballay.core.infra.precheck.model.PrecheckTargetStatus
 import com.footballay.core.infra.precheck.persistence.repository.FixturePrecheckPollRepository
 import com.footballay.core.infra.precheck.persistence.repository.FixturePrecheckTargetRepository
 import com.footballay.core.infra.precheck.poll.RawContent
+import com.footballay.core.infra.precheck.quality.PrecheckQualityService
+import com.footballay.core.infra.precheck.quality.PrecheckStatus
+import com.footballay.core.infra.precheck.quality.PrecheckStatusService
+import com.footballay.core.infra.precheck.quality.QualityData
 import com.footballay.core.infra.precheck.raw.PrecheckRawStore
 import com.footballay.core.infra.precheck.register.RegistrationResult
 import com.footballay.core.infra.precheck.register.TargetRegistrationService
@@ -48,7 +52,24 @@ class AdminPrecheckController(
     private val reportService: PrecheckReportService,
     private val rawStore: PrecheckRawStore,
     private val objectMapper: ObjectMapper,
+    private val qualityService: PrecheckQualityService,
+    private val statusService: PrecheckStatusService,
 ) {
+    @Operation(summary = "동작 상태: 설정, 상태별 target 수, 진행 중 target의 마지막 poll과 다음 실행, Sportmonks 최근 rate limit")
+    @GetMapping("/status")
+    fun status(): PrecheckStatus = statusService.status()
+
+    @Operation(
+        summary =
+            "Sportmonks 데이터 품질 차트 데이터. 끝난(DONE) 경기만, 킥오프 기준 [from, to). " +
+                "배열마다 경기 1개 = 1행이며 집계는 하지 않습니다",
+    )
+    @GetMapping("/quality")
+    fun quality(
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) from: Instant?,
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) to: Instant?,
+    ): QualityData = qualityService.quality(from, to)
+
     @Operation(summary = "비교 리그 목록")
     @GetMapping("/leagues")
     fun leagues(): List<PrecheckLeagueResponse> = candidateService.leagues().map(PrecheckLeagueResponse::of)
@@ -88,62 +109,63 @@ class AdminPrecheckController(
     ): RegistrationResult =
         registrationService.register(request.sportmonksFixturePrecheckId, request.apisportsFixturePrecheckId)
 
-    @Operation(summary = "관측 대상 목록")
+    @Operation(summary = "관측 대상 목록. 리포트가 있으면 판정 요약(headline)을 붙입니다")
     @GetMapping("/targets")
     @Transactional(readOnly = true)
     fun targets(
         @RequestParam(required = false) status: PrecheckTargetStatus?,
-    ): List<PrecheckTargetResponse> {
+    ): List<PrecheckTargetListItem> {
         val targets =
             if (status == null) {
                 targetRepository.findAllWithFixtures()
             } else {
                 targetRepository.findWithFixturesByStatusIn(listOf(status))
             }
-        return targets.map { PrecheckTargetResponse.of(it) }
+        return targets.map { PrecheckTargetListItem.of(it, qualityService.headline(it)) }
     }
 
     @Operation(summary = "관측 대상 상세 (Quartz trigger 다음 실행 시각 포함)")
-    @GetMapping("/targets/{id}")
+    @GetMapping("/targets/{targetId}")
     @Transactional(readOnly = true)
     fun target(
-        @PathVariable id: Long,
+        @PathVariable targetId: Long,
     ): PrecheckTargetResponse {
-        val target = targetRepository.findWithFixturesById(id) ?: throw NoSuchElementException("target $id 가 없습니다.")
-        return PrecheckTargetResponse.of(target, jobRegistrar.triggerSummaries(id))
+        val target =
+            targetRepository.findWithFixturesById(targetId) ?: throw NoSuchElementException("target $targetId 가 없습니다.")
+        return PrecheckTargetResponse.of(target, jobRegistrar.triggerSummaries(targetId))
     }
 
     @Operation(summary = "관측 대상 취소 (poll 기록은 보존)")
-    @PostMapping("/targets/{id}/cancel")
+    @PostMapping("/targets/{targetId}/cancel")
     fun cancel(
-        @PathVariable id: Long,
+        @PathVariable targetId: Long,
     ): Map<String, Any> {
-        val target = registrationService.cancel(id)
+        val target = registrationService.cancel(targetId)
         return mapOf("id" to target.id!!, "status" to target.status)
     }
 
     @Operation(summary = "poll 기록 (원문 제외)")
-    @GetMapping("/targets/{id}/polls")
+    @GetMapping("/targets/{targetId}/polls")
     fun polls(
-        @PathVariable id: Long,
+        @PathVariable targetId: Long,
         @RequestParam(required = false) provider: PrecheckProvider?,
-    ): List<PrecheckPollResponse> = pollRepository.findRows(id, provider).map(PrecheckPollResponse::of)
+    ): List<PrecheckPollResponse> = pollRepository.findRows(targetId, provider).map(PrecheckPollResponse::of)
 
     @Operation(summary = "저장된 판정 리포트. 경기 종료 관측과 POST 체크포인트마다 갱신됩니다. 아직 없으면 204")
-    @GetMapping("/targets/{id}/report")
+    @GetMapping("/targets/{targetId}/report")
     fun report(
-        @PathVariable id: Long,
+        @PathVariable targetId: Long,
     ): ResponseEntity<PrecheckReportResponse> {
-        val saved = reportService.saved(id) ?: return ResponseEntity.noContent().build()
+        val saved = reportService.saved(targetId) ?: return ResponseEntity.noContent().build()
         return ResponseEntity.ok(PrecheckReportResponse(saved.computedAt, objectMapper.readTree(saved.json)))
     }
 
     @Operation(summary = "판정 리포트를 지금 다시 계산해 저장 (S3 원문 전체를 읽음, 외부 API 호출 없음)")
-    @PostMapping("/targets/{id}/report/recompute")
+    @PostMapping("/targets/{targetId}/report/recompute")
     fun recompute(
-        @PathVariable id: Long,
+        @PathVariable targetId: Long,
     ): PrecheckReportResponse {
-        val saved = reportService.computeAndSave(id)
+        val saved = reportService.computeAndSave(targetId)
         return PrecheckReportResponse(saved.computedAt, objectMapper.readTree(saved.json))
     }
 

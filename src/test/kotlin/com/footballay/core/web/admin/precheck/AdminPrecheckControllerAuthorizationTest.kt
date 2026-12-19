@@ -21,7 +21,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.http.HttpMethod
-import org.springframework.http.HttpStatusCode
+import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.security.test.context.support.WithMockUser
 import org.springframework.test.context.ActiveProfiles
@@ -32,7 +32,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
 /**
  * `/api` 아래 경로는 URL 규칙에서 permitAll이라, precheck admin API의 인가는 controller의 `@PreAuthorize`에만 기댑니다.
- * 막혔는지는 응답 코드가 아니라 "뒤쪽 bean이 한 번도 불리지 않았는가"로 봅니다. 지금은 전역 예외 처리가 거부를 400으로 바꾸기 때문입니다.
+ * 응답 코드(로그인 안 함 401, 권한 없음 403)와 함께 "뒤쪽 bean이 한 번도 불리지 않았는가"를 봅니다. 응답 코드만으로는 거부가 일어난 지점을 알 수 없기 때문입니다.
  * 요청은 모두 형식이 맞게 보냅니다. 파라미터나 본문이 틀리면 인가 전에 400이 나서, `@PreAuthorize`가 빠져도 이 테스트가 통과해 버리기 때문입니다.
  */
 @SpringBootTest
@@ -66,7 +66,7 @@ class AdminPrecheckControllerAuthorizationTest(
         method: HttpMethod,
         path: String,
     ) {
-        assertDenied(method, path)
+        assertDenied(method, path, HttpStatus.UNAUTHORIZED)
     }
 
     @ParameterizedTest(name = "{0} {1}")
@@ -77,7 +77,7 @@ class AdminPrecheckControllerAuthorizationTest(
         method: HttpMethod,
         path: String,
     ) {
-        assertDenied(method, path)
+        assertDenied(method, path, HttpStatus.FORBIDDEN)
     }
 
     @Test
@@ -94,6 +94,7 @@ class AdminPrecheckControllerAuthorizationTest(
     private fun assertDenied(
         method: HttpMethod,
         path: String,
+        expected: HttpStatus,
     ) {
         val response =
             mockMvc
@@ -104,7 +105,7 @@ class AdminPrecheckControllerAuthorizationTest(
                 ).andReturn()
                 .response
 
-        assertThat(HttpStatusCode.valueOf(response.status).is2xxSuccessful).isFalse()
+        assertThat(response.status).isEqualTo(expected.value())
         val mocks =
             listOf(
                 candidateService,

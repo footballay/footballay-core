@@ -14,12 +14,16 @@ data class Sides<T>(
     @get:JsonProperty("as") val apiSports: T?,
 )
 
-/** (ApiSports − Sportmonks) 처음 관측 시각 차이, 초. 양수면 Sportmonks가 빨랐습니다. */
+/**
+ * (ApiSports − Sportmonks) 처음 관측 시각 차이, 초. 양수면 Sportmonks가 빨랐습니다.
+ * [goals]는 스코어가 바뀐 순서대로 한 골에 하나입니다. 한쪽만 본 스코어는 null입니다.
+ */
 data class LiveDiff(
     val inPlay: Long?,
     val halfTime: Long?,
     val secondHalf: Long?,
     val finished: Long?,
+    val goals: List<Long?>,
 )
 
 data class IssueCounts(
@@ -63,12 +67,6 @@ data class QualityRow<T : Any>(
     @get:JsonUnwrapped val value: T,
 )
 
-data class ScoreChangePoint(
-    @get:JsonUnwrapped val match: MatchRef,
-    val score: String,
-    val diffSeconds: Long?,
-)
-
 /** 그 통계 항목을 한 번이라도 준 경기 수입니다. 분모는 [QualityData.matchCount]입니다. */
 data class StatAvailability(
     val stat: String,
@@ -83,7 +81,6 @@ data class QualityData(
     val excluded: Map<String, Int>,
     val lineupLeadMinutes: List<QualityRow<Sides<Long>>>,
     val liveDiffSeconds: List<QualityRow<LiveDiff>>,
-    val scoreChangeDiffSeconds: List<ScoreChangePoint>,
     val convergenceMinutes: List<QualityRow<Sides<Long>>>,
     val statCoverageAtFinish: List<QualityRow<Sides<Double>>>,
     val statAvailability: List<StatAvailability>,
@@ -121,6 +118,7 @@ object PrecheckQuality {
                     halfTime = milestones["halfTimeFirstSeen"],
                     secondHalf = milestones["secondHalfFirstSeen"],
                     finished = milestones["finishedFirstSeen"],
+                    goals = goalDiffs(report),
                 ),
             convergenceMinutes =
                 Sides(sm.post.lastContentChangeAfterFinishMinutes, apiSports.post.lastContentChangeAfterFinishMinutes),
@@ -159,7 +157,6 @@ object PrecheckQuality {
             excluded = excluded,
             lineupLeadMinutes = rows.map { (m, h) -> QualityRow(m, h.lineupLeadMinutes) },
             liveDiffSeconds = rows.map { (m, h) -> QualityRow(m, h.liveDiffSeconds) },
-            scoreChangeDiffSeconds = matches.flatMap(::scoreChanges),
             convergenceMinutes = rows.map { (m, h) -> QualityRow(m, h.convergenceMinutes) },
             statCoverageAtFinish = rows.map { (m, h) -> QualityRow(m, h.statCoverageAtFinish) },
             statAvailability =
@@ -175,12 +172,11 @@ object PrecheckQuality {
         )
     }
 
-    /** 골마다 한 점입니다. 시작 스코어(0-0)는 골이 아니라 뺍니다. */
-    private fun scoreChanges(m: QualityMatch): List<ScoreChangePoint> =
-        m.report.comparison.scoreStates
-            .map { it.name.removePrefix("score ") to it.diffSeconds }
-            .filter { (score, _) -> score != "0-0" }
-            .map { (score, diff) -> ScoreChangePoint(m.match, score, diff) }
+    /** 시작 스코어(0-0)는 골이 아니라 뺍니다. */
+    private fun goalDiffs(report: PrecheckReport): List<Long?> =
+        report.comparison.scoreStates
+            .filter { it.name != "score 0-0" }
+            .map { it.diffSeconds }
 
     private fun QualityMatch.statsSeen(provider: PrecheckProvider): Set<String> =
         report.providers

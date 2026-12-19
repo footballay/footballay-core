@@ -22,7 +22,7 @@ class PrecheckQualityTest {
         assertThat(headline.lineupLeadMinutes).isEqualTo(Sides(65L, 25L))
         assertThat(
             headline.liveDiffSeconds,
-        ).isEqualTo(LiveDiff(inPlay = 30, halfTime = null, secondHalf = null, finished = 30))
+        ).isEqualTo(LiveDiff(inPlay = 30, halfTime = null, secondHalf = null, finished = 30, goals = listOf(90L)))
         assertThat(headline.convergenceMinutes).isEqualTo(Sides(0L, 30L))
         assertThat(headline.statCoverageAtFinish.sm!!).isCloseTo(2.0 / 12, within(1e-9))
         assertThat(headline.statCoverageAtFinish.apiSports!!).isCloseTo(3.0 / 12, within(1e-9))
@@ -66,13 +66,8 @@ class PrecheckQualityTest {
         assertThat(json["issues"][0]["asOnlyRegressions"].asInt()).isEqualTo(0)
         assertThat(json["api"][1]["smMinRateLimit"].asInt()).isEqualTo(150)
 
-        // 시작 스코어(0-0)는 골이 아니므로 빠지고, 경기마다 골 하나씩 남습니다.
-        val goals = json["scoreChangeDiffSeconds"]
-        assertThat(goals.map { it["targetId"].asLong() to it["score"].asText() }).containsExactly(
-            1L to "1-0",
-            2L to "1-0",
-        )
-        assertThat(goals[0]["diffSeconds"].asLong()).isEqualTo(90)
+        // 시작 스코어(0-0)는 골이 아니므로 빠지고, 1-0 골 하나만 남습니다.
+        assertThat(json["liveDiffSeconds"][0]["goals"].map { it.asLong() }).containsExactly(90L)
 
         val availability = data.statAvailability.associateBy { it.stat }
         assertThat(availability.keys).containsExactlyElementsOf(CanonicalMetric.entries.map { it.name })

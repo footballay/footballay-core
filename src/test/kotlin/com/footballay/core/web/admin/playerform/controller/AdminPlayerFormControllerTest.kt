@@ -102,7 +102,7 @@ class AdminPlayerFormControllerTest(
     @DisplayName("로그인하지 않으면 어드민 API 를 부를 수 없다")
     fun anonymous_isRejected() {
         mockMvc.post("/api/v1/admin/player-forms/leagues/{leagueUid}/refresh", "lg1").andExpect {
-            status { is4xxClientError() }
+            status { isUnauthorized() }
         }
 
         verify(webService, never()).refresh(any())
@@ -112,9 +112,8 @@ class AdminPlayerFormControllerTest(
     @Test
     @DisplayName("ADMIN 이 아니면 어드민 API 를 부를 수 없다")
     fun nonAdmin_isRejected() {
-        // 권한 거부 예외는 GlobalExceptionAdvice 가 /api 경로에서 400 으로 바꿔 돌려준다(기존 동작)
         mockMvc.get("/api/v1/admin/player-forms/players/{playerUid}", "p1").andExpect {
-            status { is4xxClientError() }
+            status { isForbidden() }
         }
 
         verify(webService, never()).findPlayerForms(any())

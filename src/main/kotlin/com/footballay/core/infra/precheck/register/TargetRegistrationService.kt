@@ -83,6 +83,29 @@ class TargetRegistrationService(
         return RegistrationResult(target.id!!, kickoffAt, warnings)
     }
 
+    /**
+     * 등록 뒤 provider가 킥오프를 옮겼으면, 아직 경기 전(SCHEDULED·PRE)인 target의 trigger를 새 킥오프로 다시 겁니다.
+     * [kickoffBefore]는 후보 킥오프를 고치기 전에 읽은 target 킥오프입니다. 다시 걸었으면 true입니다.
+     */
+    fun rescheduleIfKickoffMoved(
+        target: FixturePrecheckTarget,
+        kickoffBefore: Instant?,
+        now: Instant,
+    ): Boolean {
+        val kickoffAfter = kickoffOf(target) ?: return false
+        if (target.status !in BEFORE_KICKOFF || kickoffAfter == kickoffBefore) return false
+        jobRegistrar.reschedule(target.id!!, kickoffAfter, now)
+        log.info(
+            "Precheck target rescheduled by kickoff change. targetId={}, before={}, after={}, sm={}, as={}",
+            target.id,
+            kickoffBefore,
+            kickoffAfter,
+            target.sportmonksFixture.kickoffAt,
+            target.apisportsFixture.kickoffAt,
+        )
+        return true
+    }
+
     /** 결과(poll 행)는 남기고 job만 지웁니다. */
     @Transactional
     fun cancel(targetId: Long): FixturePrecheckTarget {
@@ -107,6 +130,13 @@ class TargetRegistrationService(
     }
 
     companion object {
+        /** 등록 때와 같이 두 provider 킥오프 중 이른 시각입니다. */
+        fun kickoffOf(target: FixturePrecheckTarget): Instant? =
+            listOfNotNull(target.sportmonksFixture.kickoffAt, target.apisportsFixture.kickoffAt).minOrNull()
+
+        /** 킥오프가 바뀌면 trigger를 다시 거는 상태입니다. LIVE부터는 이미 경기를 따라가는 중이라 건드리지 않습니다. */
+        val BEFORE_KICKOFF = setOf(PrecheckTargetStatus.SCHEDULED, PrecheckTargetStatus.PRE)
+
         val ACTIVE =
             setOf(
                 PrecheckTargetStatus.SCHEDULED,

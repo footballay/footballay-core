@@ -12,8 +12,10 @@ import com.footballay.core.infra.precheck.observation.NormalizedStatus
 import com.footballay.core.infra.precheck.persistence.entity.FixturePrecheckPoll
 import com.footballay.core.infra.precheck.persistence.entity.FixturePrecheckTarget
 import com.footballay.core.infra.precheck.persistence.repository.FixturePrecheckPollRepository
+import com.footballay.core.infra.precheck.persistence.repository.FixturePrecheckRepository
 import com.footballay.core.infra.precheck.persistence.repository.FixturePrecheckTargetRepository
 import com.footballay.core.infra.precheck.raw.PrecheckRawStore
+import com.footballay.core.infra.precheck.register.TargetRegistrationService
 import com.footballay.core.infra.precheck.scheduler.PrecheckJobRegistrar
 import com.footballay.core.infra.precheck.source.ObservationSource
 import com.footballay.core.infra.precheck.source.SourceResult
@@ -36,6 +38,8 @@ class PrecheckPoller(
     private val properties: PrecheckProperties,
     private val targetRepository: FixturePrecheckTargetRepository,
     private val pollRepository: FixturePrecheckPollRepository,
+    private val fixtureRepository: FixturePrecheckRepository,
+    private val registrationService: TargetRegistrationService,
     private val sportmonksSource: SportmonksObservationSource,
     private val apiSportsSource: ApiSportsObservationSource,
     private val jobRegistrar: PrecheckJobRegistrar,
@@ -91,16 +95,18 @@ class PrecheckPoller(
                 asFinishedAt = state.asFinishedAt ?: apiSports.observation?.takeIf { it.status in ENDED }?.observedAt,
             )
 
+        // 연기·취소는 경기 전(PRE)에도 끝냅니다. 한쪽만 알리면 오보일 수 있어 양쪽이 같이 알릴 때만 끝냅니다.
+        if (phase != PrecheckPhase.POST && bothNotPlayed(sm?.observation, apiSports.observation)) {
+            writeState(target, nextState)
+            finish(target, PrecheckTargetStatus.NOT_PLAYED, now)
+            return
+        }
+
         when (phase) {
-            PrecheckPhase.PRE -> Unit
+            PrecheckPhase.PRE -> followKickoffChange(target, sm?.observation, apiSports.observation, now)
             PrecheckPhase.LIVE -> {
                 if (previousStatus != PrecheckTargetStatus.LIVE) jobRegistrar.unschedulePre(targetId)
-                if (bothNotPlayed(sm?.observation, apiSports.observation)) {
-                    writeState(target, nextState)
-                    finish(target, PrecheckTargetStatus.NOT_PLAYED, now)
-                    return
-                }
-                val kickoffAt = kickoffOf(target)
+                val kickoffAt = TargetRegistrationService.kickoffOf(target)
                 val reason =
                     when {
                         nextState.smFinishedAt != null && nextState.asFinishedAt != null -> "BOTH_FINISHED"
@@ -132,6 +138,24 @@ class PrecheckPoller(
         writeState(target, nextState)
         targetRepository.save(target)
         if (phase == PrecheckPhase.POST) refreshReport(targetId)
+    }
+
+    /** PRE 응답의 킥오프가 저장된 후보 킥오프와 다르면 후보를 고치고, target 킥오프가 바뀌었으면 trigger를 다시 겁니다. */
+    private fun followKickoffChange(
+        target: FixturePrecheckTarget,
+        sm: FixtureObservation?,
+        apiSports: FixtureObservation?,
+        now: Instant,
+    ) {
+        val kickoffBefore = TargetRegistrationService.kickoffOf(target)
+        listOf(target.sportmonksFixture to sm, target.apisportsFixture to apiSports).forEach { (fixture, observation) ->
+            val observed = observation?.scheduledKickoffAt ?: return@forEach
+            if (observed != fixture.kickoffAt) {
+                fixture.kickoffAt = observed
+                fixtureRepository.save(fixture)
+            }
+        }
+        registrationService.rescheduleIfKickoffMoved(target, kickoffBefore, now)
     }
 
     /** 종료 관측과 POST 체크포인트마다 판정을 다시 계산해 저장합니다. 실패해도 poll 흐름은 멈추지 않습니다. */
@@ -245,9 +269,6 @@ class PrecheckPoller(
         sm: FixtureObservation?,
         apiSports: FixtureObservation?,
     ): Boolean = sm?.status in NOT_PLAYED && apiSports?.status in NOT_PLAYED
-
-    private fun kickoffOf(target: FixturePrecheckTarget): Instant? =
-        listOfNotNull(target.sportmonksFixture.kickoffAt, target.apisportsFixture.kickoffAt).minOrNull()
 
     private fun statusFor(phase: PrecheckPhase) =
         when (phase) {

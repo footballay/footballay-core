@@ -4,6 +4,7 @@ import com.footballay.core.config.JacksonConfig
 import com.footballay.core.web.admin.apisports.controller.AdminValidationExceptionHandler
 import com.footballay.core.web.admin.mockbackbone.controller.AdminMockBackboneController
 import io.mockk.mockk
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -14,6 +15,11 @@ import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.StringHttpMessageConverter
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter
+import org.springframework.security.access.AccessDeniedException
+import org.springframework.security.authentication.AnonymousAuthenticationToken
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
+import org.springframework.security.core.authority.AuthorityUtils
+import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.test.json.JsonCompareMode
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder
@@ -48,6 +54,7 @@ class GlobalExceptionAdviceTest {
                     RootController(),
                     SpecificController(),
                     AdminMockBackboneController(mockk()),
+                    SecuredController(),
                 )
                 .setControllerAdvice(GlobalExceptionAdvice(), AdminValidationExceptionHandler())
                 .setMessageConverters(
@@ -55,6 +62,11 @@ class GlobalExceptionAdviceTest {
                     MappingJackson2HttpMessageConverter(JacksonConfig().objectMapper()),
                 )
                 .build()
+    }
+
+    @AfterEach
+    fun clearSecurityContext() {
+        SecurityContextHolder.clearContext()
     }
 
     @ParameterizedTest
@@ -168,6 +180,39 @@ class GlobalExceptionAdviceTest {
             .andExpect(jsonPath("$.errors[0].field").value("name"))
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = ["/api/v1/secured", "/api/secured"])
+    @DisplayName("API에서 로그인하지 않은 사용자의 인가 거부는 401 JSON으로 응답합니다")
+    fun anonymousAccessDeniedOnApiReturns401(path: String) {
+        SecurityContextHolder.getContext().authentication =
+            AnonymousAuthenticationToken("key", "anonymousUser", AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS"))
+
+        mvc.perform(get(path))
+            .andExpect(status().isUnauthorized)
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+            .andExpect(content().json("""{"code":"UNAUTHENTICATED","message":"로그인이 필요합니다."}""", JsonCompareMode.STRICT))
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["/api/v1/secured", "/api/secured"])
+    @DisplayName("API에서 로그인했지만 권한이 없는 사용자의 인가 거부는 403 JSON으로 응답합니다")
+    fun authenticatedAccessDeniedOnApiReturns403(path: String) {
+        SecurityContextHolder.getContext().authentication =
+            UsernamePasswordAuthenticationToken("user", null, AuthorityUtils.createAuthorityList("ROLE_USER"))
+
+        mvc.perform(get(path))
+            .andExpect(status().isForbidden)
+            .andExpect(content().json("""{"code":"FORBIDDEN","message":"권한이 없습니다."}""", JsonCompareMode.STRICT))
+    }
+
+    @Test
+    @DisplayName("API가 아닌 경로의 인가 거부는 기존 error redirect를 유지합니다")
+    fun accessDeniedOutsideApiKeepsRedirect() {
+        mvc.perform(get("/web/secured"))
+            .andExpect(status().isFound)
+            .andExpect(redirectedUrl("/error"))
+    }
+
     private fun assertError(
         request: MockHttpServletRequestBuilder,
         code: String,
@@ -222,5 +267,11 @@ class GlobalExceptionAdviceTest {
 
         @ExceptionHandler(MethodArgumentTypeMismatchException::class)
         fun handle() = ResponseEntity.status(HttpStatus.CONFLICT).body("controller-specific")
+    }
+
+    @RestController
+    class SecuredController {
+        @GetMapping("/api/v1/secured", "/api/secured", "/web/secured")
+        fun secured(): Unit = throw AccessDeniedException("Access Denied")
     }
 }

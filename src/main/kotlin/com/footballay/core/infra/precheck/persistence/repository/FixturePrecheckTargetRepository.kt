@@ -42,6 +42,15 @@ interface FixturePrecheckTargetRepository : JpaRepository<FixturePrecheckTarget,
     )
     fun findWithFixturesById(id: Long): FixturePrecheckTarget?
 
+    @Query(
+        """
+        select new com.footballay.core.infra.precheck.persistence.repository.PrecheckStatusCount(t.status, count(t))
+        from FixturePrecheckTarget t
+        group by t.status
+        """,
+    )
+    fun countByStatus(): List<PrecheckStatusCount>
+
     @Modifying
     @Transactional
     @Query(
@@ -58,3 +67,8 @@ interface FixturePrecheckTargetRepository : JpaRepository<FixturePrecheckTarget,
         computedAt: Instant,
     ): Int
 }
+
+data class PrecheckStatusCount(
+    val status: PrecheckTargetStatus,
+    val count: Long,
+)

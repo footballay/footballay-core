@@ -34,6 +34,27 @@ class PrecheckJobRegistrar(
         now: Instant,
     ) {
         ensureJob(targetId)
+        schedulePreAndLive(targetId, kickoffAt, now)
+    }
+
+    /**
+     * 킥오프가 바뀐 target의 PRE·LIVE trigger를 새 킥오프 기준으로 다시 겁니다.
+     * 새 PRE 구간이 이미 지났으면 PRE trigger는 남기지 않습니다.
+     */
+    fun reschedule(
+        targetId: Long,
+        kickoffAt: Instant,
+        now: Instant,
+    ) {
+        unschedule(targetId, "pre")
+        schedulePreAndLive(targetId, kickoffAt, now)
+    }
+
+    private fun schedulePreAndLive(
+        targetId: Long,
+        kickoffAt: Instant,
+        now: Instant,
+    ) {
         val preStart = maxOf(now, kickoffAt.minus(PRE_WINDOW))
         if (preStart < kickoffAt) {
             schedule(
@@ -83,6 +104,9 @@ class PrecheckJobRegistrar(
 
     fun triggerSummaries(targetId: Long): List<String> =
         scheduler.getTriggersOfJob(jobKey(targetId)).map { "${it.key.name}@${it.nextFireTime?.toInstant()}" }
+
+    fun nextFireAt(targetId: Long): Instant? =
+        scheduler.getTriggersOfJob(jobKey(targetId)).mapNotNull { it.nextFireTime?.toInstant() }.minOrNull()
 
     private fun ensureJob(targetId: Long) {
         val job =

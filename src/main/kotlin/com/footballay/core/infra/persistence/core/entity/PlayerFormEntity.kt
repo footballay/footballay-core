@@ -1,4 +1,4 @@
-package com.footballay.core.infra.playerform
+package com.footballay.core.infra.persistence.core.entity
 
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
@@ -17,7 +17,7 @@ import java.time.Instant
  * `player_form` 스키마 선언용 엔티티입니다. 운영 스키마는 V20 migration 이 만들고, 이 엔티티는 ddl-auto 를 쓰는
  * local/dev/test 에서 같은 테이블이 생기게 하려고 둡니다.
  *
- * 읽기와 쓰기는 [JdbcPlayerFormStore] 로만 합니다. 선수·팀은 연관(@ManyToOne) 없이 id 만 들고 있습니다.
+ * 읽기와 쓰기는 [com.footballay.core.infra.playerform.JdbcPlayerFormStore] 로만 합니다. 선수·팀은 연관(@ManyToOne) 없이 id 만 들고 있습니다.
  * core 삭제나 병합으로 가리키는 행이 사라져도 이 테이블을 읽을 때 예외가 나지 않게 하려는 것입니다.
  */
 @Entity

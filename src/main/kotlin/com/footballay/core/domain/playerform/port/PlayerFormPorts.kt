@@ -85,3 +85,16 @@ data class TeamRef(
     val uid: String,
     val name: String,
 )
+
+/** core 선수·팀 id → uid·이름. 미리보기처럼 저장 전 결과에 이름을 붙일 때 씁니다. */
+interface CoreNameLookupPort {
+    fun findPlayers(ids: Collection<Long>): Map<Long, CoreRef>
+
+    fun findTeams(ids: Collection<Long>): Map<Long, CoreRef>
+}
+
+data class CoreRef(
+    val id: Long,
+    val uid: String,
+    val name: String,
+)

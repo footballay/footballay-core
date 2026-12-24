@@ -3,13 +3,10 @@ package com.footballay.core.web.admin.playerform.service
 import com.footballay.core.common.result.DomainFail
 import com.footballay.core.common.result.DomainResult
 import com.footballay.core.common.result.map
-import com.footballay.core.domain.playerform.FormPreview
+import com.footballay.core.domain.facade.AdminPlayerFormFacade
+import com.footballay.core.domain.facade.PlayerFormPreview
 import com.footballay.core.domain.playerform.FormSettingsOverride
-import com.footballay.core.domain.playerform.PlayerFormReader
-import com.footballay.core.domain.playerform.PlayerFormRefresher
 import com.footballay.core.domain.playerform.model.FormRefreshReport
-import com.footballay.core.infra.persistence.core.repository.PlayerCoreRepository
-import com.footballay.core.infra.persistence.core.repository.TeamCoreRepository
 import com.footballay.core.web.admin.playerform.dto.FixtureFormsResponse
 import com.footballay.core.web.admin.playerform.dto.PlayerFormPreviewRequest
 import com.footballay.core.web.admin.playerform.dto.PlayerFormPreviewResponse
@@ -17,14 +14,10 @@ import com.footballay.core.web.admin.playerform.dto.PlayerFormResponse
 import com.footballay.core.web.admin.playerform.dto.PreviewPlayerResponse
 import org.springframework.security.access.prepost.PreAuthorize
 import org.springframework.stereotype.Service
-import org.springframework.transaction.annotation.Transactional
 
 @Service
 class AdminPlayerFormWebService(
-    private val reader: PlayerFormReader,
-    private val refresher: PlayerFormRefresher,
-    private val playerCoreRepository: PlayerCoreRepository,
-    private val teamCoreRepository: TeamCoreRepository,
+    private val facade: AdminPlayerFormFacade,
 ) {
     @PreAuthorize("hasRole('ADMIN')")
     fun findFixtureForms(
@@ -32,22 +25,21 @@ class AdminPlayerFormWebService(
         limitPerTeam: Int,
         includeIneligible: Boolean,
     ): DomainResult<FixtureFormsResponse, DomainFail> =
-        reader.findForFixture(fixtureUid, limitPerTeam, includeIneligible).map(FixtureFormsResponse::from)
+        facade.findFixtureForms(fixtureUid, limitPerTeam, includeIneligible).map(FixtureFormsResponse::from)
 
     @PreAuthorize("hasRole('ADMIN')")
     fun findPlayerForms(playerUid: String): List<PlayerFormResponse> =
-        reader.findForPlayer(playerUid).map(PlayerFormResponse::from)
+        facade.findPlayerForms(playerUid).map(PlayerFormResponse::from)
 
     @PreAuthorize("hasRole('ADMIN')")
-    fun refresh(leagueUid: String): DomainResult<FormRefreshReport, DomainFail> = refresher.refresh(leagueUid)
+    fun refresh(leagueUid: String): DomainResult<FormRefreshReport, DomainFail> = facade.refresh(leagueUid)
 
     @PreAuthorize("hasRole('ADMIN')")
-    @Transactional(readOnly = true)
     fun preview(
         leagueUid: String,
         request: PlayerFormPreviewRequest,
     ): DomainResult<PlayerFormPreviewResponse, DomainFail> =
-        refresher
+        facade
             .preview(
                 leagueUid,
                 FormSettingsOverride(
@@ -56,29 +48,26 @@ class AdminPlayerFormWebService(
                     minGames = request.minGames,
                     staleTeamDays = request.staleTeamDays,
                 ),
-            ).map(::toPreviewResponse)
+            ).map(::toResponse)
 
-    private fun toPreviewResponse(preview: FormPreview): PlayerFormPreviewResponse {
-        val players = playerCoreRepository.findAllById(preview.forms.map { it.playerId }.toSet()).associateBy { it.id }
-        val teams = teamCoreRepository.findAllById(preview.forms.map { it.teamId }.toSet()).associateBy { it.id }
-        return PlayerFormPreviewResponse(
+    private fun toResponse(preview: PlayerFormPreview) =
+        PlayerFormPreviewResponse(
             report = preview.report,
             players =
-                preview.forms.map { form ->
+                preview.players.map {
                     PreviewPlayerResponse(
-                        playerUid = players[form.playerId]?.uid,
-                        playerName = players[form.playerId]?.name,
-                        teamUid = teams[form.teamId]?.uid,
-                        teamName = teams[form.teamId]?.name,
-                        position = form.position,
-                        formScore = form.formScore,
-                        avgRating = form.avgRating,
-                        games = form.games,
-                        minutes = form.minutes,
-                        eligible = form.eligible,
-                        stats = form.stats,
+                        playerUid = it.playerUid,
+                        playerName = it.playerName,
+                        teamUid = it.teamUid,
+                        teamName = it.teamName,
+                        position = it.position,
+                        formScore = it.formScore,
+                        avgRating = it.avgRating,
+                        games = it.games,
+                        minutes = it.minutes,
+                        eligible = it.eligible,
+                        stats = it.stats,
                     )
                 },
         )
-    }
 }

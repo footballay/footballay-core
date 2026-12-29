@@ -10,7 +10,6 @@ import org.springframework.web.multipart.MultipartFile;
 public class PreferenceValidator {
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(PreferenceValidator.class);
     private final ImageValidator imageValidator;
-    private static final MediaType[] CUSTOM_PHOTO_MIME_TYPES = {MediaType.IMAGE_PNG};
     private static final String[] CUSTOM_PHOTO_CONTENT_TYPES = {MediaType.IMAGE_PNG_VALUE};
     private static final int CUSTOM_PHOTO_WIDTH = 150;
     private static final int CUSTOM_PHOTO_HEIGHT = 150;
@@ -28,7 +27,7 @@ public class PreferenceValidator {
         try {
             imageValidator.validateFileNotEmpty(image);
             imageValidator.validateContentType(image, CUSTOM_PHOTO_CONTENT_TYPES);
-            imageValidator.validateFileSignature(image, CUSTOM_PHOTO_MIME_TYPES);
+            imageValidator.validatePngSignature(image);
             imageValidator.validateImageDimensions(image, CUSTOM_PHOTO_WIDTH, CUSTOM_PHOTO_HEIGHT);
         } catch (IllegalArgumentException e) {
             log.error("Invalid image file", e);

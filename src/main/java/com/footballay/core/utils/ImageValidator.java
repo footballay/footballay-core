@@ -2,23 +2,18 @@ package com.footballay.core.utils;
 
 import jakarta.annotation.Nullable;
 import jakarta.validation.constraints.NotNull;
-import org.apache.tika.Tika;
-import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.Arrays;
 
 @Component
 public class ImageValidator {
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ImageValidator.class);
-    private final Tika tika;
-
-    public ImageValidator() {
-        this.tika = new Tika();
-    }
+    private static final byte[] PNG_SIGNATURE = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
 
     /**
      * 파일이 비어있는지 확인
@@ -53,20 +48,16 @@ public class ImageValidator {
     }
 
     /**
-     * Apache Tika 를 사용하여 파일의 실제 서명이 일치하는지 확인
+     * 파일의 실제 서명(첫 8바이트)이 PNG 인지 확인
      * @param file 업로드할 파일
      */
-    public void validateFileSignature(@Nullable MultipartFile file, @NotNull MediaType... allowMediaType) {
-        try {
-            validateFileNotEmpty(file);
-            assert file != null;
-            String detectedType = tika.detect(file.getInputStream());
-            for (MediaType mediaType : allowMediaType) {
-                if (mediaType.toString().equals(detectedType)) {
-                    return;
-                }
+    public void validatePngSignature(@Nullable MultipartFile file) {
+        validateFileNotEmpty(file);
+        assert file != null;
+        try (InputStream inputStream = file.getInputStream()) {
+            if (!Arrays.equals(inputStream.readNBytes(PNG_SIGNATURE.length), PNG_SIGNATURE)) {
+                throw new IllegalArgumentException("파일의 서명이 PNG 와 일치하지 않습니다.");
             }
-            throw new IllegalArgumentException("파일의 서명이 일치하지 않습니다. 주어진 파일형식=" + detectedType + " 허용된 파일형식=" + Arrays.toString(allowMediaType));
         } catch (IOException e) {
             throw new IllegalArgumentException("파일을 분석하는 중 오류가 발생했습니다.", e);
         }

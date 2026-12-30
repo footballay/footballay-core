@@ -19,7 +19,7 @@ import org.springframework.core.annotation.Order
 import org.springframework.stereotype.Component
 import java.util.TimeZone
 
-/** 경기 수집을 켠 리그 전부의 폼을 다시 계산합니다. 어드민 "다시 계산"과 같은 [PlayerFormRefresher.refresh] 를 부릅니다. */
+/** 전체 폼을 다시 계산합니다. 어드민 "다시 계산"과 같은 [PlayerFormRefresher.refresh] 를 부릅니다. */
 @DisallowConcurrentExecution
 class PlayerFormRefreshJob(
     private val refresher: PlayerFormRefresher,
@@ -27,13 +27,12 @@ class PlayerFormRefreshJob(
     private val log = logger()
 
     override fun execute(context: JobExecutionContext) {
-        val results = refresher.refreshAll()
-        val failed = results.filterValues { it is DomainResult.Fail }
-        if (failed.isNotEmpty()) {
-            log.warn("Player form refresh job completed with failures - leagues={}, failed={}", results.size, failed)
-            return
+        try {
+            val result = refresher.refresh()
+            if (result is DomainResult.Fail) log.warn("Player form refresh job did not save - fail={}", result.error)
+        } catch (e: Exception) {
+            log.error("Player form refresh job failed", e)
         }
-        log.info("Player form refresh job completed - leagues={}", results.size)
     }
 }
 

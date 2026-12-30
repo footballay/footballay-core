@@ -7,7 +7,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
 import org.springframework.stereotype.Component
 import java.sql.ResultSet
 
-/** 경기 uid → 리그·홈·원정. uid 유니크 인덱스와 PK 조인뿐입니다. 리그 시즌이 없는 경기는 찾지 못한 것으로 봅니다. */
+/** 경기 uid → 홈·원정. uid 유니크 인덱스와 PK 조인뿐입니다. */
 @Component
 class FixtureContextAdapter(
     private val jdbc: NamedParameterJdbcTemplate,
@@ -16,12 +16,10 @@ class FixtureContextAdapter(
         jdbc
             .query(
                 """
-                SELECT f.uid, f.kickoff, lc.uid AS league_uid,
+                SELECT f.uid, f.kickoff,
                        hmt.id AS home_id, hmt.uid AS home_uid, hmt.name AS home_name,
                        awt.id AS away_id, awt.uid AS away_uid, awt.name AS away_name
                 FROM fixture_core f
-                JOIN league_season_core ls ON ls.id = f.league_season_id
-                JOIN league_core lc ON lc.id = ls.league_core_id
                 LEFT JOIN team_core hmt ON hmt.id = f.home_team_id
                 LEFT JOIN team_core awt ON awt.id = f.away_team_id
                 WHERE f.uid = :fixtureUid
@@ -31,7 +29,6 @@ class FixtureContextAdapter(
                 FixtureContext(
                     fixtureUid = rs.getString("uid"),
                     kickoff = rs.getTimestamp("kickoff")?.toInstant(),
-                    leagueUid = rs.getString("league_uid"),
                     home = rs.team("home"),
                     away = rs.team("away"),
                 )

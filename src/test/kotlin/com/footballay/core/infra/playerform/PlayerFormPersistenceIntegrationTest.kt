@@ -2,21 +2,20 @@ package com.footballay.core.infra.playerform
 
 import com.footballay.core.common.result.DomainResult
 import com.footballay.core.domain.playerform.PlayerFormRefresher
-import com.footballay.core.domain.playerform.metric.PassAccuracyMetric
-import com.footballay.core.domain.playerform.metric.ShotsMetric
-import com.footballay.core.domain.playerform.model.MetricStat
+import com.footballay.core.domain.playerform.model.FormAppearance
+import com.footballay.core.domain.playerform.model.FormChanges
+import com.footballay.core.domain.playerform.model.MatchStats
 import com.footballay.core.domain.playerform.model.PlayerForm
 import com.footballay.core.domain.playerform.model.PlayerFormSettings
 import com.footballay.core.domain.playerform.rule.BrokenTeamStatsRule
 import com.footballay.core.domain.playerform.rule.MissingRatingsRule
 import com.footballay.core.domain.playerform.rule.ProvisionalMatchRule
-import com.footballay.core.domain.playerform.rule.RecentlyActiveTeamSelector
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest
 import org.springframework.context.annotation.Import
@@ -24,17 +23,19 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
+import org.springframework.test.context.transaction.TestTransaction
 import org.testcontainers.containers.PostgreSQLContainer
 import org.testcontainers.junit.jupiter.Container
 import org.testcontainers.junit.jupiter.Testcontainers
 import org.testcontainers.utility.DockerImageName
+import java.sql.DriverManager
 import java.sql.Timestamp
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 
-/** 실제 PostgreSQL 에 V20 migration 을 적용하고 원본 읽기, 통째 교체, 조회를 검증합니다. */
+/** 실제 PostgreSQL 에 V20 migration 을 적용하고 원본 읽기, 바뀐 행만 저장, 조회를 검증합니다. 엔티티와 migration 이 어긋나면 컨텍스트가 뜨지 않습니다(validate). */
 @Testcontainers
 @DataJpaTest
 @ActiveProfiles("test")
@@ -43,7 +44,6 @@ import java.time.temporal.ChronoUnit
     JdbcPlayerFormStore::class,
     ApiSportsFormSourceAdapter::class,
     FixtureContextAdapter::class,
-    JacksonAutoConfiguration::class,
 )
 class PlayerFormPersistenceIntegrationTest {
     @Autowired lateinit var jdbc: JdbcTemplate
@@ -55,6 +55,7 @@ class PlayerFormPersistenceIntegrationTest {
     @Autowired lateinit var fixtureContext: FixtureContextAdapter
 
     private val now = Instant.parse("2026-10-20T00:00:00Z")
+    private val from = now.minus(90, ChronoUnit.DAYS)
 
     @BeforeEach
     fun seed() {
@@ -62,13 +63,16 @@ class PlayerFormPersistenceIntegrationTest {
             "INSERT INTO league_core (id, uid, name, available, auto_generated, match_collect) VALUES (10, 'lg1', 'EPL', true, false, 'FINISHED')",
         )
         jdbc.update(
-            "INSERT INTO league_core (id, uid, name, available, auto_generated, match_collect) VALUES (11, 'lg2', 'Other', true, false, 'NONE')",
+            "INSERT INTO league_core (id, uid, name, available, auto_generated, match_collect) VALUES (11, 'lg2', 'Cup', true, false, 'NONE')",
         )
         jdbc.update(
             "INSERT INTO league_season_core (id, league_core_id, season_year, current) VALUES (20, 10, 2025, false)",
         )
         jdbc.update(
             "INSERT INTO league_season_core (id, league_core_id, season_year, current) VALUES (21, 10, 2026, true)",
+        )
+        jdbc.update(
+            "INSERT INTO league_season_core (id, league_core_id, season_year, current) VALUES (22, 11, 2026, true)",
         )
         team(30, "home-team", "Brighton")
         team(31, "away-team", "Chelsea")
@@ -106,85 +110,171 @@ class PlayerFormPersistenceIntegrationTest {
     }
 
     @Test
-    @DisplayName("현재 시즌과 경기 수집 대상 리그를 찾는다")
-    fun findsCurrentSeasonAndTargets() {
-        assertThat(source.findCurrentSeasonId("lg1")).isEqualTo(21L)
-        assertThat(source.findCurrentSeasonId("missing")).isNull()
-        assertThat(source.findRefreshTargetLeagueUids()).containsExactly("lg1")
-    }
-
-    @Test
-    @DisplayName("시즌 종료 경기의 홈·원정 선수 기록을 읽고, core 에 연결 안 된 행은 개수만 센다")
+    @DisplayName("종료 경기의 홈·원정 선수 기록을 원본 그대로 읽고, core 에 연결 안 된 행은 개수만 센다")
     fun loadsBothSides() {
-        val loaded = source.load(21, now)
+        val loaded = source.load(from, now)
 
         assertThat(loaded.unlinkedRows).isEqualTo(1)
-        assertThat(
-            loaded.appearances.map {
-                it.playerId to it.teamId
-            },
-        ).containsExactlyInAnyOrder(40L to 30L, 41L to 31L)
+        assertThat(loaded.appearances.map { it.playerId to it.teamId })
+            .containsExactlyInAnyOrder(40L to 30L, 41L to 31L)
         val home = loaded.appearances.first { it.playerId == 40L }
         assertThat(home.rating).isEqualTo(7.4)
-        assertThat(home.shotsTotal).isEqualTo(3)
+        assertThat(home.stats).isEqualTo(
+            MatchStats(shots = 3, fouls = 2, passesCompleted = 45, passesAttempted = 50),
+        )
         assertThat(home.position).isEqualTo("M")
         assertThat(home.teamPasses).isEqualTo(400)
         assertThat(home.teamStatsPresent).isTrue()
     }
 
     @Test
-    @DisplayName("경기 → 리그·홈·원정")
+    @DisplayName("대회가 달라도 같은 팀 경기면 함께 읽고, 기간 밖 경기와 끝나지 않은 경기는 읽지 않는다")
+    fun loadsAcrossCompetitionsWithinPeriod() {
+        fixture(id = 51, uid = "cup", daysAgo = 5, season = 22)
+        fixture(id = 52, uid = "edge", daysAgo = 90)
+        fixture(id = 53, uid = "old", daysAgo = 91)
+        fixture(id = 54, uid = "live", daysAgo = 0, status = "2H")
+        (51L..54L).forEach { statRow(fixture = it, matchPlayerId = it + 1000, apiPlayerId = 60) }
+
+        val loaded = source.load(from, now)
+
+        assertThat(loaded.appearances.filter { it.playerId == 40L }.map { it.fixtureId })
+            .containsExactlyInAnyOrder(50L, 51L, 52L)
+    }
+
+    @Test
+    @DisplayName("경기 → 홈·원정")
     fun findsFixtureContext() {
         val context = fixtureContext.find("fx1")!!
 
-        assertThat(context.leagueUid).isEqualTo("lg1")
         assertThat(context.home!!.uid).isEqualTo("home-team")
         assertThat(context.away!!.name).isEqualTo("Chelsea")
         assertThat(fixtureContext.find("missing")).isNull()
     }
 
     @Test
-    @DisplayName("계산 → 통째 교체 → 팀·선수 조회까지 실제 DB 로 돈다")
+    @DisplayName("다시 계산 → 저장 → 조회까지 돌고, 같은 입력으로 다시 돌리면 한 행도 쓰지 않는다")
     fun refreshEndToEnd() {
         val refresher =
             PlayerFormRefresher(
                 source = source,
                 store = store,
                 rules = listOf(ProvisionalMatchRule(), MissingRatingsRule(), BrokenTeamStatsRule()),
-                teamSelector = RecentlyActiveTeamSelector(),
-                metrics = listOf(ShotsMetric(), PassAccuracyMetric()),
                 settings = PlayerFormSettings(minGames = 1),
                 clock = Clock.fixed(now, ZoneOffset.UTC),
             )
 
-        val report = (refresher.refresh("lg1") as DomainResult.Success).value
-        val twice = (refresher.refresh("lg1") as DomainResult.Success).value
+        val first = (refresher.refresh() as DomainResult.Success).value
+        val second = (refresher.refresh() as DomainResult.Success).value
 
-        assertThat(report.players).isEqualTo(2)
-        assertThat(twice.players).isEqualTo(2)
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_form", Int::class.java)).isEqualTo(2)
-        val byTeam = store.findByTeams("LEAGUE:lg1", listOf(30L, 31L))
-        assertThat(byTeam.map { it.playerUid }).containsExactlyInAnyOrder("p-home", "p-away")
-        val home = store.findByPlayerUids(listOf("p-home")).single()
-        assertThat(home.teamName).isEqualTo("Brighton")
-        assertThat(home.stats.getValue("shots").total).isEqualTo(3)
-        assertThat(home.stats.getValue("pass_accuracy").ratio).isEqualTo(0.9)
-        assertThat(
-            jdbc.queryForObject("SELECT jsonb_typeof(stats) FROM player_form LIMIT 1", String::class.java),
-        ).isEqualTo("object")
+        assertThat(first.changes).isEqualTo(FormChanges(2, 0, 2, 0))
+        assertThat(second.changes).isEqualTo(FormChanges(0, 0, 0, 0))
+        val detail = store.findDetail("home-team", "p-home")!!
+        assertThat(detail.teamName).isEqualTo("Brighton")
+        assertThat(detail.form.avgRating).isEqualTo(7.4)
+        assertThat(detail.form.formScore).isNotNull()
+        val match = detail.matches.single()
+        assertThat(match.fixture!!.fixtureUid).isEqualTo("fx1")
+        assertThat(match.fixture!!.leagueName).isEqualTo("EPL")
+        assertThat(match.fixture!!.awayTeamName).isEqualTo("Chelsea")
+        assertThat(match.stats)
+            .isEqualTo(MatchStats(shots = 3, fouls = 2, passesCompleted = 45, passesAttempted = 50))
+        assertThat(store.findDetail("away-team", "p-home")).isNull()
     }
 
     @Test
-    @DisplayName("FK 가 없어 core 에 없는 선수 id 도 저장되고, 조회 때는 core 조인으로 빠진다")
-    fun orphanRowsAreDroppedOnRead() {
-        val stats = mapOf("shots" to MetricStat(total = 1, per90 = 1.0))
-        val orphan = PlayerForm(999_999, 30, "M", 60.0, 7.0, 2, 180, true, stats)
-        val real = PlayerForm(40, 30, "M", 55.0, 7.0, 2, 180, true, stats)
+    @DisplayName("바뀐 행만 고치고, 최근 5경기에서 밀려난 경기와 대상에서 빠진 선수는 지운다")
+    fun syncsOnlyDifferences() {
+        val untouched = form(player = 41, team = 31, fixtures = listOf(1))
+        store.sync(listOf(form(40, 30, listOf(5, 4, 3, 2, 1)), untouched, form(42, 30, listOf(1))))
 
-        assertThat(store.replace("LEAGUE:lg1", listOf(orphan, real), now)).isTrue()
+        val changes = store.sync(listOf(form(40, 30, listOf(6, 5, 4, 3, 2), score = null), untouched))
 
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_form", Int::class.java)).isEqualTo(2)
-        assertThat(store.findByTeams("LEAGUE:lg1", listOf(30L)).map { it.playerUid }).containsExactly("p-home")
+        // 40: 폼 1행, 새 경기 1행 + 순서가 밀린 4행. 42: 폼과 경기 삭제
+        assertThat(changes).isEqualTo(FormChanges(1, 1, 5, 2))
+        assertThat(
+            jdbc.queryForList(
+                "SELECT fixture_core_id FROM player_recent_match_stats WHERE player_core_id = 40 ORDER BY recent_order",
+                Long::class.java,
+            ),
+        ).containsExactly(6L, 5L, 4L, 3L, 2L)
+        assertThat(store.findDetail("home-team", "p-home")!!.form.formScore).isNull()
+    }
+
+    @Test
+    @DisplayName("현재 선수단 기준으로 조회한다. 폼 없는 선수는 남고, 선수단에 없는 선수의 폼은 빠지고, 중복 등록은 한 번만 나온다")
+    fun findsSquads() {
+        player(42, "p-new")
+        squad(30, 40)
+        squad(30, 40)
+        squad(30, 42)
+        store.sync(listOf(form(40, 30, listOf(1)), form(41, 30, listOf(1)), form(41, 31, listOf(2))))
+
+        val squad = store.findSquads(listOf(30L, 31L))
+
+        assertThat(squad.map { it.playerUid }).containsExactlyInAnyOrder("p-home", "p-new")
+        assertThat(squad.first { it.playerUid == "p-home" }.form!!.formScore).isEqualTo(55.0)
+        assertThat(squad.first { it.playerUid == "p-new" }.form).isNull()
+    }
+
+    @Test
+    @DisplayName("경기가 core 에서 사라져도 계산에 쓴 통계는 남고 경기 정보만 null 이다")
+    fun detailSurvivesDeletedFixture() {
+        store.sync(listOf(form(40, 30, listOf(999_999))))
+
+        val match = store.findDetail("home-team", "p-home")!!.matches.single()
+
+        assertThat(match.fixture).isNull()
+        assertThat(match.stats).isEqualTo(MatchStats(goals = 1))
+    }
+
+    @Test
+    @DisplayName("다른 곳에서 계산 중이면 실행하지 않는다")
+    fun exclusivelyReturnsNullWhenLocked() {
+        DriverManager.getConnection(postgres.jdbcUrl, postgres.username, postgres.password).use { other ->
+            other.createStatement().use { it.execute("SELECT pg_advisory_lock(7301, 0)") }
+
+            assertThat(store.exclusively { "ran" }).isNull()
+        }
+        assertThat(store.exclusively { "ran" }).isEqualTo("ran")
+    }
+
+    @Test
+    @DisplayName("경기 통계 저장이 실패하면 앞서 쓴 폼도 함께 되돌린다")
+    fun rollsBackBothTables() {
+        TestTransaction.end()
+        val overflow = form(40, 30, listOf(1)).let { f -> f.copy(matches = f.matches.map { it.copy(rating = 1000.0) }) }
+
+        assertThatThrownBy { store.exclusively { store.sync(listOf(overflow)) } }.isNotNull()
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_form", Int::class.java)).isZero()
+    }
+
+    private fun form(
+        player: Long,
+        team: Long,
+        fixtures: List<Long>,
+        score: Double? = 55.0,
+    ) = PlayerForm(
+        teamId = team,
+        playerId = player,
+        position = "M",
+        formScore = score,
+        avgRating = 7.1,
+        adjustedRating = 7.0,
+        qualifyingGames = 2,
+        eligible = score != null,
+        matches =
+            fixtures.map {
+                FormAppearance(it, now, team, player, "M", 90, 7.1, MatchStats(goals = 1))
+            },
+    )
+
+    private fun squad(
+        team: Long,
+        player: Long,
+    ) {
+        jdbc.update("INSERT INTO team_player_core (team_core_id, player_core_id) VALUES (?, ?)", team, player)
     }
 
     private fun team(
@@ -217,16 +307,20 @@ class PlayerFormPersistenceIntegrationTest {
         id: Long,
         uid: String,
         daysAgo: Long,
+        season: Long = 21,
+        status: String = "FT",
     ) {
         val kickoff = Timestamp.from(now.minus(daysAgo, ChronoUnit.DAYS))
         jdbc.update(
             """
             INSERT INTO fixture_core (id, uid, kickoff, status_code, home_team_id, away_team_id, finished, available, auto_generated, league_season_id)
-            VALUES (?, ?, ?, 'FT', 30, 31, true, false, false, 21)
+            VALUES (?, ?, ?, ?, 30, 31, true, false, false, ?)
             """.trimIndent(),
             id,
             uid,
             kickoff,
+            status,
+            season,
         )
         jdbc.update(
             "INSERT INTO apisports_match_team_stat (id, total_passes) VALUES (?, 400), (?, 380)",
@@ -262,13 +356,24 @@ class PlayerFormPersistenceIntegrationTest {
         rating: Double,
         shots: Int,
     ) {
-        val matchTeamId = fixture + if (side == "home") 100 else 200
         jdbc.update(
             "INSERT INTO player_apisports (id, player_core_id, api_id, name, prevent_update) VALUES (?, ?, ?, 'api', false)",
             apiPlayerId,
             playerCoreId,
             apiPlayerId,
         )
+        statRow(fixture, matchPlayerId, apiPlayerId, side, rating, shots)
+    }
+
+    private fun statRow(
+        fixture: Long,
+        matchPlayerId: Long,
+        apiPlayerId: Long,
+        side: String = "home",
+        rating: Double = 7.0,
+        shots: Int = 1,
+    ) {
+        val matchTeamId = fixture + if (side == "home") 100 else 200
         jdbc.update(
             """
             INSERT INTO apisports_match_player (id, match_player_uid, player_apisports_id, name, position, substitute, match_team_id)
@@ -281,8 +386,8 @@ class PlayerFormPersistenceIntegrationTest {
         )
         jdbc.update(
             """
-            INSERT INTO apisports_match_player_stat (match_player_id, minutes_played, position, rating, shots_total, passes_total, passes_accuracy)
-            VALUES (?, 90, 'M', ?, ?, 50, 45)
+            INSERT INTO apisports_match_player_stat (match_player_id, minutes_played, position, rating, shots_total, fouls_committed, passes_total, passes_accuracy)
+            VALUES (?, 90, 'M', ?, ?, 2, 50, 45)
             """.trimIndent(),
             matchPlayerId,
             rating,
@@ -307,7 +412,7 @@ class PlayerFormPersistenceIntegrationTest {
             registry.add("spring.datasource.password", postgres::getPassword)
             registry.add("spring.datasource.driver-class-name") { "org.postgresql.Driver" }
             registry.add("spring.flyway.enabled") { "true" }
-            registry.add("spring.jpa.hibernate.ddl-auto") { "none" }
+            registry.add("spring.jpa.hibernate.ddl-auto") { "validate" }
         }
     }
 }

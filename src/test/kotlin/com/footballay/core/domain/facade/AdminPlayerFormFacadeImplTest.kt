@@ -1,6 +1,5 @@
 package com.footballay.core.domain.facade
 
-import com.footballay.core.common.result.DomainResult
 import com.footballay.core.domain.playerform.FormPreview
 import com.footballay.core.domain.playerform.FormSettingsOverride
 import com.footballay.core.domain.playerform.PlayerFormReader
@@ -28,14 +27,13 @@ class AdminPlayerFormFacadeImplTest {
         val gone = form(playerId = 2, teamId = 20)
         val override = FormSettingsOverride(minMinutes = 30)
         whenever(
-            refresher.preview("lg", override),
-        ).thenReturn(DomainResult.Success(FormPreview(report, listOf(known, gone))))
+            refresher.preview(override),
+        ).thenReturn(FormPreview(report, listOf(known, gone)))
         whenever(nameLookup.findPlayers(any())).thenReturn(mapOf(1L to CoreRef(1, "p-1", "Saka")))
         whenever(nameLookup.findTeams(any())).thenReturn(mapOf(10L to CoreRef(10, "t-10", "Arsenal")))
 
-        val result = facade.preview("lg", override)
+        val preview = facade.preview(override)
 
-        val preview = (result as DomainResult.Success).value
         assertThat(preview.report).isSameAs(report)
         assertThat(preview.players[0])
             .extracting("playerUid", "playerName", "teamUid", "teamName", "formScore")
@@ -54,9 +52,9 @@ class AdminPlayerFormFacadeImplTest {
         position = "F",
         formScore = 61.5,
         avgRating = 7.2,
-        games = 5,
-        minutes = 420,
+        adjustedRating = 7.1,
+        qualifyingGames = 5,
         eligible = true,
-        stats = emptyMap(),
+        matches = emptyList(),
     )
 }

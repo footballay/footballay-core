@@ -1,21 +1,16 @@
 package com.footballay.core.domain.playerform.port
 
 import com.footballay.core.domain.playerform.model.FormAppearance
-import com.footballay.core.domain.playerform.model.MetricStat
+import com.footballay.core.domain.playerform.model.FormChanges
+import com.footballay.core.domain.playerform.model.MatchStats
 import com.footballay.core.domain.playerform.model.PlayerForm
 import java.time.Instant
 
 /** 계산 재료를 읽는 창구. 지금은 ApiSports 테이블에서 읽습니다. */
 interface FormSourcePort {
-    /** 리그의 현재 시즌(`league_season_core.current`) id. 리그나 현재 시즌이 없으면 null */
-    fun findCurrentSeasonId(leagueUid: String): Long?
-
-    /** 스케줄 작업이 계산할 리그. 경기 수집(match collect)을 켠 리그입니다. */
-    fun findRefreshTargetLeagueUids(): List<String>
-
-    /** 리그 시즌의 종료 경기(FT/AET/PEN) 중 [kickoffBefore] 이전 경기의 선수 기록. 통계가 있는 출전만 옵니다. */
+    /** 대회를 가리지 않고 [kickoffFrom] 이상 [kickoffBefore] 미만의 종료 경기(FT/AET/PEN) 출전 기록. 통계가 있는 출전만 옵니다. */
     fun load(
-        leagueSeasonId: Long,
+        kickoffFrom: Instant,
         kickoffBefore: Instant,
     ): FormSource
 }
@@ -28,46 +23,74 @@ data class FormSource(
     val unlinkedRows: Int,
 )
 
-/** `player_form` 저장과 조회 */
+/** 계산 결과(`player_form`, `player_recent_match_stats`) 저장과 조회 */
 interface PlayerFormStore {
     /**
-     * 범위 하나의 결과를 통째로 교체합니다. 같은 범위를 다른 곳에서 교체하는 중이면 아무것도 하지 않고 false.
+     * 다시 계산을 한 번에 하나만 하도록 잠그고, [work] 를 한 트랜잭션으로 실행합니다. 이미 실행 중이면 [work] 를 부르지 않고 null.
+     *
+     * 원본 읽기부터 저장까지 [work] 안에서 해야 먼저 읽은 오래된 결과가 새 결과를 덮는 일이 없습니다.
      */
-    fun replace(
-        scopeKey: String,
-        forms: List<PlayerForm>,
-        computedAt: Instant,
-    ): Boolean
+    fun <T : Any> exclusively(work: () -> T): T?
 
-    /** 범위 안에서 팀으로 조회. 점수 높은 순 */
-    fun findByTeams(
-        scopeKey: String,
-        teamIds: Collection<Long>,
-    ): List<PlayerFormView>
+    /** 전체 결과를 [forms] 와 같게 맞춥니다. 바뀐 행만 쓰고, 결과에서 빠진 행은 지웁니다. [exclusively] 안에서 부릅니다. */
+    fun sync(forms: List<PlayerForm>): FormChanges
 
-    /** 선수 uid 로 조회. 선수가 가진 모든 범위 */
-    fun findByPlayerUids(playerUids: Collection<String>): List<PlayerFormView>
+    /** 팀들의 현재 선수단과 폼. 폼이 없는 선수도 들어오고, 선수단에 없는 선수의 폼은 들어오지 않습니다. */
+    fun findSquads(teamIds: Collection<Long>): List<SquadPlayer>
+
+    /** 한 팀에서 뛴 한 선수의 폼과 계산에 쓴 경기. 계산된 적이 없으면 null */
+    fun findDetail(
+        teamUid: String,
+        playerUid: String,
+    ): PlayerFormDetail?
 }
 
-/** 화면용 폼 한 줄. 선수·팀 이름은 조회 때 core 테이블과 조인해서 붙입니다. */
-data class PlayerFormView(
-    val scopeKey: String,
-    val playerUid: String,
-    val playerName: String,
-    val teamId: Long,
-    val teamUid: String,
-    val teamName: String,
+data class FormSummary(
     val position: String,
-    val formScore: Double,
+    val formScore: Double?,
     val avgRating: Double?,
+    val adjustedRating: Double?,
     val games: Int,
+    val qualifyingGames: Int,
     val minutes: Int,
     val eligible: Boolean,
-    val stats: Map<String, MetricStat>,
-    val computedAt: Instant,
 )
 
-/** 경기 → 리그·홈·원정 */
+data class SquadPlayer(
+    val teamId: Long,
+    val playerUid: String,
+    val playerName: String,
+    val form: FormSummary?,
+)
+
+data class PlayerFormDetail(
+    val playerUid: String,
+    val playerName: String,
+    val teamUid: String,
+    val teamName: String,
+    val form: FormSummary,
+    val matches: List<RecentMatch>,
+)
+
+/** @property fixture 경기 정보. 계산 뒤에 경기가 core 에서 사라졌으면 null 이고, 통계는 남아 있습니다. */
+data class RecentMatch(
+    val fixture: RecentFixture?,
+    val minutes: Int,
+    val rating: Double?,
+    val stats: MatchStats,
+)
+
+data class RecentFixture(
+    val fixtureUid: String,
+    val kickoff: Instant?,
+    val leagueName: String?,
+    val homeTeamName: String?,
+    val awayTeamName: String?,
+    val goalsHome: Int?,
+    val goalsAway: Int?,
+)
+
+/** 경기 → 홈·원정 */
 interface FixtureContextPort {
     fun find(fixtureUid: String): FixtureContext?
 }
@@ -75,7 +98,6 @@ interface FixtureContextPort {
 data class FixtureContext(
     val fixtureUid: String,
     val kickoff: Instant?,
-    val leagueUid: String,
     val home: TeamRef?,
     val away: TeamRef?,
 )

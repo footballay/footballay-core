@@ -1,7 +1,5 @@
 package com.footballay.core.domain.playerform.calc
 
-import com.footballay.core.domain.playerform.metric.PassAccuracyMetric
-import com.footballay.core.domain.playerform.metric.ShotsMetric
 import com.footballay.core.domain.playerform.model.FormAppearance
 import com.footballay.core.domain.playerform.model.PlayerFormSettings
 import org.assertj.core.api.Assertions.assertThat
@@ -12,8 +10,7 @@ import java.time.Instant
 import java.time.temporal.ChronoUnit
 
 class PlayerFormCalculatorTest {
-    private val settings = PlayerFormSettings(minPlayersForPrior = 3)
-    private val calculator = PlayerFormCalculator(settings, listOf(ShotsMetric(), PassAccuracyMetric()))
+    private val calculator = PlayerFormCalculator(PlayerFormSettings(minPlayersForPrior = 3))
     private val base = Instant.parse("2026-09-01T15:00:00Z")
 
     private fun app(
@@ -23,20 +20,14 @@ class PlayerFormCalculatorTest {
         position: String = "M",
         minutes: Int = 90,
         rating: Double? = 7.0,
-        shots: Int? = null,
-        passesTotal: Int? = null,
-        passesAccurate: Int? = null,
     ) = FormAppearance(
         fixtureId = fixture,
-        kickoff = base.plus(fixture * 7, ChronoUnit.DAYS),
+        kickoff = base.plus(fixture, ChronoUnit.DAYS),
         teamId = team,
         playerId = player,
         position = position,
         minutes = minutes,
         rating = rating,
-        shotsTotal = shots,
-        passesTotal = passesTotal,
-        passesAccurate = passesAccurate,
     )
 
     /** 팀 1 의 6경기 내내 뛰는 미드필더 세 명. 평점만 다르다. */
@@ -45,103 +36,118 @@ class PlayerFormCalculatorTest {
             listOf(app(f, 1, 101, rating = 7.6), app(f, 1, 102, rating = 6.8), app(f, 1, 103, rating = 6.2))
         }
 
+    private fun formsOf(rows: List<FormAppearance>) =
+        calculator.calculate(rows).forms.associateBy { it.teamId to it.playerId }
+
     @Test
-    @DisplayName("10분 뛰고 평점 10점을 받은 선수는 꾸준히 잘한 선수를 넘지 못하고 노출 기준도 못 넘는다")
-    fun cameoIsShrunkAndIneligible() {
-        val forms =
-            calculator.calculate(regulars() + app(6, 1, 104, minutes = 10, rating = 10.0)).forms.associateBy {
-                it.playerId
+    @DisplayName("팀의 최근 경기가 아니라 선수가 실제로 뛴 최근 5경기를 최신순으로 쓴다")
+    fun windowIsPlayersOwnLastFiveAppearances() {
+        // 105 는 팀이 6경기를 더 치르기 전에만 뛰었고, 106 은 결장(0분)이 섞여 있다
+        val rows =
+            regulars() +
+                listOf(app(-3, 1, 105), app(-2, 1, 105)) +
+                (-6L..0L).map { app(it, 1, 106) } + app(1, 1, 106, minutes = 0)
+
+        val forms = formsOf(rows)
+
+        assertThat(forms.getValue(1L to 105L).matches.map { it.fixtureId }).containsExactly(-2L, -3L)
+        assertThat(forms.getValue(1L to 105L).eligible).isTrue()
+        assertThat(forms.getValue(1L to 106L).matches.map { it.fixtureId }).containsExactly(0L, -1L, -2L, -3L, -4L)
+        assertThat(forms.getValue(1L to 101L).games).isEqualTo(5)
+        assertThat(forms.getValue(1L to 101L).minutes).isEqualTo(450)
+    }
+
+    @Test
+    @DisplayName("같은 선수라도 팀이 다르면(국가대표, 이적) 기록을 섞지 않고 따로 계산한다")
+    fun separatesTeams() {
+        val club = (1L..5L).map { app(it, 1, 107, rating = 6.0) }
+        val national = (6L..7L).map { app(it, 9, 107, position = "F", rating = 9.0) }
+
+        val forms = formsOf(regulars() + club + national)
+
+        assertThat(forms.getValue(1L to 107L).avgRating).isEqualTo(6.0)
+        assertThat(forms.getValue(1L to 107L).games).isEqualTo(5)
+        assertThat(forms.getValue(9L to 107L).avgRating).isEqualTo(9.0)
+        assertThat(forms.getValue(9L to 107L).games).isEqualTo(2)
+        assertThat(forms.getValue(9L to 107L).position).isEqualTo("F")
+    }
+
+    @Test
+    @DisplayName("표본이 부족한 선수는 점수가 0 이 아니라 null 이고, 짧은 출전의 고평점은 평균 쪽으로 당겨진다")
+    fun cameoHasNoScore() {
+        val forms = formsOf(regulars() + app(6, 1, 104, minutes = 10, rating = 10.0))
+
+        val cameo = forms.getValue(1L to 104L)
+        assertThat(cameo.eligible).isFalse()
+        assertThat(cameo.formScore).isNull()
+        assertThat(cameo.avgRating).isEqualTo(10.0)
+        assertThat(cameo.adjustedRating).isLessThan(forms.getValue(1L to 101L).adjustedRating)
+        assertThat(forms.getValue(1L to 101L).formScore).isNotNull()
+    }
+
+    @Test
+    @DisplayName("20분 이상 뛰고 평점이 있는 경기만 노출 기준에 센다")
+    fun qualifyingGamesNeedMinutesAndRating() {
+        val rows =
+            regulars() +
+                listOf(app(5, 1, 108, minutes = 25), app(6, 1, 108, minutes = 15)) +
+                listOf(app(5, 1, 109), app(6, 1, 109, rating = null)) +
+                listOf(app(5, 1, 110, rating = null), app(6, 1, 110, rating = null))
+
+        val forms = formsOf(rows)
+
+        assertThat(forms.getValue(1L to 108L).games).isEqualTo(2)
+        assertThat(forms.getValue(1L to 108L).qualifyingGames).isEqualTo(1)
+        assertThat(forms.getValue(1L to 109L).qualifyingGames).isEqualTo(1)
+        assertThat(forms.getValue(1L to 110L).adjustedRating).isNull()
+        assertThat(listOf(108L, 109L, 110L).map { forms.getValue(1L to it).eligible }).containsOnly(false)
+    }
+
+    @Test
+    @DisplayName("점수는 같은 포지션끼리 비교한다. 평점대가 다른 포지션도 각각 평균 50 이다")
+    fun normalizesWithinPosition() {
+        val forwards =
+            (1L..6L).flatMap { f ->
+                listOf(
+                    app(f, 1, 201, position = "F", rating = 8.4),
+                    app(f, 1, 202, position = "F", rating = 8.0),
+                )
             }
 
-        assertThat(forms.getValue(104).formScore).isLessThan(forms.getValue(101).formScore)
-        assertThat(forms.getValue(104).eligible).isFalse()
-        assertThat(forms.getValue(101).eligible).isTrue()
+        val forms = calculator.calculate(regulars() + forwards).forms
+
+        forms.groupBy { it.position }.values.forEach { samePosition ->
+            assertThat(samePosition.map { it.formScore!! }.average()).isCloseTo(50.0, within(0.01))
+        }
+        val byPlayer = forms.associateBy { it.playerId }
+        assertThat(byPlayer.getValue(202).adjustedRating).isGreaterThan(byPlayer.getValue(101).adjustedRating)
+        assertThat(byPlayer.getValue(202).formScore).isLessThan(byPlayer.getValue(101).formScore)
     }
 
     @Test
-    @DisplayName("최근 창은 팀의 최근 5경기라서 그 전에만 뛴 선수는 결과에 없다")
-    fun windowIsTeamsLastFiveMatches() {
-        val forms = calculator.calculate(regulars() + app(1, 1, 105)).forms
-
-        assertThat(forms.map { it.playerId }).doesNotContain(105)
-        assertThat(forms.first { it.playerId == 101L }.games).isEqualTo(5)
-        assertThat(forms.first { it.playerId == 101L }.minutes).isEqualTo(450)
-    }
-
-    @Test
-    @DisplayName("노출 기준을 넘은 같은 포지션 선수들의 점수 평균은 50 이다")
-    fun eligibleScoresCenterOnFifty() {
-        val forms = calculator.calculate(regulars()).forms
-
-        assertThat(forms.map { it.formScore }.average()).isCloseTo(50.0, within(0.01))
-        assertThat(forms.maxBy { it.formScore }.playerId).isEqualTo(101)
-    }
-
-    @Test
-    @DisplayName("20분 이상 뛴 경기가 2경기 미만이면 노출 기준을 못 넘는다")
-    fun eligibilityNeedsTwoGamesOverTwentyMinutes() {
-        val rows = regulars() + app(5, 1, 106, minutes = 25) + app(6, 1, 106, minutes = 15)
-
-        val form = calculator.calculate(rows).forms.first { it.playerId == 106L }
-
-        assertThat(form.games).isEqualTo(2)
-        assertThat(form.eligible).isFalse()
-    }
-
-    @Test
-    @DisplayName("포지션은 시즌 동안 가장 많이 뛴 자리이고, 동률이면 G > D > M > F 순서다")
+    @DisplayName("포지션은 그 팀에서 가장 오래 뛴 자리이고, 동률이면 G > D > M > F 순서다")
     fun positionIsMinutesWeightedMode() {
         val rows =
             regulars() +
-                listOf(app(5, 1, 107, position = "F", minutes = 90), app(6, 1, 107, position = "M", minutes = 90)) +
-                listOf(app(5, 1, 108, position = "F", minutes = 30), app(6, 1, 108, position = "M", minutes = 90))
+                listOf(app(5, 1, 111, position = "F"), app(6, 1, 111, position = "M")) +
+                listOf(app(5, 1, 112, position = "F", minutes = 90), app(6, 1, 112, position = "M", minutes = 30))
 
-        val forms = calculator.calculate(rows).forms.associateBy { it.playerId }
+        val forms = formsOf(rows)
 
-        assertThat(forms.getValue(107).position).isEqualTo("M")
-        assertThat(forms.getValue(108).position).isEqualTo("M")
+        assertThat(forms.getValue(1L to 111L).position).isEqualTo("M")
+        assertThat(forms.getValue(1L to 112L).position).isEqualTo("F")
     }
 
     @Test
-    @DisplayName("팀을 옮긴 선수는 마지막 기록의 팀 최근 경기로 본다")
-    fun usesTeamOfLatestAppearance() {
-        val teamTwo = (1L..6L).map { f -> app(f + 100, 2, 201) }
-        val rows = regulars() + teamTwo + app(3, 1, 109) + app(106, 2, 109)
+    @DisplayName("입력 순서가 달라도, 같은 시각 경기가 있어도 결과가 같다")
+    fun isDeterministic() {
+        val sameKickoff = (11L..16L).map { app(it, 1, 113).copy(kickoff = base) }
+        val rows = regulars() + sameKickoff
 
-        val form = calculator.calculate(rows).forms.first { it.playerId == 109L }
+        val forms = calculator.calculate(rows).forms
 
-        assertThat(form.teamId).isEqualTo(2)
-        assertThat(form.games).isEqualTo(1)
-    }
-
-    @Test
-    @DisplayName("비율 지표는 경기별 비율의 평균이 아니라 합끼리 나눈다")
-    fun ratioStatsDivideSums() {
-        val rows =
-            regulars() +
-                app(5, 1, 110, passesTotal = 10, passesAccurate = 9) +
-                app(6, 1, 110, passesTotal = 2, passesAccurate = 1)
-
-        val stat = calculator.calculate(rows).forms.first { it.playerId == 110L }.stats.getValue("pass_accuracy")
-
-        assertThat(stat.total).isEqualTo(10)
-        assertThat(stat.attempts).isEqualTo(12)
-        assertThat(stat.ratio).isCloseTo(0.833, within(0.001))
-    }
-
-    @Test
-    @DisplayName("횟수 지표는 합계, 90분당 값, 같은 포지션 백분위를 담는다")
-    fun countStatsHavePer90AndPercentile() {
-        val rows =
-            (2L..6L).flatMap { f ->
-                listOf(app(f, 1, 101, shots = 3), app(f, 1, 102, shots = 1), app(f, 1, 103, shots = 0))
-            }
-
-        val stats = calculator.calculate(rows).forms.associate { it.playerId to it.stats.getValue("shots") }
-
-        assertThat(stats.getValue(101).total).isEqualTo(15)
-        assertThat(stats.getValue(101).per90).isEqualTo(3.0)
-        assertThat(stats.getValue(101).pct).isCloseTo(83.3, within(0.1))
-        assertThat(stats.getValue(103).pct).isCloseTo(16.7, within(0.1))
+        assertThat(calculator.calculate(rows.reversed()).forms).isEqualTo(forms)
+        assertThat(forms.first { it.playerId == 113L }.matches.map { it.fixtureId })
+            .containsExactly(16L, 15L, 14L, 13L, 12L)
     }
 }

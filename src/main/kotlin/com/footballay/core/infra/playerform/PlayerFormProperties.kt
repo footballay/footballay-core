@@ -12,8 +12,9 @@ import org.springframework.context.annotation.Configuration
  * ```yaml
  * footballay:
  *   player-form:
+ *     window: 5
+ *     lookback-days: 90
  *     min-minutes: 20
- *     disabled-metrics: [dribbles]
  *     job:
  *       cron: "0 30 7,19 * * ?"
  *       time-zone: Asia/Seoul
@@ -22,12 +23,10 @@ import org.springframework.context.annotation.Configuration
 @ConfigurationProperties(prefix = PlayerFormProperties.PREFIX)
 class PlayerFormProperties {
     var window: Int = 5
+    var lookbackDays: Long = 90
     var minMinutes: Int = 20
     var minGames: Int = 2
     var provisionalHours: Long = 24
-    var staleTeamDays: Long = 45
-    var disabledMetrics: Set<String> = emptySet()
-    var highlightPercentile: Double = 90.0
     var job: Job = Job()
 
     class Job {
@@ -41,12 +40,10 @@ class PlayerFormProperties {
     fun toSettings() =
         PlayerFormSettings(
             window = window,
+            lookbackDays = lookbackDays,
             minMinutes = minMinutes,
             minGames = minGames,
             provisionalHours = provisionalHours,
-            staleTeamDays = staleTeamDays,
-            disabledMetrics = disabledMetrics,
-            highlightPercentile = highlightPercentile,
         )
 
     companion object {

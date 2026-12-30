@@ -4,9 +4,9 @@ import com.footballay.core.common.result.DomainFail
 import com.footballay.core.common.result.DomainResult
 import com.footballay.core.domain.playerform.FixtureForms
 import com.footballay.core.domain.playerform.FormSettingsOverride
-import com.footballay.core.domain.playerform.HighlightedForm
+import com.footballay.core.domain.playerform.PlayerRecentForm
 import com.footballay.core.domain.playerform.model.FormRefreshReport
-import com.footballay.core.domain.playerform.model.MetricStat
+import com.footballay.core.domain.playerform.model.RecentStatsSummary
 
 /**
  * 어드민 선수 폼 화면의 진입점. 웹 계층은 이 facade 만 부릅니다.
@@ -14,19 +14,18 @@ import com.footballay.core.domain.playerform.model.MetricStat
 interface AdminPlayerFormFacade {
     fun findFixtureForms(
         fixtureUid: String,
-        limitPerTeam: Int,
-        includeIneligible: Boolean,
+        featuredPerTeam: Int,
     ): DomainResult<FixtureForms, DomainFail>
 
-    fun findPlayerForms(playerUid: String): List<HighlightedForm>
+    fun findPlayerForm(
+        teamUid: String,
+        playerUid: String,
+    ): DomainResult<PlayerRecentForm, DomainFail>
 
-    fun refresh(leagueUid: String): DomainResult<FormRefreshReport, DomainFail>
+    fun refresh(): DomainResult<FormRefreshReport, DomainFail>
 
     /** 저장하지 않고 계산만 합니다. 결과에 선수·팀 uid 와 이름을 붙여 돌려줍니다. */
-    fun preview(
-        leagueUid: String,
-        override: FormSettingsOverride,
-    ): DomainResult<PlayerFormPreview, DomainFail>
+    fun preview(override: FormSettingsOverride): PlayerFormPreview
 }
 
 data class PlayerFormPreview(
@@ -41,10 +40,12 @@ data class PreviewPlayer(
     val teamUid: String?,
     val teamName: String?,
     val position: String,
-    val formScore: Double,
+    val formScore: Double?,
     val avgRating: Double?,
+    val adjustedRating: Double?,
     val games: Int,
+    val qualifyingGames: Int,
     val minutes: Int,
     val eligible: Boolean,
-    val stats: Map<String, MetricStat>,
+    val summary: RecentStatsSummary,
 )

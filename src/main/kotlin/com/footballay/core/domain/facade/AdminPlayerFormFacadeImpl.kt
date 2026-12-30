@@ -2,14 +2,14 @@ package com.footballay.core.domain.facade
 
 import com.footballay.core.common.result.DomainFail
 import com.footballay.core.common.result.DomainResult
-import com.footballay.core.common.result.map
 import com.footballay.core.domain.playerform.FixtureForms
 import com.footballay.core.domain.playerform.FormPreview
 import com.footballay.core.domain.playerform.FormSettingsOverride
-import com.footballay.core.domain.playerform.HighlightedForm
 import com.footballay.core.domain.playerform.PlayerFormReader
 import com.footballay.core.domain.playerform.PlayerFormRefresher
+import com.footballay.core.domain.playerform.PlayerRecentForm
 import com.footballay.core.domain.playerform.model.FormRefreshReport
+import com.footballay.core.domain.playerform.model.RecentStatsSummary
 import com.footballay.core.domain.playerform.port.CoreNameLookupPort
 import org.springframework.stereotype.Service
 
@@ -21,18 +21,17 @@ class AdminPlayerFormFacadeImpl(
 ) : AdminPlayerFormFacade {
     override fun findFixtureForms(
         fixtureUid: String,
-        limitPerTeam: Int,
-        includeIneligible: Boolean,
-    ): DomainResult<FixtureForms, DomainFail> = reader.findForFixture(fixtureUid, limitPerTeam, includeIneligible)
+        featuredPerTeam: Int,
+    ): DomainResult<FixtureForms, DomainFail> = reader.findForFixture(fixtureUid, featuredPerTeam)
 
-    override fun findPlayerForms(playerUid: String): List<HighlightedForm> = reader.findForPlayer(playerUid)
+    override fun findPlayerForm(
+        teamUid: String,
+        playerUid: String,
+    ): DomainResult<PlayerRecentForm, DomainFail> = reader.findForPlayer(teamUid, playerUid)
 
-    override fun refresh(leagueUid: String): DomainResult<FormRefreshReport, DomainFail> = refresher.refresh(leagueUid)
+    override fun refresh(): DomainResult<FormRefreshReport, DomainFail> = refresher.refresh()
 
-    override fun preview(
-        leagueUid: String,
-        override: FormSettingsOverride,
-    ): DomainResult<PlayerFormPreview, DomainFail> = refresher.preview(leagueUid, override).map(::withNames)
+    override fun preview(override: FormSettingsOverride): PlayerFormPreview = withNames(refresher.preview(override))
 
     private fun withNames(preview: FormPreview): PlayerFormPreview {
         val players = nameLookup.findPlayers(preview.forms.map { it.playerId })
@@ -49,10 +48,12 @@ class AdminPlayerFormFacadeImpl(
                         position = form.position,
                         formScore = form.formScore,
                         avgRating = form.avgRating,
+                        adjustedRating = form.adjustedRating,
                         games = form.games,
+                        qualifyingGames = form.qualifyingGames,
                         minutes = form.minutes,
                         eligible = form.eligible,
-                        stats = form.stats,
+                        summary = RecentStatsSummary.of(form.matches.map { it.minutes to it.stats }),
                     )
                 },
         )

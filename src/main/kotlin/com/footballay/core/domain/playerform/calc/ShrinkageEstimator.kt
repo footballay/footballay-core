@@ -5,13 +5,13 @@ import com.footballay.core.domain.playerform.model.total
 import kotlin.math.sqrt
 
 /**
- * 평점의 리그 사전분포입니다.
+ * 비교 집단(계산에 넣은 출전 기록 전체)의 평점 사전분포입니다.
  *
  * ```
  * 축소 추정값 = (Σ rating×min/90 + μ·k) / (Σ min/90 + k)
  * ```
  *
- * [k] 는 "평균 선수의 가상 경기 수(90분 단위)"입니다. 뛴 시간이 [k] 경기만큼이면 선수 기록과 리그 평균을 반씩 믿습니다.
+ * [k] 는 "평균 선수의 가상 경기 수(90분 단위)"입니다. 뛴 시간이 [k] 경기만큼이면 선수 기록과 비교 집단 평균을 반씩 믿습니다.
  * [tau] 는 선수 간 실제 수준의 표준편차로, 표준점수 z = (추정값 − μ) / τ 의 분모입니다.
  */
 data class RatingPrior(
@@ -42,7 +42,7 @@ enum class KSource {
 }
 
 /**
- * 리그 평균 μ 와 k 를 적률법(method of moments)으로 추정합니다.
+ * 비교 집단 평균 μ 와 k 를 적률법(method of moments)으로 추정합니다.
  *
  * 선수 i 의 평균 평점 rᵢ 의 흩어짐은 "운"과 "실력 차이"가 더해진 것입니다.
  * ```

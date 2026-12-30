@@ -7,6 +7,7 @@ import com.footballay.core.domain.playerform.model.FormChanges
 import com.footballay.core.domain.playerform.model.MatchStats
 import com.footballay.core.domain.playerform.model.PlayerForm
 import com.footballay.core.domain.playerform.model.PlayerFormSettings
+import com.footballay.core.domain.playerform.port.CoreRef
 import com.footballay.core.domain.playerform.port.SquadMember
 import com.footballay.core.domain.playerform.rule.BrokenTeamStatsRule
 import com.footballay.core.domain.playerform.rule.MissingRatingsRule
@@ -46,6 +47,7 @@ import java.time.temporal.ChronoUnit
     ApiSportsFormSourceAdapter::class,
     FixtureContextAdapter::class,
     SquadAdapter::class,
+    CoreNameLookupAdapter::class,
 )
 class PlayerFormPersistenceIntegrationTest {
     @Autowired lateinit var jdbc: JdbcTemplate
@@ -55,6 +57,8 @@ class PlayerFormPersistenceIntegrationTest {
     @Autowired lateinit var source: ApiSportsFormSourceAdapter
 
     @Autowired lateinit var squads: SquadAdapter
+
+    @Autowired lateinit var names: CoreNameLookupAdapter
 
     @Autowired lateinit var fixtureContext: FixtureContextAdapter
 
@@ -173,8 +177,8 @@ class PlayerFormPersistenceIntegrationTest {
 
         assertThat(first.changes).isEqualTo(FormChanges(2, 0, 2, 0))
         assertThat(second.changes).isEqualTo(FormChanges(0, 0, 0, 0))
-        val detail = store.findDetail("home-team", "p-home")!!
-        assertThat(detail.teamName).isEqualTo("Brighton")
+        val detail = store.findByPlayer(40).single()
+        assertThat(detail.team.name).isEqualTo("Brighton")
         assertThat(detail.form.avgRating).isEqualTo(7.4)
         assertThat(detail.form.formScore).isNotNull()
         val match = detail.matches.single()
@@ -183,7 +187,6 @@ class PlayerFormPersistenceIntegrationTest {
         assertThat(match.fixture!!.awayTeamName).isEqualTo("Chelsea")
         assertThat(match.stats)
             .isEqualTo(MatchStats(shots = 3, fouls = 2, passesCompleted = 45, passesAttempted = 50))
-        assertThat(store.findDetail("away-team", "p-home")).isNull()
     }
 
     @Test
@@ -202,7 +205,7 @@ class PlayerFormPersistenceIntegrationTest {
                 Long::class.java,
             ),
         ).containsExactly(6L, 5L, 4L, 3L, 2L)
-        assertThat(store.findDetail("home-team", "p-home")!!.form.formScore).isNull()
+        assertThat(store.findByPlayer(40).single().form.formScore).isNull()
     }
 
     @Test
@@ -217,6 +220,27 @@ class PlayerFormPersistenceIntegrationTest {
         assertThat(home.form.formScore).isEqualTo(55.0)
         assertThat(home.matches.map { it.fixtureUid }).containsExactly("fx1", null)
         assertThat(home.matches.first().stats).isEqualTo(MatchStats(goals = 1))
+    }
+
+    @Test
+    @DisplayName("한 선수의 폼을 팀별로 나눠 읽고, 다른 선수의 폼은 읽지 않는다")
+    fun findsFormsByPlayer() {
+        store.sync(listOf(form(40, 30, listOf(50, 999_999)), form(40, 31, listOf(50)), form(41, 31, listOf(50))))
+
+        val forms = store.findByPlayer(40).associateBy { it.team.uid }
+
+        assertThat(forms.keys).containsExactlyInAnyOrder("home-team", "away-team")
+        assertThat(forms.getValue("home-team").matches.map { it.fixture?.fixtureUid }).containsExactly("fx1", null)
+        assertThat(forms.getValue("away-team").matches).hasSize(1)
+        assertThat(store.findByPlayer(999)).isEmpty()
+    }
+
+    @Test
+    @DisplayName("uid 로 팀과 선수를 찾는다")
+    fun findsCoreRefsByUid() {
+        assertThat(names.findTeam("home-team")).isEqualTo(CoreRef(30, "home-team", "Brighton"))
+        assertThat(names.findPlayer("p-home")).isEqualTo(CoreRef(40, "p-home", "name-p-home"))
+        assertThat(names.findTeam("p-home")).isNull()
     }
 
     @Test
@@ -237,7 +261,7 @@ class PlayerFormPersistenceIntegrationTest {
     fun detailSurvivesDeletedFixture() {
         store.sync(listOf(form(40, 30, listOf(999_999))))
 
-        val match = store.findDetail("home-team", "p-home")!!.matches.single()
+        val match = store.findByPlayer(40).single().matches.single()
 
         assertThat(match.fixture).isNull()
         assertThat(match.stats).isEqualTo(MatchStats(goals = 1))

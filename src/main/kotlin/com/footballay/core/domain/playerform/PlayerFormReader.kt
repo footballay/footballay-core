@@ -3,14 +3,18 @@ package com.footballay.core.domain.playerform
 import com.footballay.core.common.result.DomainFail
 import com.footballay.core.common.result.DomainResult
 import com.footballay.core.domain.playerform.model.RecentStatsSummary
+import com.footballay.core.domain.playerform.port.CoreNameLookupPort
+import com.footballay.core.domain.playerform.port.CoreRef
 import com.footballay.core.domain.playerform.port.FixtureContext
 import com.footballay.core.domain.playerform.port.FixtureContextPort
 import com.footballay.core.domain.playerform.port.FormSummary
 import com.footballay.core.domain.playerform.port.PlayerFormDetail
 import com.footballay.core.domain.playerform.port.PlayerFormStore
+import com.footballay.core.domain.playerform.port.SquadMember
 import com.footballay.core.domain.playerform.port.SquadPort
-import com.footballay.core.domain.playerform.port.TeamRef
+import com.footballay.core.domain.playerform.port.TeamPlayerForm
 import org.springframework.stereotype.Service
+import java.time.Instant
 
 /**
  * 현재 선수단의 선수 한 명과 그 팀에서의 폼입니다.
@@ -29,7 +33,7 @@ data class SquadPlayerForm(
 
 /** @property players 현재 선수단 전원. 폼 점수 높은 순이고, 노출 기준 미달 선수와 폼이 없는 선수가 그 뒤에 옵니다. */
 data class TeamForms(
-    val team: TeamRef,
+    val team: CoreRef,
     val players: List<SquadPlayerForm>,
 )
 
@@ -39,9 +43,15 @@ data class FixtureForms(
     val away: TeamForms?,
 )
 
-data class PlayerRecentForm(
+data class PlayerTeamForm(
     val detail: PlayerFormDetail,
-    val summary: RecentStatsSummary,
+    val recentStats: RecentStatsSummary,
+)
+
+/** @property forms 팀(클럽, 국가대표, 이전 팀)별 폼. 가장 최근에 뛴 팀이 먼저 옵니다. */
+data class PlayerForms(
+    val player: CoreRef,
+    val forms: List<PlayerTeamForm>,
 )
 
 /**
@@ -53,6 +63,7 @@ data class PlayerRecentForm(
 @Service
 class PlayerFormReader(
     private val fixtureContextPort: FixtureContextPort,
+    private val nameLookup: CoreNameLookupPort,
     private val squadPort: SquadPort,
     private val store: PlayerFormStore,
 ) {
@@ -60,51 +71,61 @@ class PlayerFormReader(
     fun findForFixture(fixtureUid: String): DomainResult<FixtureForms, DomainFail> {
         val fixture =
             fixtureContextPort.find(fixtureUid) ?: return DomainResult.Fail(DomainFail.NotFound("Fixture", fixtureUid))
-        val teamIds = listOfNotNull(fixture.home, fixture.away).map { it.id }
-        val members = squadPort.findMembers(teamIds).groupBy { it.teamId }
-        val forms = store.findByTeams(teamIds).associateBy { it.teamId to it.playerId }
-
-        fun teamForms(team: TeamRef?) =
-            team?.let {
-                val players =
-                    members[it.id].orEmpty().map { member ->
-                        val form = forms[member.teamId to member.playerId]
-                        SquadPlayerForm(
-                            playerUid = member.playerUid,
-                            playerName = member.playerName,
-                            form = form?.form,
-                            recentStats =
-                                form?.let { f ->
-                                    RecentStatsSummary.of(
-                                        f.matches.map { m ->
-                                            m.minutes to
-                                                m.stats
-                                        },
-                                    )
-                                },
-                            recentFixtureUids = form?.matches.orEmpty().mapNotNull { m -> m.fixtureUid },
-                        )
-                    }
-                TeamForms(it, players.sortedWith(BEST_FORM_FIRST))
-            }
-
-        return DomainResult.Success(FixtureForms(fixture, teamForms(fixture.home), teamForms(fixture.away)))
-    }
-
-    /** 한 팀에서 뛴 한 선수의 폼, 최근 경기, 최근 경기 합산 통계 */
-    fun findForPlayer(
-        teamUid: String,
-        playerUid: String,
-    ): DomainResult<PlayerRecentForm, DomainFail> {
-        val detail =
-            store.findDetail(teamUid, playerUid)
-                ?: return DomainResult.Fail(DomainFail.NotFound("PlayerForm", "$teamUid/$playerUid"))
+        val teams = teamForms(listOfNotNull(fixture.home, fixture.away))
         return DomainResult.Success(
-            PlayerRecentForm(detail, RecentStatsSummary.of(detail.matches.map { it.minutes to it.stats })),
+            FixtureForms(fixture, fixture.home?.let(teams::getValue), fixture.away?.let(teams::getValue)),
         )
     }
 
+    /** 한 팀 현재 선수단의 폼 */
+    fun findForTeam(teamUid: String): DomainResult<TeamForms, DomainFail> {
+        val team = nameLookup.findTeam(teamUid) ?: return DomainResult.Fail(DomainFail.NotFound("Team", teamUid))
+        return DomainResult.Success(teamForms(listOf(team)).getValue(team))
+    }
+
+    /** 한 선수의 팀별 폼. 최근 기간에 뛴 기록이 없으면 빈 목록입니다. */
+    fun findForPlayer(playerUid: String): DomainResult<PlayerForms, DomainFail> {
+        val player =
+            nameLookup.findPlayer(playerUid) ?: return DomainResult.Fail(DomainFail.NotFound("Player", playerUid))
+        val forms =
+            store
+                .findByPlayer(player.id)
+                .sortedWith(LATEST_TEAM_FIRST)
+                .map { PlayerTeamForm(it, RecentStatsSummary.of(it.matches.map { m -> m.minutes to m.stats })) }
+        return DomainResult.Success(PlayerForms(player, forms))
+    }
+
+    /** 팀이 몇이든 선수단과 폼을 한 번씩만 읽습니다. */
+    private fun teamForms(teams: List<CoreRef>): Map<CoreRef, TeamForms> {
+        val teamIds = teams.map { it.id }
+        val members = squadPort.findMembers(teamIds).groupBy { it.teamId }
+        val forms = store.findByTeams(teamIds).associateBy { it.teamId to it.playerId }
+        return teams.associateWith { team ->
+            val players = members[team.id].orEmpty().map { squadPlayerForm(it, forms[it.teamId to it.playerId]) }
+            TeamForms(team, players.sortedWith(BEST_FORM_FIRST))
+        }
+    }
+
+    private fun squadPlayerForm(
+        member: SquadMember,
+        form: TeamPlayerForm?,
+    ) = SquadPlayerForm(
+        playerUid = member.playerUid,
+        playerName = member.playerName,
+        form = form?.form,
+        recentStats = form?.let { RecentStatsSummary.of(it.matches.map { m -> m.minutes to m.stats }) },
+        recentFixtureUids = form?.matches.orEmpty().mapNotNull { it.fixtureUid },
+    )
+
     private companion object {
+        val LATEST_TEAM_FIRST =
+            compareByDescending<PlayerFormDetail, Instant?>(nullsFirst()) {
+                it.matches.firstNotNullOfOrNull { m ->
+                    m.fixture?.kickoff
+                }
+            }
+                .thenBy { it.team.uid }
+
         val BEST_FORM_FIRST =
             compareByDescending<SquadPlayerForm, Double?>(nullsFirst()) { it.form?.formScore }
                 .thenByDescending { it.form != null }

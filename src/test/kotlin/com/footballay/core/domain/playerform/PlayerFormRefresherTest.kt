@@ -162,9 +162,6 @@ class PlayerFormRefresherTest {
 
         override fun findByTeams(teamIds: Collection<Long>): List<TeamPlayerForm> = emptyList()
 
-        override fun findDetail(
-            teamUid: String,
-            playerUid: String,
-        ): PlayerFormDetail? = null
+        override fun findByPlayer(playerId: Long): List<PlayerFormDetail> = emptyList()
     }
 }

@@ -3,7 +3,8 @@ package com.footballay.core.web.admin.playerform.dto
 import com.footballay.core.domain.facade.PlayerFormPreview
 import com.footballay.core.domain.facade.PreviewPlayer
 import com.footballay.core.domain.playerform.FixtureForms
-import com.footballay.core.domain.playerform.PlayerRecentForm
+import com.footballay.core.domain.playerform.PlayerForms
+import com.footballay.core.domain.playerform.PlayerTeamForm
 import com.footballay.core.domain.playerform.SquadPlayerForm
 import com.footballay.core.domain.playerform.TeamForms
 import com.footballay.core.domain.playerform.model.FormRefreshReport
@@ -83,9 +84,7 @@ data class RecentMatchResponse(
     }
 }
 
-data class PlayerFormDetailResponse(
-    val playerUid: String,
-    val playerName: String,
+data class PlayerTeamFormResponse(
     val teamUid: String,
     val teamName: String,
     val form: FormSummary,
@@ -93,16 +92,26 @@ data class PlayerFormDetailResponse(
     val matches: List<RecentMatchResponse>,
 ) {
     companion object {
-        fun from(recent: PlayerRecentForm) =
-            PlayerFormDetailResponse(
-                playerUid = recent.detail.playerUid,
-                playerName = recent.detail.playerName,
-                teamUid = recent.detail.teamUid,
-                teamName = recent.detail.teamName,
-                form = recent.detail.form,
-                recentStats = recent.summary,
-                matches = recent.detail.matches.map(RecentMatchResponse::from),
+        fun from(form: PlayerTeamForm) =
+            PlayerTeamFormResponse(
+                teamUid = form.detail.team.uid,
+                teamName = form.detail.team.name,
+                form = form.detail.form,
+                recentStats = form.recentStats,
+                matches = form.detail.matches.map(RecentMatchResponse::from),
             )
+    }
+}
+
+/** @property forms 최근 기간에 뛴 팀별 폼. 가장 최근에 뛴 팀이 먼저이고, 뛴 기록이 없으면 비어 있습니다. */
+data class PlayerFormsResponse(
+    val playerUid: String,
+    val playerName: String,
+    val forms: List<PlayerTeamFormResponse>,
+) {
+    companion object {
+        fun from(forms: PlayerForms) =
+            PlayerFormsResponse(forms.player.uid, forms.player.name, forms.forms.map(PlayerTeamFormResponse::from))
     }
 }
 

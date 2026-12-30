@@ -1,8 +1,8 @@
 package com.footballay.core.infra.playerform
 
+import com.footballay.core.domain.playerform.port.CoreRef
 import com.footballay.core.domain.playerform.port.FixtureContext
 import com.footballay.core.domain.playerform.port.FixtureContextPort
-import com.footballay.core.domain.playerform.port.TeamRef
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
 import org.springframework.stereotype.Component
 import java.sql.ResultSet
@@ -34,9 +34,9 @@ class FixtureContextAdapter(
                 )
             }.firstOrNull()
 
-    private fun ResultSet.team(prefix: String): TeamRef? {
+    private fun ResultSet.team(prefix: String): CoreRef? {
         val id = getLong("${prefix}_id")
         if (wasNull()) return null
-        return TeamRef(id, getString("${prefix}_uid"), getString("${prefix}_name"))
+        return CoreRef(id, getString("${prefix}_uid"), getString("${prefix}_name"))
     }
 }

@@ -8,10 +8,12 @@ import com.footballay.core.domain.playerform.model.PriorSummary
 import com.footballay.core.domain.playerform.model.RecentStatsSummary
 import com.footballay.core.domain.playerform.port.FormSummary
 import com.footballay.core.web.admin.playerform.dto.FixtureFormsResponse
-import com.footballay.core.web.admin.playerform.dto.PlayerFormDetailResponse
 import com.footballay.core.web.admin.playerform.dto.PlayerFormPreviewRequest
 import com.footballay.core.web.admin.playerform.dto.PlayerFormPreviewResponse
+import com.footballay.core.web.admin.playerform.dto.PlayerFormsResponse
+import com.footballay.core.web.admin.playerform.dto.PlayerTeamFormResponse
 import com.footballay.core.web.admin.playerform.dto.RecentMatchResponse
+import com.footballay.core.web.admin.playerform.dto.TeamFormsResponse
 import com.footballay.core.web.admin.playerform.service.AdminPlayerFormWebService
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
@@ -20,6 +22,7 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.given
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 import org.springframework.boot.test.context.SpringBootTest
@@ -49,7 +52,7 @@ class AdminPlayerFormControllerTest(
             .willReturn(DomainResult.Success(FixtureFormsResponse("fx1", null, null, null)))
 
         mockMvc
-            .get("/api/v1/admin/player-forms/fixtures/{fixtureUid}", "fx1")
+            .get("/api/v1/admin/fixtures/{fixtureUid}/player-forms", "fx1")
             .andExpect {
                 status { isOk() }
                 jsonPath("$.fixtureUid") { value("fx1") }
@@ -63,35 +66,47 @@ class AdminPlayerFormControllerTest(
         given(webService.findFixtureForms("missing"))
             .willReturn(DomainResult.Fail(DomainFail.NotFound("Fixture", "missing")))
 
-        mockMvc.get("/api/v1/admin/player-forms/fixtures/{fixtureUid}", "missing").andExpect { status { isNotFound() } }
+        mockMvc.get("/api/v1/admin/fixtures/{fixtureUid}/player-forms", "missing").andExpect { status { isNotFound() } }
     }
 
     @WithMockUser(roles = ["ADMIN"])
     @Test
-    @DisplayName("한 선수의 최근 활약은 팀과 선수로 찾고, 원본 null 은 null 그대로 내보낸다")
-    fun getPlayerForm_delegates() {
-        val stats = MatchStats(shots = 3)
-        given(webService.findPlayerForm("t1", "p1")).willReturn(
-            DomainResult.Success(
-                PlayerFormDetailResponse(
-                    playerUid = "p1",
-                    playerName = "Player",
-                    teamUid = "t1",
-                    teamName = "Team",
-                    form = FormSummary("F", null, 7.0, 6.9, 1, 1, 90, false),
-                    recentStats = RecentStatsSummary.of(listOf(90 to stats)),
-                    matches = listOf(RecentMatchResponse(null, 90, 7.0, stats)),
-                ),
-            ),
-        )
+    @DisplayName("한 팀 선수단 폼 조회")
+    fun getTeamForms_delegates() {
+        given(webService.findTeamForms("t1"))
+            .willReturn(DomainResult.Success(TeamFormsResponse("t1", "Team", emptyList())))
 
-        mockMvc.get("/api/v1/admin/player-forms/teams/{teamUid}/players/{playerUid}", "t1", "p1").andExpect {
+        mockMvc.get("/api/v1/admin/teams/{teamUid}/player-forms", "t1").andExpect {
             status { isOk() }
-            jsonPath("$.form.eligible") { value(false) }
-            jsonPath("$.form.formScore") { value(null) }
-            jsonPath("$.recentStats.shots.total") { value(3) }
-            jsonPath("$.recentStats.goals.total") { value(0) }
-            jsonPath("$.matches[0].stats.goals") { value(null) }
+            jsonPath("$.teamUid") { value("t1") }
+        }
+    }
+
+    @WithMockUser(roles = ["ADMIN"])
+    @Test
+    @DisplayName("선수 폼은 팀별 목록이고, 원본 null 은 null 그대로 내보낸다")
+    fun getPlayerForms_delegates() {
+        val stats = MatchStats(shots = 3)
+        val form =
+            PlayerTeamFormResponse(
+                teamUid = "t1",
+                teamName = "Team",
+                form = FormSummary("F", null, 7.0, 6.9, 1, 1, 90, false),
+                recentStats = RecentStatsSummary.of(listOf(90 to stats)),
+                matches = listOf(RecentMatchResponse(null, 90, 7.0, stats)),
+            )
+        given(webService.findPlayerForms("p1"))
+            .willReturn(DomainResult.Success(PlayerFormsResponse("p1", "Player", listOf(form))))
+
+        mockMvc.get("/api/v1/admin/players/{playerUid}/forms", "p1").andExpect {
+            status { isOk() }
+            jsonPath("$.playerUid") { value("p1") }
+            jsonPath("$.forms[0].teamUid") { value("t1") }
+            jsonPath("$.forms[0].form.eligible") { value(false) }
+            jsonPath("$.forms[0].form.formScore") { value(null) }
+            jsonPath("$.forms[0].recentStats.shots.total") { value(3) }
+            jsonPath("$.forms[0].recentStats.goals.total") { value(0) }
+            jsonPath("$.forms[0].matches[0].stats.goals") { value(null) }
         }
     }
 
@@ -148,10 +163,10 @@ class AdminPlayerFormControllerTest(
     @Test
     @DisplayName("ADMIN 이 아니면 어드민 API 를 부를 수 없다")
     fun nonAdmin_isRejected() {
-        mockMvc.get("/api/v1/admin/player-forms/teams/{teamUid}/players/{playerUid}", "t1", "p1").andExpect {
-            status { isForbidden() }
+        listOf("fixtures/x/player-forms", "teams/x/player-forms", "players/x/forms").forEach {
+            mockMvc.get("/api/v1/admin/$it").andExpect { status { isForbidden() } }
         }
 
-        verify(webService, never()).findPlayerForm(any(), any())
+        verifyNoInteractions(webService)
     }
 }

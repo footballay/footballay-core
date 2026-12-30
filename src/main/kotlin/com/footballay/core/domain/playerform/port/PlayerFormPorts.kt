@@ -38,11 +38,8 @@ interface PlayerFormStore {
     /** 팀들에 저장된 폼과 계산에 쓴 경기. 지금은 팀을 떠난 선수의 폼도 들어 있으므로 현재 선수단은 [SquadPort] 로 정합니다. */
     fun findByTeams(teamIds: Collection<Long>): List<TeamPlayerForm>
 
-    /** 한 팀에서 뛴 한 선수의 폼과 계산에 쓴 경기. 계산된 적이 없으면 null */
-    fun findDetail(
-        teamUid: String,
-        playerUid: String,
-    ): PlayerFormDetail?
+    /** 한 선수의 팀별 폼과 계산에 쓴 경기. 최근 기간에 뛴 팀마다 하나씩이고, 순서는 정해져 있지 않습니다. */
+    fun findByPlayer(playerId: Long): List<PlayerFormDetail>
 }
 
 data class FormSummary(
@@ -71,11 +68,9 @@ data class FormMatch(
     val stats: MatchStats,
 )
 
+/** @property matches 계산에 쓴 경기. 최신순 */
 data class PlayerFormDetail(
-    val playerUid: String,
-    val playerName: String,
-    val teamUid: String,
-    val teamName: String,
+    val team: CoreRef,
     val form: FormSummary,
     val matches: List<RecentMatch>,
 )
@@ -119,18 +114,17 @@ interface FixtureContextPort {
 data class FixtureContext(
     val fixtureUid: String,
     val kickoff: Instant?,
-    val home: TeamRef?,
-    val away: TeamRef?,
+    val home: CoreRef?,
+    val away: CoreRef?,
 )
 
-data class TeamRef(
-    val id: Long,
-    val uid: String,
-    val name: String,
-)
-
-/** core 선수·팀 id → uid·이름. 미리보기처럼 저장 전 결과에 이름을 붙일 때 씁니다. */
+/** core 선수·팀의 id, uid, 이름 찾기 */
 interface CoreNameLookupPort {
+    fun findPlayer(uid: String): CoreRef?
+
+    fun findTeam(uid: String): CoreRef?
+
+    /** 미리보기처럼 저장 전 결과에 이름을 붙일 때 씁니다. */
     fun findPlayers(ids: Collection<Long>): Map<Long, CoreRef>
 
     fun findTeams(ids: Collection<Long>): Map<Long, CoreRef>

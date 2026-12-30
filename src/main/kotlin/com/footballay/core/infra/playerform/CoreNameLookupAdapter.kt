@@ -13,6 +13,14 @@ class CoreNameLookupAdapter(
     private val teamCoreRepository: TeamCoreRepository,
 ) : CoreNameLookupPort {
     @Transactional(readOnly = true)
+    override fun findPlayer(uid: String): CoreRef? =
+        playerCoreRepository.findByUid(uid)?.let { p -> p.id?.let { CoreRef(it, p.uid, p.name) } }
+
+    @Transactional(readOnly = true)
+    override fun findTeam(uid: String): CoreRef? =
+        teamCoreRepository.findByUid(uid)?.let { t -> t.id?.let { CoreRef(it, t.uid, t.name) } }
+
+    @Transactional(readOnly = true)
     override fun findPlayers(ids: Collection<Long>): Map<Long, CoreRef> =
         if (ids.isEmpty()) {
             emptyMap()

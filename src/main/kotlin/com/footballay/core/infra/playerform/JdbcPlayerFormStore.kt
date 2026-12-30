@@ -4,12 +4,13 @@ import com.footballay.core.domain.playerform.model.FormAppearance
 import com.footballay.core.domain.playerform.model.FormChanges
 import com.footballay.core.domain.playerform.model.MatchStats
 import com.footballay.core.domain.playerform.model.PlayerForm
+import com.footballay.core.domain.playerform.port.FormMatch
 import com.footballay.core.domain.playerform.port.FormSummary
 import com.footballay.core.domain.playerform.port.PlayerFormDetail
 import com.footballay.core.domain.playerform.port.PlayerFormStore
 import com.footballay.core.domain.playerform.port.RecentFixture
 import com.footballay.core.domain.playerform.port.RecentMatch
-import com.footballay.core.domain.playerform.port.SquadPlayer
+import com.footballay.core.domain.playerform.port.TeamPlayerForm
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
 import org.springframework.stereotype.Component
@@ -51,16 +52,15 @@ class JdbcPlayerFormStore(
         )
     }
 
-    override fun findSquads(teamIds: Collection<Long>): List<SquadPlayer> {
+    override fun findByTeams(teamIds: Collection<Long>): List<TeamPlayerForm> {
         if (teamIds.isEmpty()) return emptyList()
-        return jdbc.query(SQUAD_SQL, mapOf("teamIds" to teamIds)) { rs, _ ->
-            SquadPlayer(
-                teamId = rs.getLong("squad_team_id"),
-                playerUid = rs.getString("player_uid"),
-                playerName = rs.getString("player_name"),
-                form = if (rs.getString("position") == null) null else rs.toForm(),
-            )
+        val rowsByPlayer = LinkedHashMap<Pair<Long, Long>, Pair<FormSummary, MutableList<FormMatch>>>()
+        jdbc.query(TEAMS_SQL, mapOf("teamIds" to teamIds)) { rs ->
+            val key = rs.getLong("team_core_id") to rs.getLong("player_core_id")
+            rowsByPlayer.getOrPut(key) { rs.toForm() to mutableListOf() }.second +=
+                FormMatch(rs.getString("fixture_uid"), rs.getInt("match_minutes"), rs.toStats())
         }
+        return rowsByPlayer.map { (key, value) -> TeamPlayerForm(key.first, key.second, value.first, value.second) }
     }
 
     override fun findDetail(
@@ -155,23 +155,25 @@ class JdbcPlayerFormStore(
                 },
             minutes = getInt("match_minutes"),
             rating = getBigDecimal("rating")?.toDouble(),
-            stats =
-                MatchStats(
-                    goals = getNullableInt("goals"),
-                    assists = getNullableInt("assists"),
-                    shots = getNullableInt("shots"),
-                    shotsOnTarget = getNullableInt("shots_on_target"),
-                    keyPasses = getNullableInt("key_passes"),
-                    tackles = getNullableInt("tackles"),
-                    interceptions = getNullableInt("interceptions"),
-                    dribbles = getNullableInt("dribbles"),
-                    saves = getNullableInt("saves"),
-                    fouls = getNullableInt("fouls"),
-                    passesCompleted = getNullableInt("passes_completed"),
-                    passesAttempted = getNullableInt("passes_attempted"),
-                    duelsWon = getNullableInt("duels_won"),
-                    duelsTotal = getNullableInt("duels_total"),
-                ),
+            stats = toStats(),
+        )
+
+    private fun ResultSet.toStats() =
+        MatchStats(
+            goals = getNullableInt("goals"),
+            assists = getNullableInt("assists"),
+            shots = getNullableInt("shots"),
+            shotsOnTarget = getNullableInt("shots_on_target"),
+            keyPasses = getNullableInt("key_passes"),
+            tackles = getNullableInt("tackles"),
+            interceptions = getNullableInt("interceptions"),
+            dribbles = getNullableInt("dribbles"),
+            saves = getNullableInt("saves"),
+            fouls = getNullableInt("fouls"),
+            passesCompleted = getNullableInt("passes_completed"),
+            passesAttempted = getNullableInt("passes_attempted"),
+            duelsWon = getNullableInt("duels_won"),
+            duelsTotal = getNullableInt("duels_total"),
         )
 
     private fun ResultSet.getNullableInt(column: String): Int? = getInt(column).takeUnless { wasNull() }
@@ -268,26 +270,29 @@ class JdbcPlayerFormStore(
             "pf.position, pf.form_score, pf.avg_rating, pf.adjusted_rating, pf.games, pf.qualifying_games, " +
                 "pf.minutes, pf.eligible"
 
-        /** 선수단 테이블에 (팀, 선수) 유니크가 없어 중복 행이 있을 수 있으므로 DISTINCT 로 거릅니다. */
-        val SQUAD_SQL =
-            """
-            SELECT squad.team_core_id AS squad_team_id, pc.uid AS player_uid, pc.name AS player_name, $FORM_COLUMNS
-            FROM (SELECT DISTINCT team_core_id, player_core_id
-                  FROM team_player_core
-                  WHERE team_core_id IN (:teamIds)) squad
-            JOIN player_core pc ON pc.id = squad.player_core_id
-            LEFT JOIN player_form pf
-                ON pf.team_core_id = squad.team_core_id AND pf.player_core_id = squad.player_core_id
-            """.trimIndent()
+        const val STATS_COLUMNS =
+            "s.minutes AS match_minutes, s.goals, s.assists, s.shots, s.shots_on_target, s.key_passes, s.tackles, " +
+                "s.interceptions, s.dribbles, s.saves, s.fouls, s.passes_completed, s.passes_attempted, " +
+                "s.duels_won, s.duels_total"
 
         /** 폼과 경기를 한 문장으로 읽어, 읽는 사이에 갱신이 끼어도 서로 다른 시점이 섞이지 않습니다. */
+        val TEAMS_SQL =
+            """
+            SELECT pf.team_core_id, pf.player_core_id, $FORM_COLUMNS, $STATS_COLUMNS, f.uid AS fixture_uid
+            FROM player_form pf
+            JOIN player_recent_match_stats s
+                ON s.team_core_id = pf.team_core_id AND s.player_core_id = pf.player_core_id
+            LEFT JOIN fixture_core f ON f.id = s.fixture_core_id
+            WHERE pf.team_core_id IN (:teamIds)
+            ORDER BY pf.team_core_id, pf.player_core_id, s.recent_order
+            """.trimIndent()
+
+        /** [TEAMS_SQL] 과 같은 이유로 한 문장으로 읽습니다. */
         val DETAIL_SQL =
             """
             SELECT pc.uid AS player_uid, pc.name AS player_name, tc.uid AS team_uid, tc.name AS team_name,
                    $FORM_COLUMNS,
-                   s.minutes AS match_minutes, s.rating, s.goals, s.assists, s.shots, s.shots_on_target,
-                   s.key_passes, s.tackles, s.interceptions, s.dribbles, s.saves, s.fouls,
-                   s.passes_completed, s.passes_attempted, s.duels_won, s.duels_total,
+                   $STATS_COLUMNS, s.rating,
                    f.uid AS fixture_uid, f.kickoff, f.goals_home, f.goals_away, lc.name AS league_name,
                    ht.name AS home_team_name, awt.name AS away_team_name
             FROM team_core tc

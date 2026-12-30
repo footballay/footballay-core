@@ -4,6 +4,7 @@ import com.footballay.core.common.result.DomainFail
 import com.footballay.core.common.result.DomainResult
 import com.footballay.core.common.result.map
 import com.footballay.core.domain.facade.AdminPlayerFormFacade
+import com.footballay.core.domain.facade.PlayerFormFacade
 import com.footballay.core.domain.playerform.FormSettingsOverride
 import com.footballay.core.domain.playerform.model.FormRefreshReport
 import com.footballay.core.web.admin.playerform.dto.FixtureFormsResponse
@@ -15,29 +16,27 @@ import org.springframework.stereotype.Service
 
 @Service
 class AdminPlayerFormWebService(
-    private val facade: AdminPlayerFormFacade,
+    private val playerFormFacade: PlayerFormFacade,
+    private val adminFacade: AdminPlayerFormFacade,
 ) {
     @PreAuthorize("hasRole('ADMIN')")
-    fun findFixtureForms(
-        fixtureUid: String,
-        featuredPerTeam: Int,
-    ): DomainResult<FixtureFormsResponse, DomainFail> =
-        facade.findFixtureForms(fixtureUid, featuredPerTeam).map(FixtureFormsResponse::from)
+    fun findFixtureForms(fixtureUid: String): DomainResult<FixtureFormsResponse, DomainFail> =
+        playerFormFacade.findFixtureForms(fixtureUid).map(FixtureFormsResponse::from)
 
     @PreAuthorize("hasRole('ADMIN')")
     fun findPlayerForm(
         teamUid: String,
         playerUid: String,
     ): DomainResult<PlayerFormDetailResponse, DomainFail> =
-        facade.findPlayerForm(teamUid, playerUid).map(PlayerFormDetailResponse::from)
+        playerFormFacade.findPlayerForm(teamUid, playerUid).map(PlayerFormDetailResponse::from)
 
     @PreAuthorize("hasRole('ADMIN')")
-    fun refresh(): DomainResult<FormRefreshReport, DomainFail> = facade.refresh()
+    fun refresh(): DomainResult<FormRefreshReport, DomainFail> = adminFacade.refresh()
 
     @PreAuthorize("hasRole('ADMIN')")
     fun preview(request: PlayerFormPreviewRequest): PlayerFormPreviewResponse =
         PlayerFormPreviewResponse.from(
-            facade.preview(
+            adminFacade.preview(
                 FormSettingsOverride(
                     window = request.window,
                     lookbackDays = request.lookbackDays,

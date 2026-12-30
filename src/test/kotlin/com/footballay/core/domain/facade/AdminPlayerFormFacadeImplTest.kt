@@ -2,7 +2,6 @@ package com.footballay.core.domain.facade
 
 import com.footballay.core.domain.playerform.FormPreview
 import com.footballay.core.domain.playerform.FormSettingsOverride
-import com.footballay.core.domain.playerform.PlayerFormReader
 import com.footballay.core.domain.playerform.PlayerFormRefresher
 import com.footballay.core.domain.playerform.model.FormRefreshReport
 import com.footballay.core.domain.playerform.model.PlayerForm
@@ -15,10 +14,9 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 
 class AdminPlayerFormFacadeImplTest {
-    private val reader: PlayerFormReader = mock()
     private val refresher: PlayerFormRefresher = mock()
     private val nameLookup: CoreNameLookupPort = mock()
-    private val facade = AdminPlayerFormFacadeImpl(reader, refresher, nameLookup)
+    private val facade = AdminPlayerFormFacadeImpl(refresher, nameLookup)
 
     @Test
     fun `미리보기 결과에 선수와 팀의 uid와 이름을 붙이고 core에 없으면 null로 둔다`() {

@@ -4,6 +4,7 @@ import com.footballay.core.domain.facade.PlayerFormPreview
 import com.footballay.core.domain.facade.PreviewPlayer
 import com.footballay.core.domain.playerform.FixtureForms
 import com.footballay.core.domain.playerform.PlayerRecentForm
+import com.footballay.core.domain.playerform.SquadPlayerForm
 import com.footballay.core.domain.playerform.TeamForms
 import com.footballay.core.domain.playerform.model.FormRefreshReport
 import com.footballay.core.domain.playerform.model.MatchStats
@@ -11,37 +12,42 @@ import com.footballay.core.domain.playerform.model.RecentStatsSummary
 import com.footballay.core.domain.playerform.port.FormSummary
 import com.footballay.core.domain.playerform.port.RecentFixture
 import com.footballay.core.domain.playerform.port.RecentMatch
-import com.footballay.core.domain.playerform.port.SquadPlayer
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
 import java.time.Instant
 
-/** @property form 최근 기간에 이 팀에서 뛴 기록이 없으면 null. 뛰었지만 표본이 부족하면 `eligible=false`, `formScore=null` 입니다. */
+/**
+ * @property form 최근 기간에 이 팀에서 뛴 기록이 없으면 null. 뛰었지만 표본이 부족하면 `eligible=false`, `formScore=null` 입니다.
+ * @property recentStats 최근 경기 합산 통계. [form] 이 null 이면 null
+ * @property recentFixtureUids 계산에 쓴 경기. 최신순
+ */
 data class SquadPlayerResponse(
     val playerUid: String,
     val playerName: String,
     val form: FormSummary?,
+    val recentStats: RecentStatsSummary?,
+    val recentFixtureUids: List<String>,
 ) {
     companion object {
-        fun from(player: SquadPlayer) = SquadPlayerResponse(player.playerUid, player.playerName, player.form)
+        fun from(player: SquadPlayerForm) =
+            SquadPlayerResponse(
+                playerUid = player.playerUid,
+                playerName = player.playerName,
+                form = player.form,
+                recentStats = player.recentStats,
+                recentFixtureUids = player.recentFixtureUids,
+            )
     }
 }
 
-/** @property featuredPlayerUids 주목할 선수. [players] 안의 선수를 가리킵니다. */
 data class TeamFormsResponse(
     val teamUid: String,
     val teamName: String,
-    val featuredPlayerUids: List<String>,
     val players: List<SquadPlayerResponse>,
 ) {
     companion object {
         fun from(team: TeamForms) =
-            TeamFormsResponse(
-                teamUid = team.team.uid,
-                teamName = team.team.name,
-                featuredPlayerUids = team.featured.map { it.playerUid },
-                players = team.players.map(SquadPlayerResponse::from),
-            )
+            TeamFormsResponse(team.team.uid, team.team.name, team.players.map(SquadPlayerResponse::from))
     }
 }
 
@@ -83,7 +89,7 @@ data class PlayerFormDetailResponse(
     val teamUid: String,
     val teamName: String,
     val form: FormSummary,
-    val summary: RecentStatsSummary,
+    val recentStats: RecentStatsSummary,
     val matches: List<RecentMatchResponse>,
 ) {
     companion object {
@@ -94,7 +100,7 @@ data class PlayerFormDetailResponse(
                 teamUid = recent.detail.teamUid,
                 teamName = recent.detail.teamName,
                 form = recent.detail.form,
-                summary = recent.summary,
+                recentStats = recent.summary,
                 matches = recent.detail.matches.map(RecentMatchResponse::from),
             )
     }

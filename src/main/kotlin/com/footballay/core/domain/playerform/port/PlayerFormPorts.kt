@@ -35,8 +35,8 @@ interface PlayerFormStore {
     /** 전체 결과를 [forms] 와 같게 맞춥니다. 바뀐 행만 쓰고, 결과에서 빠진 행은 지웁니다. [exclusively] 안에서 부릅니다. */
     fun sync(forms: List<PlayerForm>): FormChanges
 
-    /** 팀들의 현재 선수단과 폼. 폼이 없는 선수도 들어오고, 선수단에 없는 선수의 폼은 들어오지 않습니다. */
-    fun findSquads(teamIds: Collection<Long>): List<SquadPlayer>
+    /** 팀들에 저장된 폼과 계산에 쓴 경기. 지금은 팀을 떠난 선수의 폼도 들어 있으므로 현재 선수단은 [SquadPort] 로 정합니다. */
+    fun findByTeams(teamIds: Collection<Long>): List<TeamPlayerForm>
 
     /** 한 팀에서 뛴 한 선수의 폼과 계산에 쓴 경기. 계산된 적이 없으면 null */
     fun findDetail(
@@ -56,11 +56,19 @@ data class FormSummary(
     val eligible: Boolean,
 )
 
-data class SquadPlayer(
+/** @property matches 계산에 쓴 경기. 최신순 */
+data class TeamPlayerForm(
     val teamId: Long,
-    val playerUid: String,
-    val playerName: String,
-    val form: FormSummary?,
+    val playerId: Long,
+    val form: FormSummary,
+    val matches: List<FormMatch>,
+)
+
+/** @property fixtureUid 계산 뒤에 경기가 core 에서 사라졌으면 null */
+data class FormMatch(
+    val fixtureUid: String?,
+    val minutes: Int,
+    val stats: MatchStats,
 )
 
 data class PlayerFormDetail(
@@ -88,6 +96,19 @@ data class RecentFixture(
     val awayTeamName: String?,
     val goalsHome: Int?,
     val goalsAway: Int?,
+)
+
+/** 팀 → 현재 선수단 */
+interface SquadPort {
+    /** 선수단에 등록된 선수. 팀마다 한 선수는 한 번만 나옵니다. */
+    fun findMembers(teamIds: Collection<Long>): List<SquadMember>
+}
+
+data class SquadMember(
+    val teamId: Long,
+    val playerId: Long,
+    val playerUid: String,
+    val playerName: String,
 )
 
 /** 경기 → 홈·원정 */

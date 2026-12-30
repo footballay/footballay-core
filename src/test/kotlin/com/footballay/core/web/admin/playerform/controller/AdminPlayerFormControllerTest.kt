@@ -43,13 +43,13 @@ class AdminPlayerFormControllerTest(
 
     @WithMockUser(roles = ["ADMIN"])
     @Test
-    @DisplayName("경기 양 팀 폼 조회는 featured 를 webservice 에 넘긴다")
+    @DisplayName("경기 양 팀 폼 조회")
     fun getFixtureForms_delegates() {
-        given(webService.findFixtureForms(eq("fx1"), eq(5)))
+        given(webService.findFixtureForms("fx1"))
             .willReturn(DomainResult.Success(FixtureFormsResponse("fx1", null, null, null)))
 
         mockMvc
-            .get("/api/v1/admin/player-forms/fixtures/{fixtureUid}", "fx1") { param("featured", "5") }
+            .get("/api/v1/admin/player-forms/fixtures/{fixtureUid}", "fx1")
             .andExpect {
                 status { isOk() }
                 jsonPath("$.fixtureUid") { value("fx1") }
@@ -60,7 +60,7 @@ class AdminPlayerFormControllerTest(
     @Test
     @DisplayName("없는 경기는 404")
     fun getFixtureForms_notFound() {
-        given(webService.findFixtureForms(eq("missing"), eq(3)))
+        given(webService.findFixtureForms("missing"))
             .willReturn(DomainResult.Fail(DomainFail.NotFound("Fixture", "missing")))
 
         mockMvc.get("/api/v1/admin/player-forms/fixtures/{fixtureUid}", "missing").andExpect { status { isNotFound() } }
@@ -79,7 +79,7 @@ class AdminPlayerFormControllerTest(
                     teamUid = "t1",
                     teamName = "Team",
                     form = FormSummary("F", null, 7.0, 6.9, 1, 1, 90, false),
-                    summary = RecentStatsSummary.of(listOf(90 to stats)),
+                    recentStats = RecentStatsSummary.of(listOf(90 to stats)),
                     matches = listOf(RecentMatchResponse(null, 90, 7.0, stats)),
                 ),
             ),
@@ -89,8 +89,8 @@ class AdminPlayerFormControllerTest(
             status { isOk() }
             jsonPath("$.form.eligible") { value(false) }
             jsonPath("$.form.formScore") { value(null) }
-            jsonPath("$.summary.shots.total") { value(3) }
-            jsonPath("$.summary.goals.total") { value(0) }
+            jsonPath("$.recentStats.shots.total") { value(3) }
+            jsonPath("$.recentStats.goals.total") { value(0) }
             jsonPath("$.matches[0].stats.goals") { value(null) }
         }
     }

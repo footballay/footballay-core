@@ -10,7 +10,7 @@ import com.footballay.core.domain.playerform.port.FormSource
 import com.footballay.core.domain.playerform.port.FormSourcePort
 import com.footballay.core.domain.playerform.port.PlayerFormDetail
 import com.footballay.core.domain.playerform.port.PlayerFormStore
-import com.footballay.core.domain.playerform.port.SquadPlayer
+import com.footballay.core.domain.playerform.port.TeamPlayerForm
 import com.footballay.core.domain.playerform.rule.BrokenTeamStatsRule
 import com.footballay.core.domain.playerform.rule.MissingRatingsRule
 import com.footballay.core.domain.playerform.rule.ProvisionalMatchRule
@@ -160,7 +160,7 @@ class PlayerFormRefresherTest {
             return FormChanges(forms.size, 0, forms.sumOf { it.games }, 0)
         }
 
-        override fun findSquads(teamIds: Collection<Long>): List<SquadPlayer> = emptyList()
+        override fun findByTeams(teamIds: Collection<Long>): List<TeamPlayerForm> = emptyList()
 
         override fun findDetail(
             teamUid: String,

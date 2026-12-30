@@ -7,6 +7,7 @@ import com.footballay.core.domain.playerform.model.FormChanges
 import com.footballay.core.domain.playerform.model.MatchStats
 import com.footballay.core.domain.playerform.model.PlayerForm
 import com.footballay.core.domain.playerform.model.PlayerFormSettings
+import com.footballay.core.domain.playerform.port.SquadMember
 import com.footballay.core.domain.playerform.rule.BrokenTeamStatsRule
 import com.footballay.core.domain.playerform.rule.MissingRatingsRule
 import com.footballay.core.domain.playerform.rule.ProvisionalMatchRule
@@ -44,6 +45,7 @@ import java.time.temporal.ChronoUnit
     JdbcPlayerFormStore::class,
     ApiSportsFormSourceAdapter::class,
     FixtureContextAdapter::class,
+    SquadAdapter::class,
 )
 class PlayerFormPersistenceIntegrationTest {
     @Autowired lateinit var jdbc: JdbcTemplate
@@ -51,6 +53,8 @@ class PlayerFormPersistenceIntegrationTest {
     @Autowired lateinit var store: JdbcPlayerFormStore
 
     @Autowired lateinit var source: ApiSportsFormSourceAdapter
+
+    @Autowired lateinit var squads: SquadAdapter
 
     @Autowired lateinit var fixtureContext: FixtureContextAdapter
 
@@ -202,19 +206,30 @@ class PlayerFormPersistenceIntegrationTest {
     }
 
     @Test
-    @DisplayName("현재 선수단 기준으로 조회한다. 폼 없는 선수는 남고, 선수단에 없는 선수의 폼은 빠지고, 중복 등록은 한 번만 나온다")
-    fun findsSquads() {
-        player(42, "p-new")
+    @DisplayName("팀들의 폼과 계산에 쓴 경기를 최신순으로 함께 읽고, 다른 팀 폼은 읽지 않는다")
+    fun findsFormsByTeams() {
+        store.sync(listOf(form(40, 30, listOf(50, 999_999)), form(41, 31, listOf(50)), form(40, 77, listOf(50))))
+
+        val forms = store.findByTeams(listOf(30L, 31L)).associateBy { it.teamId to it.playerId }
+
+        assertThat(forms.keys).containsExactlyInAnyOrder(30L to 40L, 31L to 41L)
+        val home = forms.getValue(30L to 40L)
+        assertThat(home.form.formScore).isEqualTo(55.0)
+        assertThat(home.matches.map { it.fixtureUid }).containsExactly("fx1", null)
+        assertThat(home.matches.first().stats).isEqualTo(MatchStats(goals = 1))
+    }
+
+    @Test
+    @DisplayName("선수단은 중복 등록이 있어도 한 번만 나온다")
+    fun findsSquadMembers() {
         squad(30, 40)
         squad(30, 40)
-        squad(30, 42)
-        store.sync(listOf(form(40, 30, listOf(1)), form(41, 30, listOf(1)), form(41, 31, listOf(2))))
+        squad(31, 41)
 
-        val squad = store.findSquads(listOf(30L, 31L))
+        val members = squads.findMembers(listOf(30L))
 
-        assertThat(squad.map { it.playerUid }).containsExactlyInAnyOrder("p-home", "p-new")
-        assertThat(squad.first { it.playerUid == "p-home" }.form!!.formScore).isEqualTo(55.0)
-        assertThat(squad.first { it.playerUid == "p-new" }.form).isNull()
+        assertThat(members).containsExactly(SquadMember(30, 40, "p-home", "name-p-home"))
+        assertThat(squads.findMembers(emptyList())).isEmpty()
     }
 
     @Test

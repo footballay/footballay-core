@@ -35,12 +35,25 @@ interface PlayerFormStore {
     /** 전체 결과를 [forms] 와 같게 맞춥니다. 바뀐 행만 쓰고, 결과에서 빠진 행은 지웁니다. [exclusively] 안에서 부릅니다. */
     fun sync(forms: List<PlayerForm>): FormChanges
 
-    /** 팀들에 저장된 폼과 계산에 쓴 경기. 지금은 팀을 떠난 선수의 폼도 들어 있으므로 현재 선수단은 [SquadPort] 로 정합니다. */
-    fun findByTeams(teamIds: Collection<Long>): List<TeamPlayerForm>
+    /** 팀들에 저장된 폼. 지금은 팀을 떠난 선수의 폼도 들어 있으므로 현재 선수단은 [SquadPort] 로 정합니다. */
+    fun findByTeams(teamIds: Collection<Long>): List<StoredForm>
 
-    /** 한 선수의 팀별 폼과 계산에 쓴 경기. 최근 기간에 뛴 팀마다 하나씩이고, 순서는 정해져 있지 않습니다. */
-    fun findByPlayer(playerId: Long): List<PlayerFormDetail>
+    /** 한 선수의 폼. 최근 기간에 뛴 팀과 대회마다 하나씩입니다. */
+    fun findByPlayer(playerId: Long): List<StoredForm>
 }
+
+/**
+ * 저장된 폼 하나. 한 팀에서 뛴 한 선수의 한 대회 폼입니다.
+ *
+ * @property matches 계산에 쓴 그 대회 경기. 최신순
+ */
+data class StoredForm(
+    val team: CoreRef,
+    val playerId: Long,
+    val league: CoreRef,
+    val form: FormSummary,
+    val matches: List<RecentMatch>,
+)
 
 data class FormSummary(
     val position: String,
@@ -51,28 +64,6 @@ data class FormSummary(
     val qualifyingGames: Int,
     val minutes: Int,
     val eligible: Boolean,
-)
-
-/** @property matches 계산에 쓴 경기. 최신순 */
-data class TeamPlayerForm(
-    val teamId: Long,
-    val playerId: Long,
-    val form: FormSummary,
-    val matches: List<FormMatch>,
-)
-
-/** @property fixtureUid 계산 뒤에 경기가 core 에서 사라졌으면 null */
-data class FormMatch(
-    val fixtureUid: String?,
-    val minutes: Int,
-    val stats: MatchStats,
-)
-
-/** @property matches 계산에 쓴 경기. 최신순 */
-data class PlayerFormDetail(
-    val team: CoreRef,
-    val form: FormSummary,
-    val matches: List<RecentMatch>,
 )
 
 /** @property fixture 경기 정보. 계산 뒤에 경기가 core 에서 사라졌으면 null 이고, 통계는 남아 있습니다. */
@@ -86,7 +77,6 @@ data class RecentMatch(
 data class RecentFixture(
     val fixtureUid: String,
     val kickoff: Instant?,
-    val leagueName: String?,
     val homeTeamName: String?,
     val awayTeamName: String?,
     val goalsHome: Int?,
@@ -118,7 +108,7 @@ data class FixtureContext(
     val away: CoreRef?,
 )
 
-/** core 선수·팀의 id, uid, 이름 찾기 */
+/** core 선수·팀·대회의 id, uid, 이름 찾기 */
 interface CoreNameLookupPort {
     fun findPlayer(uid: String): CoreRef?
 
@@ -128,6 +118,8 @@ interface CoreNameLookupPort {
     fun findPlayers(ids: Collection<Long>): Map<Long, CoreRef>
 
     fun findTeams(ids: Collection<Long>): Map<Long, CoreRef>
+
+    fun findLeagues(ids: Collection<Long>): Map<Long, CoreRef>
 }
 
 data class CoreRef(

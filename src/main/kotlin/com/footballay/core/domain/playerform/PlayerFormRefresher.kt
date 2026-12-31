@@ -104,11 +104,13 @@ class PlayerFormRefresher(
                 duplicateRows = loaded.appearances.size - deduplicated.size,
                 teamMatches = teamMatches.size,
                 excludedTeamMatches = excluded,
-                players = result.forms.size,
-                eligiblePlayers = result.forms.count { it.eligible },
-                prior =
-                    result.prior.let {
+                players = result.forms.distinctBy { it.teamId to it.playerId }.size,
+                forms = result.forms.size,
+                eligibleForms = result.forms.count { it.eligible },
+                priors =
+                    result.priors.map { (leagueId, it) ->
                         PriorSummary(
+                            leagueId = leagueId,
                             mean = it.mean,
                             k = it.k,
                             tau = it.tau,

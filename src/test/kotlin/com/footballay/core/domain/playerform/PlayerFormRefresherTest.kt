@@ -8,9 +8,8 @@ import com.footballay.core.domain.playerform.model.PlayerForm
 import com.footballay.core.domain.playerform.model.PlayerFormSettings
 import com.footballay.core.domain.playerform.port.FormSource
 import com.footballay.core.domain.playerform.port.FormSourcePort
-import com.footballay.core.domain.playerform.port.PlayerFormDetail
 import com.footballay.core.domain.playerform.port.PlayerFormStore
-import com.footballay.core.domain.playerform.port.TeamPlayerForm
+import com.footballay.core.domain.playerform.port.StoredForm
 import com.footballay.core.domain.playerform.rule.BrokenTeamStatsRule
 import com.footballay.core.domain.playerform.rule.MissingRatingsRule
 import com.footballay.core.domain.playerform.rule.ProvisionalMatchRule
@@ -46,6 +45,7 @@ class PlayerFormRefresherTest {
     ) = FormAppearance(
         fixtureId = fixture,
         kickoff = now.minus(hoursAgo, ChronoUnit.HOURS),
+        leagueId = 1,
         teamId = 1,
         playerId = player,
         position = "M",
@@ -80,6 +80,18 @@ class PlayerFormRefresherTest {
         val saved = store.saved!!.associateBy { it.playerId }
         assertThat(saved.getValue(11).matches.map { it.fixtureId }).containsExactly(3L, 1L)
         assertThat(saved.getValue(12).minutes).isEqualTo(90)
+    }
+
+    @Test
+    @DisplayName("요약은 선수 수와 (선수, 대회) 폼 수를 따로 세고, 비교 기준을 대회별로 남긴다")
+    fun reportsPerLeague() {
+        source.rows = listOf(app(1, 240, 11), app(2, 72, 11).copy(leagueId = 2), app(2, 72, 12).copy(leagueId = 2))
+
+        val report = (refresher.refresh() as DomainResult.Success).value
+
+        assertThat(report.players).isEqualTo(2)
+        assertThat(report.forms).isEqualTo(3)
+        assertThat(report.priors.map { it.leagueId }).containsExactly(1L, 2L)
     }
 
     @Test
@@ -160,8 +172,8 @@ class PlayerFormRefresherTest {
             return FormChanges(forms.size, 0, forms.sumOf { it.games }, 0)
         }
 
-        override fun findByTeams(teamIds: Collection<Long>): List<TeamPlayerForm> = emptyList()
+        override fun findByTeams(teamIds: Collection<Long>): List<StoredForm> = emptyList()
 
-        override fun findByPlayer(playerId: Long): List<PlayerFormDetail> = emptyList()
+        override fun findByPlayer(playerId: Long): List<StoredForm> = emptyList()
     }
 }

@@ -36,7 +36,9 @@ class AdminPlayerFormController(
 ) {
     @Operation(
         summary = "경기 양 팀 선수단의 폼",
-        description = "양 팀 현재 선수단 전원의 폼, 최근 경기 합산 통계, 최근 경기 uid 를 폼 점수 순으로 돌려줍니다. 폼이 없는 선수도 들어 있습니다.",
+        description =
+            "양 팀 현재 선수단 전원을 이름순으로 돌려줍니다. " +
+                "선수마다 대회별 폼(forms)과 대회를 가리지 않은 최근 기록(overall)이 있고, 뛴 기록이 없는 선수도 들어 있습니다.",
     )
     @GetMapping("/fixtures/{fixtureUid}/player-forms")
     fun getFixtureForms(
@@ -53,8 +55,10 @@ class AdminPlayerFormController(
     ): ResponseEntity<TeamFormsResponse> = webService.findTeamForms(teamUid).toResponseEntity()
 
     @Operation(
-        summary = "한 선수의 팀별 폼",
-        description = "클럽, 국가대표, 이전 팀의 폼을 섞지 않고 팀마다 하나씩 돌려줍니다. 폼, 최근 경기 합산 통계, 계산에 쓴 경기 목록이 들어 있습니다.",
+        summary = "한 선수의 팀별, 대회별 폼",
+        description =
+            "클럽, 국가대표, 이전 팀을 섞지 않고 팀마다 대회별 폼(forms)과 대회를 가리지 않은 최근 기록(overall)을 돌려줍니다. " +
+                "대회별 폼에는 계산에 쓴 경기 목록이 들어 있습니다.",
     )
     @GetMapping("/players/{playerUid}/forms")
     fun getPlayerForms(

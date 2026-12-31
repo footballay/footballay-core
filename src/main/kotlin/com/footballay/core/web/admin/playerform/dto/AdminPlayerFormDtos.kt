@@ -3,9 +3,11 @@ package com.footballay.core.web.admin.playerform.dto
 import com.footballay.core.domain.facade.PlayerFormPreview
 import com.footballay.core.domain.facade.PreviewPlayer
 import com.footballay.core.domain.playerform.FixtureForms
+import com.footballay.core.domain.playerform.LeagueForm
+import com.footballay.core.domain.playerform.OverallRecord
 import com.footballay.core.domain.playerform.PlayerForms
-import com.footballay.core.domain.playerform.PlayerTeamForm
-import com.footballay.core.domain.playerform.SquadPlayerForm
+import com.footballay.core.domain.playerform.PlayerTeamForms
+import com.footballay.core.domain.playerform.SquadPlayerForms
 import com.footballay.core.domain.playerform.TeamForms
 import com.footballay.core.domain.playerform.model.FormRefreshReport
 import com.footballay.core.domain.playerform.model.MatchStats
@@ -18,25 +20,71 @@ import jakarta.validation.constraints.Min
 import java.time.Instant
 
 /**
- * @property form 최근 기간에 이 팀에서 뛴 기록이 없으면 null. 뛰었지만 표본이 부족하면 `eligible=false`, `formScore=null` 입니다.
- * @property recentStats 최근 경기 합산 통계. [form] 이 null 이면 null
- * @property recentFixtureUids 계산에 쓴 경기. 최신순
+ * 대회를 가리지 않은 최근 경기 기록. 폼 점수는 대회별로만 있습니다.
+ *
+ * @property recentFixtureUids 최신순. 그 뒤 삭제된 경기는 빠집니다.
+ */
+data class OverallRecordResponse(
+    val games: Int,
+    val minutes: Int,
+    val avgRating: Double?,
+    val recentStats: RecentStatsSummary,
+    val recentFixtureUids: List<String>,
+) {
+    companion object {
+        fun from(record: OverallRecord) =
+            OverallRecordResponse(
+                games = record.games,
+                minutes = record.minutes,
+                avgRating = record.avgRating,
+                recentStats = record.recentStats,
+                recentFixtureUids = record.matches.fixtureUids(),
+            )
+    }
+}
+
+/**
+ * @property form 표본이 부족하면 `eligible=false`, `formScore=null` 입니다.
+ * @property recentFixtureUids 계산에 쓴 그 대회 경기. 최신순이며, 그 뒤 삭제된 경기는 빠집니다.
+ */
+data class LeagueFormResponse(
+    val leagueUid: String,
+    val leagueName: String,
+    val form: FormSummary,
+    val recentStats: RecentStatsSummary,
+    val recentFixtureUids: List<String>,
+) {
+    companion object {
+        fun from(form: LeagueForm) =
+            LeagueFormResponse(
+                leagueUid = form.league.uid,
+                leagueName = form.league.name,
+                form = form.form,
+                recentStats = form.recentStats,
+                recentFixtureUids = form.matches.fixtureUids(),
+            )
+    }
+}
+
+private fun List<RecentMatch>.fixtureUids() = mapNotNull { it.fixture?.fixtureUid }
+
+/**
+ * @property overall 최근 기간에 이 팀에서 뛴 기록이 없으면 null
+ * @property forms 대회별 폼. 가장 최근에 뛴 대회가 먼저이고, 뛴 기록이 없으면 비어 있습니다.
  */
 data class SquadPlayerResponse(
     val playerUid: String,
     val playerName: String,
-    val form: FormSummary?,
-    val recentStats: RecentStatsSummary?,
-    val recentFixtureUids: List<String>,
+    val overall: OverallRecordResponse?,
+    val forms: List<LeagueFormResponse>,
 ) {
     companion object {
-        fun from(player: SquadPlayerForm) =
+        fun from(player: SquadPlayerForms) =
             SquadPlayerResponse(
                 playerUid = player.playerUid,
                 playerName = player.playerName,
-                form = player.form,
-                recentStats = player.recentStats,
-                recentFixtureUids = player.recentFixtureUids,
+                overall = player.overall?.let(OverallRecordResponse::from),
+                forms = player.forms.map(LeagueFormResponse::from),
             )
     }
 }
@@ -84,34 +132,53 @@ data class RecentMatchResponse(
     }
 }
 
-data class PlayerTeamFormResponse(
-    val teamUid: String,
-    val teamName: String,
+/** @property matches 계산에 쓴 그 대회 경기. 최신순 */
+data class LeagueFormDetailResponse(
+    val leagueUid: String,
+    val leagueName: String,
     val form: FormSummary,
     val recentStats: RecentStatsSummary,
     val matches: List<RecentMatchResponse>,
 ) {
     companion object {
-        fun from(form: PlayerTeamForm) =
-            PlayerTeamFormResponse(
-                teamUid = form.detail.team.uid,
-                teamName = form.detail.team.name,
-                form = form.detail.form,
+        fun from(form: LeagueForm) =
+            LeagueFormDetailResponse(
+                leagueUid = form.league.uid,
+                leagueName = form.league.name,
+                form = form.form,
                 recentStats = form.recentStats,
-                matches = form.detail.matches.map(RecentMatchResponse::from),
+                matches = form.matches.map(RecentMatchResponse::from),
             )
     }
 }
 
-/** @property forms 최근 기간에 뛴 팀별 폼. 가장 최근에 뛴 팀이 먼저이고, 뛴 기록이 없으면 비어 있습니다. */
+/** @property forms 대회별 폼. 가장 최근에 뛴 대회가 먼저 옵니다. */
+data class PlayerTeamFormsResponse(
+    val teamUid: String,
+    val teamName: String,
+    val overall: OverallRecordResponse,
+    val forms: List<LeagueFormDetailResponse>,
+) {
+    companion object {
+        fun from(team: PlayerTeamForms) =
+            PlayerTeamFormsResponse(
+                teamUid = team.team.uid,
+                teamName = team.team.name,
+                overall = OverallRecordResponse.from(team.overall),
+                forms = team.forms.map(LeagueFormDetailResponse::from),
+            )
+    }
+}
+
+/** @property teams 최근 기간에 뛴 팀별 폼. 가장 최근에 뛴 팀이 먼저이고, 뛴 기록이 없으면 비어 있습니다. */
 data class PlayerFormsResponse(
     val playerUid: String,
     val playerName: String,
-    val forms: List<PlayerTeamFormResponse>,
+    val teams: List<PlayerTeamFormsResponse>,
 ) {
     companion object {
         fun from(forms: PlayerForms) =
-            PlayerFormsResponse(forms.player.uid, forms.player.name, forms.forms.map(PlayerTeamFormResponse::from))
+            PlayerFormsResponse(forms.player.uid, forms.player.name, forms.teams.map(PlayerTeamFormsResponse::from))
     }
 }
 

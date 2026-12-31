@@ -22,6 +22,7 @@ class AdminPlayerFormFacadeImpl(
     private fun withNames(preview: FormPreview): PlayerFormPreview {
         val players = nameLookup.findPlayers(preview.forms.map { it.playerId })
         val teams = nameLookup.findTeams(preview.forms.map { it.teamId })
+        val leagues = nameLookup.findLeagues(preview.forms.map { it.leagueId })
         return PlayerFormPreview(
             report = preview.report,
             players =
@@ -31,6 +32,8 @@ class AdminPlayerFormFacadeImpl(
                         playerName = players[form.playerId]?.name,
                         teamUid = teams[form.teamId]?.uid,
                         teamName = teams[form.teamId]?.name,
+                        leagueUid = leagues[form.leagueId]?.uid,
+                        leagueName = leagues[form.leagueId]?.name,
                         position = form.position,
                         formScore = form.formScore,
                         avgRating = form.avgRating,
@@ -39,7 +42,7 @@ class AdminPlayerFormFacadeImpl(
                         qualifyingGames = form.qualifyingGames,
                         minutes = form.minutes,
                         eligible = form.eligible,
-                        summary = RecentStatsSummary.of(form.matches.map { it.minutes to it.stats }),
+                        recentStats = RecentStatsSummary.of(form.matches.map { it.minutes to it.stats }),
                     )
                 },
         )

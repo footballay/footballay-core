@@ -5,7 +5,7 @@ import com.footballay.core.domain.playerform.model.total
 import kotlin.math.sqrt
 
 /**
- * 비교 집단(계산에 넣은 출전 기록 전체)의 평점 사전분포입니다.
+ * 비교 집단(한 대회의 출전 기록 전체)의 평점 사전분포입니다.
  *
  * ```
  * 축소 추정값 = (Σ rating×min/90 + μ·k) / (Σ min/90 + k)

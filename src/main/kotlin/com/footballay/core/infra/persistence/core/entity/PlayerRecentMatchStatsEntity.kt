@@ -22,6 +22,8 @@ class PlayerRecentMatchStatsEntity(
     @Id
     @Column(name = "fixture_core_id")
     var fixtureCoreId: Long,
+    @Column(name = "league_core_id", nullable = false)
+    var leagueCoreId: Long,
     @Column(name = "recent_order", nullable = false)
     var recentOrder: Int,
     @Column(name = "minutes", nullable = false)

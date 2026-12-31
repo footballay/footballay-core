@@ -20,9 +20,11 @@ class PlayerFormCalculatorTest {
         position: String = "M",
         minutes: Int = 90,
         rating: Double? = 7.0,
+        league: Long = 1,
     ) = FormAppearance(
         fixtureId = fixture,
         kickoff = base.plus(fixture, ChronoUnit.DAYS),
+        leagueId = league,
         teamId = team,
         playerId = player,
         position = position,
@@ -70,6 +72,40 @@ class PlayerFormCalculatorTest {
         assertThat(forms.getValue(9L to 107L).avgRating).isEqualTo(9.0)
         assertThat(forms.getValue(9L to 107L).games).isEqualTo(2)
         assertThat(forms.getValue(9L to 107L).position).isEqualTo("F")
+    }
+
+    @Test
+    @DisplayName("최근 5경기는 대회마다 따로 고르고, 컵 기록은 리그 폼에 섞이지 않는다")
+    fun separatesLeagues() {
+        // 107: 리그 6경기 사이사이에 컵 2경기
+        val league = (1L..6L).map { app(it, 1, 107, rating = 6.0) }
+        val cup = listOf(app(7, 1, 107, rating = 9.0, league = 2), app(8, 1, 107, rating = 9.0, league = 2))
+
+        val forms =
+            calculator.calculate(regulars() + league + cup).forms.filter {
+                it.playerId == 107L
+            }.associateBy { it.leagueId }
+
+        assertThat(forms.getValue(1).matches.map { it.fixtureId }).containsExactly(6L, 5L, 4L, 3L, 2L)
+        assertThat(forms.getValue(1).avgRating).isEqualTo(6.0)
+        assertThat(forms.getValue(2).matches.map { it.fixtureId }).containsExactly(8L, 7L)
+        assertThat(forms.getValue(2).avgRating).isEqualTo(9.0)
+    }
+
+    @Test
+    @DisplayName("다른 대회 선수가 아무리 많아도 이 대회의 점수와 비교 기준은 그대로다")
+    fun otherLeagueDoesNotMoveScores() {
+        val cup =
+            (1L..6L).flatMap { f ->
+                (301L..320L).map { app(f + 100, 50, it, rating = 4.0 + (it % 5), league = 2) }
+            }
+        val alone = calculator.calculate(regulars())
+
+        val mixed = calculator.calculate(regulars() + cup)
+
+        assertThat(mixed.forms.filter { it.leagueId == 1L }).isEqualTo(alone.forms)
+        assertThat(mixed.priors.getValue(1)).isEqualTo(alone.priors.getValue(1))
+        assertThat(mixed.priors.keys).containsExactly(1L, 2L)
     }
 
     @Test

@@ -48,6 +48,7 @@ class ApiSportsFormSourceAdapter(
         FormAppearance(
             fixtureId = getLong("fixture_id"),
             kickoff = getTimestamp("kickoff").toInstant(),
+            leagueId = getLong("league_core_id"),
             teamId = getLong("team_id"),
             playerId = playerId,
             position = getString("position"),
@@ -82,20 +83,23 @@ class ApiSportsFormSourceAdapter(
         val LOAD_SQL =
             """
             WITH recent_fixture AS (
-                SELECT f.id, f.kickoff, f.home_team_id, f.away_team_id,
+                SELECT f.id, f.kickoff, ls.league_core_id, f.home_team_id, f.away_team_id,
                        fa.home_team_id AS home_match_team_id, fa.away_team_id AS away_match_team_id
                 FROM fixture_core f
+                JOIN league_season_core ls ON ls.id = f.league_season_id
                 JOIN fixture_api_sports fa ON fa.fixture_core_id = f.id
                 WHERE f.kickoff >= :from
                   AND f.kickoff < :before
                   AND f.status_code IN ('FT', 'AET', 'PEN')
             ),
             side AS (
-                SELECT id AS fixture_id, kickoff, home_team_id AS team_id, home_match_team_id AS match_team_id FROM recent_fixture
+                SELECT id AS fixture_id, kickoff, league_core_id, home_team_id AS team_id, home_match_team_id AS match_team_id
+                FROM recent_fixture
                 UNION ALL
-                SELECT id, kickoff, away_team_id, away_match_team_id FROM recent_fixture
+                SELECT id, kickoff, league_core_id, away_team_id, away_match_team_id
+                FROM recent_fixture
             )
-            SELECT s.fixture_id, s.kickoff, s.team_id, pa.player_core_id,
+            SELECT s.fixture_id, s.kickoff, s.league_core_id, s.team_id, pa.player_core_id,
                    COALESCE(st.position, mp.position) AS position,
                    st.minutes_played, st.rating, st.goals_total, st.assists, st.shots_total, st.shots_on_target,
                    st.key_passes, st.passes_total, st.passes_accuracy, st.tackles_total, st.interceptions,

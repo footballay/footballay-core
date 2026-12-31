@@ -136,7 +136,7 @@ class PlayerFormPersistenceIntegrationTest {
     }
 
     @Test
-    @DisplayName("대회가 달라도 같은 팀 경기면 함께 읽고, 기간 밖 경기와 끝나지 않은 경기는 읽지 않는다")
+    @DisplayName("다른 대회 경기도 어느 대회인지와 함께 읽고, 기간 밖 경기와 끝나지 않은 경기는 읽지 않는다")
     fun loadsAcrossCompetitionsWithinPeriod() {
         fixture(id = 51, uid = "cup", daysAgo = 5, season = 22)
         fixture(id = 52, uid = "edge", daysAgo = 90)
@@ -148,6 +148,8 @@ class PlayerFormPersistenceIntegrationTest {
 
         assertThat(loaded.appearances.filter { it.playerId == 40L }.map { it.fixtureId })
             .containsExactlyInAnyOrder(50L, 51L, 52L)
+        assertThat(loaded.appearances.associate { it.fixtureId to it.leagueId })
+            .isEqualTo(mapOf(50L to 10L, 51L to 11L, 52L to 10L))
     }
 
     @Test
@@ -179,11 +181,11 @@ class PlayerFormPersistenceIntegrationTest {
         assertThat(second.changes).isEqualTo(FormChanges(0, 0, 0, 0))
         val detail = store.findByPlayer(40).single()
         assertThat(detail.team.name).isEqualTo("Brighton")
+        assertThat(detail.league.name).isEqualTo("EPL")
         assertThat(detail.form.avgRating).isEqualTo(7.4)
         assertThat(detail.form.formScore).isNotNull()
         val match = detail.matches.single()
         assertThat(match.fixture!!.fixtureUid).isEqualTo("fx1")
-        assertThat(match.fixture!!.leagueName).isEqualTo("EPL")
         assertThat(match.fixture!!.awayTeamName).isEqualTo("Chelsea")
         assertThat(match.stats)
             .isEqualTo(MatchStats(shots = 3, fouls = 2, passesCompleted = 45, passesAttempted = 50))
@@ -209,29 +211,51 @@ class PlayerFormPersistenceIntegrationTest {
     }
 
     @Test
-    @DisplayName("팀들의 폼과 계산에 쓴 경기를 최신순으로 함께 읽고, 다른 팀 폼은 읽지 않는다")
+    @DisplayName("팀들의 폼을 대회별로, 계산에 쓴 경기를 최신순으로 읽고, 다른 팀 폼은 읽지 않는다")
     fun findsFormsByTeams() {
-        store.sync(listOf(form(40, 30, listOf(50, 999_999)), form(41, 31, listOf(50)), form(40, 77, listOf(50))))
+        team(77, "other-team", "Other")
+        fixture(id = 51, uid = "cup", daysAgo = 5, season = 22)
+        store.sync(
+            listOf(
+                form(40, 30, listOf(50, 999_999)),
+                form(40, 30, listOf(51), league = 11, score = null),
+                form(41, 31, listOf(50)),
+                form(40, 77, listOf(50)),
+            ),
+        )
 
-        val forms = store.findByTeams(listOf(30L, 31L)).associateBy { it.teamId to it.playerId }
+        val forms = store.findByTeams(listOf(30L, 31L)).associateBy { Triple(it.team.uid, it.playerId, it.league.name) }
 
-        assertThat(forms.keys).containsExactlyInAnyOrder(30L to 40L, 31L to 41L)
-        val home = forms.getValue(30L to 40L)
-        assertThat(home.form.formScore).isEqualTo(55.0)
-        assertThat(home.matches.map { it.fixtureUid }).containsExactly("fx1", null)
-        assertThat(home.matches.first().stats).isEqualTo(MatchStats(goals = 1))
+        assertThat(forms.keys).containsExactlyInAnyOrder(
+            Triple("home-team", 40L, "EPL"),
+            Triple("home-team", 40L, "Cup"),
+            Triple("away-team", 41L, "EPL"),
+        )
+        val league = forms.getValue(Triple("home-team", 40L, "EPL"))
+        assertThat(league.form.formScore).isEqualTo(55.0)
+        assertThat(league.matches.map { it.fixture?.fixtureUid }).containsExactly("fx1", null)
+        val cup = forms.getValue(Triple("home-team", 40L, "Cup"))
+        assertThat(cup.form.formScore).isNull()
+        assertThat(cup.matches.single().fixture!!.kickoff).isEqualTo(now.minus(5, ChronoUnit.DAYS))
     }
 
     @Test
-    @DisplayName("한 선수의 폼을 팀별로 나눠 읽고, 다른 선수의 폼은 읽지 않는다")
+    @DisplayName("한 선수의 폼을 팀과 대회별로 나눠 읽고, 다른 선수의 폼은 읽지 않는다")
     fun findsFormsByPlayer() {
-        store.sync(listOf(form(40, 30, listOf(50, 999_999)), form(40, 31, listOf(50)), form(41, 31, listOf(50))))
+        store.sync(
+            listOf(
+                form(40, 30, listOf(50)),
+                form(40, 30, listOf(51), league = 11),
+                form(40, 31, listOf(50)),
+                form(41, 31, listOf(50)),
+            ),
+        )
 
-        val forms = store.findByPlayer(40).associateBy { it.team.uid }
+        val forms = store.findByPlayer(40)
 
-        assertThat(forms.keys).containsExactlyInAnyOrder("home-team", "away-team")
-        assertThat(forms.getValue("home-team").matches.map { it.fixture?.fixtureUid }).containsExactly("fx1", null)
-        assertThat(forms.getValue("away-team").matches).hasSize(1)
+        assertThat(forms.map { it.team.uid to it.league.uid })
+            .containsExactlyInAnyOrder("home-team" to "lg1", "home-team" to "lg2", "away-team" to "lg1")
+        assertThat(forms).allSatisfy { assertThat(it.matches).hasSize(1) }
         assertThat(store.findByPlayer(999)).isEmpty()
     }
 
@@ -241,6 +265,7 @@ class PlayerFormPersistenceIntegrationTest {
         assertThat(names.findTeam("home-team")).isEqualTo(CoreRef(30, "home-team", "Brighton"))
         assertThat(names.findPlayer("p-home")).isEqualTo(CoreRef(40, "p-home", "name-p-home"))
         assertThat(names.findTeam("p-home")).isNull()
+        assertThat(names.findLeagues(listOf(11))).isEqualTo(mapOf(11L to CoreRef(11, "lg2", "Cup")))
     }
 
     @Test
@@ -294,9 +319,11 @@ class PlayerFormPersistenceIntegrationTest {
         team: Long,
         fixtures: List<Long>,
         score: Double? = 55.0,
+        league: Long = 10,
     ) = PlayerForm(
         teamId = team,
         playerId = player,
+        leagueId = league,
         position = "M",
         formScore = score,
         avgRating = 7.1,
@@ -305,7 +332,7 @@ class PlayerFormPersistenceIntegrationTest {
         eligible = score != null,
         matches =
             fixtures.map {
-                FormAppearance(it, now, team, player, "M", 90, 7.1, MatchStats(goals = 1))
+                FormAppearance(it, now, league, team, player, "M", 90, 7.1, MatchStats(goals = 1))
             },
     )
 

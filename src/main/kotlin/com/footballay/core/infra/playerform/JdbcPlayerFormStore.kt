@@ -5,13 +5,11 @@ import com.footballay.core.domain.playerform.model.FormChanges
 import com.footballay.core.domain.playerform.model.MatchStats
 import com.footballay.core.domain.playerform.model.PlayerForm
 import com.footballay.core.domain.playerform.port.CoreRef
-import com.footballay.core.domain.playerform.port.FormMatch
 import com.footballay.core.domain.playerform.port.FormSummary
-import com.footballay.core.domain.playerform.port.PlayerFormDetail
 import com.footballay.core.domain.playerform.port.PlayerFormStore
 import com.footballay.core.domain.playerform.port.RecentFixture
 import com.footballay.core.domain.playerform.port.RecentMatch
-import com.footballay.core.domain.playerform.port.TeamPlayerForm
+import com.footballay.core.domain.playerform.port.StoredForm
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate
 import org.springframework.stereotype.Component
@@ -53,30 +51,34 @@ class JdbcPlayerFormStore(
         )
     }
 
-    override fun findByTeams(teamIds: Collection<Long>): List<TeamPlayerForm> {
-        if (teamIds.isEmpty()) return emptyList()
-        val rowsByPlayer = LinkedHashMap<Pair<Long, Long>, Pair<FormSummary, MutableList<FormMatch>>>()
-        jdbc.query(TEAMS_SQL, mapOf("teamIds" to teamIds)) { rs ->
-            val key = rs.getLong("team_core_id") to rs.getLong("player_core_id")
-            rowsByPlayer.getOrPut(key) { rs.toForm() to mutableListOf() }.second +=
-                FormMatch(rs.getString("fixture_uid"), rs.getInt("match_minutes"), rs.toStats())
-        }
-        return rowsByPlayer.map { (key, value) -> TeamPlayerForm(key.first, key.second, value.first, value.second) }
-    }
+    override fun findByTeams(teamIds: Collection<Long>): List<StoredForm> =
+        if (teamIds.isEmpty()) emptyList() else find(BY_TEAMS_SQL, mapOf("teamIds" to teamIds))
 
-    override fun findByPlayer(playerId: Long): List<PlayerFormDetail> {
-        val rowsByTeam = LinkedHashMap<CoreRef, Pair<FormSummary, MutableList<RecentMatch>>>()
-        jdbc.query(PLAYER_SQL, mapOf("playerId" to playerId)) { rs ->
-            val team = CoreRef(rs.getLong("team_id"), rs.getString("team_uid"), rs.getString("team_name"))
-            rowsByTeam.getOrPut(team) { rs.toForm() to mutableListOf() }.second += rs.toMatch()
-        }
-        return rowsByTeam.map { (team, value) -> PlayerFormDetail(team, value.first, value.second) }
-    }
+    override fun findByPlayer(playerId: Long): List<StoredForm> = find(BY_PLAYER_SQL, mapOf("playerId" to playerId))
+
+    /** 폼 하나가 경기 수만큼의 행으로 옵니다. */
+    private fun find(
+        sql: String,
+        params: Map<String, Any>,
+    ): List<StoredForm> =
+        jdbc
+            .query(sql, params) { rs, _ ->
+                StoredForm(
+                    rs.toRef("team"),
+                    rs.getLong("player_core_id"),
+                    rs.toRef("league"),
+                    rs.toForm(),
+                    listOf(rs.toMatch()),
+                )
+            }.groupBy { Triple(it.team, it.playerId, it.league) }
+            .values
+            .map { rows -> rows.first().copy(matches = rows.flatMap { it.matches }) }
 
     private fun formRow(form: PlayerForm): Map<String, Any?> =
         mapOf(
             "team_core_id" to form.teamId,
             "player_core_id" to form.playerId,
+            "league_core_id" to form.leagueId,
             "position" to form.position,
             "form_score" to form.formScore,
             "avg_rating" to form.avgRating,
@@ -95,6 +97,7 @@ class JdbcPlayerFormStore(
             "team_core_id" to match.teamId,
             "player_core_id" to match.playerId,
             "fixture_core_id" to match.fixtureId,
+            "league_core_id" to match.leagueId,
             "recent_order" to recentOrder,
             "minutes" to match.minutes,
             "rating" to match.rating,
@@ -113,6 +116,9 @@ class JdbcPlayerFormStore(
             "duels_won" to match.stats.duelsWon,
             "duels_total" to match.stats.duelsTotal,
         )
+
+    private fun ResultSet.toRef(prefix: String) =
+        CoreRef(getLong("${prefix}_id"), getString("${prefix}_uid"), getString("${prefix}_name"))
 
     private fun ResultSet.toForm() =
         FormSummary(
@@ -133,7 +139,6 @@ class JdbcPlayerFormStore(
                     RecentFixture(
                         fixtureUid = it,
                         kickoff = getTimestamp("kickoff")?.toInstant(),
-                        leagueName = getString("league_name"),
                         homeTeamName = getString("home_team_name"),
                         awayTeamName = getString("away_team_name"),
                         goalsHome = getNullableInt("goals_home"),
@@ -213,7 +218,7 @@ class JdbcPlayerFormStore(
         val FORM_TABLE =
             ResultTable(
                 name = "player_form",
-                keys = listOf("team_core_id", "player_core_id"),
+                keys = listOf("team_core_id", "player_core_id", "league_core_id"),
                 values =
                     listOf(
                         "position",
@@ -233,6 +238,7 @@ class JdbcPlayerFormStore(
                 keys = listOf("team_core_id", "player_core_id", "fixture_core_id"),
                 values =
                     listOf(
+                        "league_core_id",
                         "recent_order",
                         "minutes",
                         "rating",
@@ -262,41 +268,36 @@ class JdbcPlayerFormStore(
                 "s.interceptions, s.dribbles, s.saves, s.fouls, s.passes_completed, s.passes_attempted, " +
                 "s.duels_won, s.duels_total"
 
-        /** 폼과 경기를 한 문장으로 읽어, 읽는 사이에 갱신이 끼어도 서로 다른 시점이 섞이지 않습니다. */
-        val TEAMS_SQL =
-            """
-            SELECT pf.team_core_id, pf.player_core_id, $FORM_COLUMNS, $STATS_COLUMNS, f.uid AS fixture_uid
-            FROM player_form pf
-            JOIN player_recent_match_stats s
-                ON s.team_core_id = pf.team_core_id AND s.player_core_id = pf.player_core_id
-            LEFT JOIN fixture_core f ON f.id = s.fixture_core_id
-            WHERE pf.team_core_id IN (:teamIds)
-            ORDER BY pf.team_core_id, pf.player_core_id, s.recent_order
-            """.trimIndent()
-
         /**
-         * [TEAMS_SQL] 과 같은 이유로 한 문장으로 읽습니다.
-         *
-         * PK 가 팀부터 시작해 `player_form` 은 전체를 훑습니다. 선수당 한두 행뿐인 작은 테이블이라 인덱스를 따로 두지 않았습니다.
+         * 폼과 경기를 한 문장으로 읽어, 읽는 사이에 갱신이 끼어도 서로 다른 시점이 섞이지 않습니다.
+         * 경기는 계산 뒤에 core 에서 사라질 수 있어 LEFT JOIN 합니다.
          */
-        val PLAYER_SQL =
+        private fun findSql(condition: String) =
             """
-            SELECT tc.id AS team_id, tc.uid AS team_uid, tc.name AS team_name,
+            SELECT pf.player_core_id,
+                   tc.id AS team_id, tc.uid AS team_uid, tc.name AS team_name,
+                   lc.id AS league_id, lc.uid AS league_uid, lc.name AS league_name,
                    $FORM_COLUMNS,
                    $STATS_COLUMNS, s.rating,
-                   f.uid AS fixture_uid, f.kickoff, f.goals_home, f.goals_away, lc.name AS league_name,
+                   f.uid AS fixture_uid, f.kickoff, f.goals_home, f.goals_away,
                    ht.name AS home_team_name, awt.name AS away_team_name
             FROM player_form pf
             JOIN team_core tc ON tc.id = pf.team_core_id
+            JOIN league_core lc ON lc.id = pf.league_core_id
             JOIN player_recent_match_stats s
-                ON s.team_core_id = pf.team_core_id AND s.player_core_id = pf.player_core_id
+                ON s.team_core_id = pf.team_core_id
+               AND s.player_core_id = pf.player_core_id
+               AND s.league_core_id = pf.league_core_id
             LEFT JOIN fixture_core f ON f.id = s.fixture_core_id
-            LEFT JOIN league_season_core ls ON ls.id = f.league_season_id
-            LEFT JOIN league_core lc ON lc.id = ls.league_core_id
             LEFT JOIN team_core ht ON ht.id = f.home_team_id
             LEFT JOIN team_core awt ON awt.id = f.away_team_id
-            WHERE pf.player_core_id = :playerId
-            ORDER BY pf.team_core_id, s.recent_order
+            WHERE $condition
+            ORDER BY pf.team_core_id, pf.player_core_id, pf.league_core_id, s.recent_order
             """.trimIndent()
+
+        val BY_TEAMS_SQL = findSql("pf.team_core_id IN (:teamIds)")
+
+        /** PK 가 팀부터 시작해 `player_form` 은 전체를 훑습니다. 선수당 몇 행뿐인 작은 테이블이라 인덱스를 따로 두지 않았습니다. */
+        val BY_PLAYER_SQL = findSql("pf.player_core_id = :playerId")
     }
 }

@@ -12,7 +12,7 @@ import com.footballay.core.domain.playerform.model.RecentStatsSummary
 interface AdminPlayerFormFacade {
     fun refresh(): DomainResult<FormRefreshReport, DomainFail>
 
-    /** 저장하지 않고 계산만 합니다. 결과에 선수·팀 uid 와 이름을 붙여 돌려줍니다. */
+    /** 저장하지 않고 계산만 합니다. 결과에 선수·팀·대회 uid 와 이름을 붙여 돌려줍니다. */
     fun preview(override: FormSettingsOverride): PlayerFormPreview
 }
 
@@ -21,12 +21,14 @@ data class PlayerFormPreview(
     val players: List<PreviewPlayer>,
 )
 
-/** 미리보기 한 줄. core 에서 사라진 선수·팀이면 uid·이름이 null 입니다. */
+/** 미리보기 한 줄. (팀, 선수, 대회)마다 하나이고, core 에서 사라진 선수·팀·대회면 uid·이름이 null 입니다. */
 data class PreviewPlayer(
     val playerUid: String?,
     val playerName: String?,
     val teamUid: String?,
     val teamName: String?,
+    val leagueUid: String?,
+    val leagueName: String?,
     val position: String,
     val formScore: Double?,
     val avgRating: Double?,
@@ -35,5 +37,5 @@ data class PreviewPlayer(
     val qualifyingGames: Int,
     val minutes: Int,
     val eligible: Boolean,
-    val summary: RecentStatsSummary,
+    val recentStats: RecentStatsSummary,
 )

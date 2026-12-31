@@ -9,26 +9,38 @@ import com.footballay.core.domain.playerform.model.total
 import kotlin.math.sqrt
 
 /**
- * 출전 기록으로 (팀, 선수)별 폼 점수를 계산합니다. DB 나 시각에 의존하지 않는 순수 계산입니다.
+ * 출전 기록으로 (팀, 선수, 대회)별 폼 점수를 계산합니다. DB 나 시각에 의존하지 않는 순수 계산입니다.
  *
- * 1. 최근 창: 선수가 그 팀에서 실제로 뛴 최근 N경기. 대회는 가리지 않습니다. 같은 선수라도 팀이 다르면 따로 계산합니다.
- * 2. 당기기: 받은 기록 전체로 μ, k 를 추정하고 최근 창 평점을 μ 쪽으로 당깁니다 ([ShrinkageEstimator]).
+ * 대회마다 아래를 따로 합니다. 컵에서 만난 하부 리그 선수가 리그 점수의 기준을 바꾸지 않게 하려는 것입니다.
+ *
+ * 1. 최근 창: 선수가 그 팀에서 실제로 뛴 그 대회 최근 N경기. 같은 선수라도 팀이 다르면 따로 계산합니다.
+ * 2. 당기기: 그 대회 기록 전체로 μ, k 를 추정하고 최근 창 평점을 μ 쪽으로 당깁니다 ([ShrinkageEstimator]).
  * 3. z = (추정값 − μ) / τ, ±[PlayerFormSettings.zClamp] 로 자릅니다.
  * 4. 같은 포지션의 노출 기준 통과 선수끼리 다시 표준화해 50±10 점으로 바꿉니다. 비교하는 것은 경기별 평점이 아니라
  *    선수별로 당긴 평균입니다.
- *
- * 비교 집단은 받은 기록 전체입니다. 어떤 경기를 고르느냐(1)와 누구와 비교하느냐(2, 4)는 서로 독립입니다.
  */
 class PlayerFormCalculator(
     private val settings: PlayerFormSettings,
 ) {
+    /** @property priors 대회 id 별 비교 기준 */
     data class Result(
         val forms: List<PlayerForm>,
-        val prior: RatingPrior,
+        val priors: Map<Long, RatingPrior>,
     )
 
     fun calculate(appearances: List<FormAppearance>): Result {
-        val byTeamPlayer = appearances.filter { it.played }.groupBy { it.teamId to it.playerId }.values
+        val byLeague =
+            appearances.filter {
+                it.played
+            }.groupBy { it.leagueId }.toSortedMap().mapValues { calculateLeague(it.value) }
+        return Result(
+            forms = byLeague.values.flatMap { it.first },
+            priors = byLeague.mapValues { it.value.second },
+        )
+    }
+
+    private fun calculateLeague(played: List<FormAppearance>): Pair<List<PlayerForm>, RatingPrior> {
+        val byTeamPlayer = played.groupBy { it.teamId to it.playerId }.values
         val prior =
             ShrinkageEstimator.estimate(
                 observationsByPlayer = byTeamPlayer.map { rows -> rows.mapNotNull(::ratingObservation) },
@@ -45,12 +57,9 @@ class PlayerFormCalculator(
                     val scale = positionScale(samePosition)
                     samePosition.map { it.toForm(scale) }
                 }
-        return Result(
-            forms.sortedWith(
-                compareByDescending<PlayerForm> { it.formScore ?: -1.0 }.thenBy { it.teamId }.thenBy { it.playerId },
-            ),
-            prior,
-        )
+        val bestFirst =
+            compareByDescending<PlayerForm> { it.formScore ?: -1.0 }.thenBy { it.teamId }.thenBy { it.playerId }
+        return forms.sortedWith(bestFirst) to prior
     }
 
     /** @property adjusted 당긴 평균 평점. 평점이 있는 경기가 없으면 null */
@@ -64,7 +73,7 @@ class PlayerFormCalculator(
         val eligible: Boolean,
     )
 
-    /** @param rows 한 팀에서 뛴 한 선수의 출전 전체. 포지션을 알 수 없으면 비교할 집단이 없어 null */
+    /** @param rows 한 팀에서 뛴 한 선수의 그 대회 출전 전체. 포지션을 알 수 없으면 비교할 집단이 없어 null */
     private fun candidate(
         rows: List<FormAppearance>,
         prior: RatingPrior,
@@ -91,6 +100,7 @@ class PlayerFormCalculator(
         PlayerForm(
             teamId = window.first().teamId,
             playerId = window.first().playerId,
+            leagueId = window.first().leagueId,
             position = position,
             formScore =
                 if (eligible) {
@@ -140,12 +150,7 @@ class PlayerFormCalculator(
         private val LATEST_FIRST =
             compareByDescending<FormAppearance> { it.kickoff }.thenByDescending { it.fixtureId }
 
-        /** 평점 관측값: amount = rating × 분/90, exposure = 분/90. 뛰지 않았거나 평점이 없으면 null */
-        fun ratingObservation(appearance: FormAppearance): Observation? {
-            val rating = appearance.rating ?: return null
-            if (!appearance.played) return null
-            val games = appearance.minutes / 90.0
-            return Observation(rating * games, games)
-        }
+        private fun ratingObservation(appearance: FormAppearance): Observation? =
+            Observation.ofRating(appearance.rating, appearance.minutes)
     }
 }

@@ -28,14 +28,15 @@ class AdminPlayerFormFacadeImplTest {
             refresher.preview(override),
         ).thenReturn(FormPreview(report, listOf(known, gone)))
         whenever(nameLookup.findPlayers(any())).thenReturn(mapOf(1L to CoreRef(1, "p-1", "Saka")))
+        whenever(nameLookup.findLeagues(any())).thenReturn(mapOf(100L to CoreRef(100, "l-100", "EPL")))
         whenever(nameLookup.findTeams(any())).thenReturn(mapOf(10L to CoreRef(10, "t-10", "Arsenal")))
 
         val preview = facade.preview(override)
 
         assertThat(preview.report).isSameAs(report)
         assertThat(preview.players[0])
-            .extracting("playerUid", "playerName", "teamUid", "teamName", "formScore")
-            .containsExactly("p-1", "Saka", "t-10", "Arsenal", 61.5)
+            .extracting("playerUid", "playerName", "teamUid", "teamName", "leagueName", "formScore")
+            .containsExactly("p-1", "Saka", "t-10", "Arsenal", "EPL", 61.5)
         assertThat(preview.players[1])
             .extracting("playerUid", "playerName", "teamUid", "teamName")
             .containsExactly(null, null, null, null)
@@ -47,6 +48,7 @@ class AdminPlayerFormFacadeImplTest {
     ) = PlayerForm(
         playerId = playerId,
         teamId = teamId,
+        leagueId = 100,
         position = "F",
         formScore = 61.5,
         avgRating = 7.2,

@@ -38,6 +38,7 @@ data class MatchStats(
 /**
  * 선수 한 명의 한 경기 출전 기록입니다. 계산 재료이며, 팀 통계 일부를 같이 들고 있어 "깨진 경기" 판단에도 씁니다.
  *
+ * @property leagueId 이 경기의 대회(리그, 컵). 폼은 대회별로 따로 냅니다.
  * @property teamId 이 경기에서 뛴 팀. 클럽과 국가대표, 이적 전후 팀이 여기서 갈립니다.
  * @property teamStatsPresent 이 경기 팀 통계 행이 있는지
  * @property teamPasses 팀 통계의 패스 합
@@ -45,6 +46,7 @@ data class MatchStats(
 data class FormAppearance(
     val fixtureId: Long,
     val kickoff: Instant,
+    val leagueId: Long,
     val teamId: Long,
     val playerId: Long,
     val position: String?,
@@ -79,22 +81,33 @@ data class Observation(
 
     companion object {
         val EMPTY = Observation(0.0, 0.0)
+
+        /** 평점 관측값: amount = rating × 분/90, exposure = 분/90. 뛰지 않았거나 평점이 없으면 null */
+        fun ofRating(
+            rating: Double?,
+            minutes: Int,
+        ): Observation? {
+            if (rating == null || minutes <= 0) return null
+            val games = minutes / 90.0
+            return Observation(rating * games, games)
+        }
     }
 }
 
 fun Iterable<Observation>.total(): Observation = fold(Observation.EMPTY, Observation::plus)
 
 /**
- * 한 팀에서 뛴 한 선수의 계산 결과입니다. `player_form` 한 행과 `player_recent_match_stats` 여러 행이 됩니다.
+ * 한 팀에서 뛴 한 선수의 한 대회 계산 결과입니다. `player_form` 한 행과 `player_recent_match_stats` 여러 행이 됩니다.
  *
- * @property formScore 같은 포지션 안 상대 점수(평균 50). [eligible] 이 아니면 null 입니다. 표본이 부족하다는 뜻이지 0 점이 아닙니다.
+ * @property formScore 같은 대회, 같은 포지션 안 상대 점수(평균 50). [eligible] 이 아니면 null 입니다. 표본이 부족하다는 뜻이지 0 점이 아닙니다.
  * @property avgRating 최근 경기의 출전 시간 가중 평균 평점
- * @property adjustedRating [avgRating] 을 표본이 적을수록 전체 평균 쪽으로 당긴 값. [formScore] 의 바로 앞 단계입니다.
- * @property matches 계산에 쓴 최근 경기. 최신순
+ * @property adjustedRating [avgRating] 을 표본이 적을수록 그 대회 평균 쪽으로 당긴 값. [formScore] 의 바로 앞 단계입니다.
+ * @property matches 계산에 쓴 그 대회 최근 경기. 최신순
  */
 data class PlayerForm(
     val teamId: Long,
     val playerId: Long,
+    val leagueId: Long,
     val position: String,
     val formScore: Double?,
     val avgRating: Double?,
@@ -110,7 +123,7 @@ data class PlayerForm(
 /**
  * 계산 조정값입니다. 실제 값은 yml(`footballay.player-form`)에서 옵니다.
  *
- * @property window 선수가 그 팀에서 실제로 뛴 최근 몇 경기를 볼지
+ * @property window 선수가 그 팀에서 실제로 뛴 최근 몇 경기를 볼지. 대회마다 이만큼씩 고릅니다.
  * @property lookbackDays 며칠 전 경기까지 볼지. 이보다 오래된 출전은 폼으로 보지 않습니다.
  * @property minMinutes 노출 기준: 이 시간 이상 뛰고 평점이 있는 경기만 센다
  * @property minGames 노출 기준: [minMinutes] 이상 뛴 경기가 이만큼 있어야 한다
@@ -131,6 +144,8 @@ data class PlayerFormSettings(
 /**
  * 계산 결과 요약. 다시 계산(저장)과 미리보기 응답에 같이 씁니다.
  *
+ * @property forms (팀, 선수, 대회) 폼 수. 한 선수가 두 대회에서 뛰면 둘로 셉니다.
+ * @property priors 대회별 비교 기준
  * @property changes 실제로 바뀐 행 수. 저장하지 않은 미리보기면 null
  */
 data class FormRefreshReport(
@@ -142,8 +157,9 @@ data class FormRefreshReport(
     val teamMatches: Int,
     val excludedTeamMatches: Map<String, Int>,
     val players: Int,
-    val eligiblePlayers: Int,
-    val prior: PriorSummary,
+    val forms: Int,
+    val eligibleForms: Int,
+    val priors: List<PriorSummary>,
     val elapsedMs: Long,
     val changes: FormChanges? = null,
 )
@@ -157,6 +173,7 @@ data class FormChanges(
 )
 
 data class PriorSummary(
+    val leagueId: Long,
     val mean: Double,
     val k: Double,
     val tau: Double,

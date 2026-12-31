@@ -4,14 +4,15 @@ import com.footballay.core.common.result.DomainFail
 import com.footballay.core.common.result.DomainResult
 import com.footballay.core.domain.playerform.model.FormRefreshReport
 import com.footballay.core.domain.playerform.model.MatchStats
-import com.footballay.core.domain.playerform.model.PriorSummary
 import com.footballay.core.domain.playerform.model.RecentStatsSummary
 import com.footballay.core.domain.playerform.port.FormSummary
 import com.footballay.core.web.admin.playerform.dto.FixtureFormsResponse
+import com.footballay.core.web.admin.playerform.dto.LeagueFormDetailResponse
+import com.footballay.core.web.admin.playerform.dto.OverallRecordResponse
 import com.footballay.core.web.admin.playerform.dto.PlayerFormPreviewRequest
 import com.footballay.core.web.admin.playerform.dto.PlayerFormPreviewResponse
 import com.footballay.core.web.admin.playerform.dto.PlayerFormsResponse
-import com.footballay.core.web.admin.playerform.dto.PlayerTeamFormResponse
+import com.footballay.core.web.admin.playerform.dto.PlayerTeamFormsResponse
 import com.footballay.core.web.admin.playerform.dto.RecentMatchResponse
 import com.footballay.core.web.admin.playerform.dto.TeamFormsResponse
 import com.footballay.core.web.admin.playerform.service.AdminPlayerFormWebService
@@ -84,29 +85,40 @@ class AdminPlayerFormControllerTest(
 
     @WithMockUser(roles = ["ADMIN"])
     @Test
-    @DisplayName("선수 폼은 팀별 목록이고, 원본 null 은 null 그대로 내보낸다")
+    @DisplayName("선수 폼은 팀별, 대회별로 나뉘고, 원본 null 은 null 그대로 내보낸다")
     fun getPlayerForms_delegates() {
         val stats = MatchStats(shots = 3)
-        val form =
-            PlayerTeamFormResponse(
-                teamUid = "t1",
-                teamName = "Team",
+        val recentStats = RecentStatsSummary.of(listOf(90 to stats))
+        val leagueForm =
+            LeagueFormDetailResponse(
+                leagueUid = "l1",
+                leagueName = "EPL",
                 form = FormSummary("F", null, 7.0, 6.9, 1, 1, 90, false),
-                recentStats = RecentStatsSummary.of(listOf(90 to stats)),
+                recentStats = recentStats,
                 matches = listOf(RecentMatchResponse(null, 90, 7.0, stats)),
             )
-        given(webService.findPlayerForms("p1"))
-            .willReturn(DomainResult.Success(PlayerFormsResponse("p1", "Player", listOf(form))))
+        val overall = OverallRecordResponse(1, 90, 7.0, recentStats, emptyList())
+        given(webService.findPlayerForms("p1")).willReturn(
+            DomainResult.Success(
+                PlayerFormsResponse(
+                    "p1",
+                    "Player",
+                    listOf(PlayerTeamFormsResponse("t1", "Team", overall, listOf(leagueForm))),
+                ),
+            ),
+        )
 
         mockMvc.get("/api/v1/admin/players/{playerUid}/forms", "p1").andExpect {
             status { isOk() }
             jsonPath("$.playerUid") { value("p1") }
-            jsonPath("$.forms[0].teamUid") { value("t1") }
-            jsonPath("$.forms[0].form.eligible") { value(false) }
-            jsonPath("$.forms[0].form.formScore") { value(null) }
-            jsonPath("$.forms[0].recentStats.shots.total") { value(3) }
-            jsonPath("$.forms[0].recentStats.goals.total") { value(0) }
-            jsonPath("$.forms[0].matches[0].stats.goals") { value(null) }
+            jsonPath("$.teams[0].teamUid") { value("t1") }
+            jsonPath("$.teams[0].overall.avgRating") { value(7.0) }
+            jsonPath("$.teams[0].forms[0].leagueUid") { value("l1") }
+            jsonPath("$.teams[0].forms[0].form.eligible") { value(false) }
+            jsonPath("$.teams[0].forms[0].form.formScore") { value(null) }
+            jsonPath("$.teams[0].forms[0].recentStats.shots.total") { value(3) }
+            jsonPath("$.teams[0].forms[0].recentStats.goals.total") { value(0) }
+            jsonPath("$.teams[0].forms[0].matches[0].stats.goals") { value(null) }
         }
     }
 
@@ -137,8 +149,9 @@ class AdminPlayerFormControllerTest(
                 teamMatches = 0,
                 excludedTeamMatches = emptyMap(),
                 players = 0,
-                eligiblePlayers = 0,
-                prior = PriorSummary(0.0, 1.0, 1.0, "ESTIMATED", 0),
+                forms = 0,
+                eligibleForms = 0,
+                priors = emptyList(),
                 elapsedMs = 0,
             )
         given(webService.preview(eq(PlayerFormPreviewRequest())))

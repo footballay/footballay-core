@@ -1,8 +1,5 @@
 package com.footballay.core.infra.apisports.match
 
-import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.databind.node.ObjectNode
-import com.fasterxml.jackson.module.kotlin.readValue
 import com.footballay.core.common.result.DomainResult
 import com.footballay.core.domain.model.match.FixtureLineupModel
 import com.footballay.core.infra.apisports.backbone.extractor.ApiSportsFixturePlayerCollector
@@ -42,6 +39,9 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean
 import org.springframework.transaction.annotation.Transactional
+import tools.jackson.databind.ObjectMapper
+import tools.jackson.databind.node.ObjectNode
+import tools.jackson.module.kotlin.readValue
 
 /**
  * Match 데이터 저장 전체 흐름 통합 테스트
@@ -209,7 +209,7 @@ class MatchDataSyncIntegrationTest {
                 "null" -> lineup.putNull("coach")
                 "missing" -> lineup.remove("coach")
                 "fields-null" ->
-                    lineup.set<ObjectNode>(
+                    lineup.set(
                         "coach",
                         objectMapper.createObjectNode().putNull("id").putNull("name").putNull("photo"),
                     )

@@ -1,6 +1,5 @@
 package com.footballay.core.infra.precheck.config
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.footballay.core.infra.apisports.shared.config.ApiSportsProperties
 import com.footballay.core.infra.dataquality.config.DataQualityProperties
 import com.footballay.core.infra.dataquality.config.StorageType
@@ -17,6 +16,7 @@ import org.springframework.context.annotation.Configuration
 import org.springframework.http.client.SimpleClientHttpRequestFactory
 import org.springframework.web.client.RestClient
 import software.amazon.awssdk.services.s3.S3Client
+import tools.jackson.databind.ObjectMapper
 import java.time.Clock
 
 /**

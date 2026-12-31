@@ -1,12 +1,12 @@
 package com.footballay.core.infra.dataquality.raw
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import tools.jackson.databind.json.JsonMapper
 
 class DefaultRawResponseCanonicalHasherTest {
-    private val hasher = DefaultRawResponseCanonicalHasher(ObjectMapper())
+    private val hasher = DefaultRawResponseCanonicalHasher(JsonMapper())
 
     @Test
     fun `hash ignores object field order`() {

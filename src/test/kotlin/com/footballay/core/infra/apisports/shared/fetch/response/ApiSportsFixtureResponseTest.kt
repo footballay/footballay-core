@@ -1,7 +1,5 @@
 package com.footballay.core.infra.apisports.shared.fetch.response
 
-import com.fasterxml.jackson.databind.node.ObjectNode
-import com.fasterxml.jackson.module.kotlin.readValue
 import com.footballay.core.config.JacksonConfig
 import com.footballay.core.infra.apisports.match.ApiSportsFixtureSingle
 import com.footballay.core.infra.apisports.match.FullMatchSyncDto
@@ -11,6 +9,8 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import tools.jackson.databind.node.ObjectNode
+import tools.jackson.module.kotlin.readValue
 
 class ApiSportsFixtureResponseTest {
     private val objectMapper = JacksonConfig().objectMapper()
@@ -58,7 +58,7 @@ class ApiSportsFixtureResponseTest {
         if (coachJson == "missing") {
             lineup.remove("coach")
         } else {
-            lineup.set<ObjectNode>("coach", objectMapper.readTree(coachJson))
+            lineup.set("coach", objectMapper.readTree(coachJson))
         }
 
         val parsed = objectMapper.readValue<ApiSportsFixtureSingle>(tree.toString())

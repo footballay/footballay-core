@@ -1,6 +1,5 @@
 package com.footballay.core.web.admin.mockbackbone
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.footballay.core.domain.fixture.FixtureStatusCode
 import com.footballay.core.infra.persistence.apisports.entity.FixtureApiSports
 import com.footballay.core.infra.persistence.apisports.entity.LeagueApiSports
@@ -21,8 +20,8 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.MediaType
 import org.springframework.security.test.context.support.WithMockUser
 import org.springframework.test.context.ActiveProfiles
@@ -32,6 +31,7 @@ import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.put
+import tools.jackson.databind.ObjectMapper
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -291,7 +291,7 @@ class AdminMockBackboneLifecycleSmokeTest(
         }
     }
 
-    private fun getPublicAvailableLeagues(includeMockData: Boolean): List<com.fasterxml.jackson.databind.JsonNode> {
+    private fun getPublicAvailableLeagues(includeMockData: Boolean): List<tools.jackson.databind.JsonNode> {
         val result =
             mockMvc
                 .get("/api/v1/football/leagues/available") {
@@ -310,7 +310,7 @@ class AdminMockBackboneLifecycleSmokeTest(
         fixtureDate: String,
         mode: String = "exact",
         includeMockData: Boolean,
-    ): List<com.fasterxml.jackson.databind.JsonNode> {
+    ): List<tools.jackson.databind.JsonNode> {
         val result =
             mockMvc
                 .get("/api/v1/football/leagues/{leagueUid}/fixtures", leagueUid) {
@@ -330,7 +330,7 @@ class AdminMockBackboneLifecycleSmokeTest(
     private fun createScenario(
         scenarioName: String,
         statusCode: FixtureStatusCode = FixtureStatusCode.NS,
-    ): com.fasterxml.jackson.databind.JsonNode {
+    ): tools.jackson.databind.JsonNode {
         val request =
             MockSimpleFixtureScenarioCreateRequest(
                 leagueName = "Smoke Mock League $scenarioName",

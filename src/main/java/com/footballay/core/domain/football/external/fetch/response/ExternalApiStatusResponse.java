@@ -3,7 +3,7 @@ package com.footballay.core.domain.football.external.fetch.response;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import com.fasterxml.jackson.annotation.Nulls;
-import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+import tools.jackson.databind.annotation.JsonDeserialize;
 import com.footballay.core.domain.football.external.fetch.ApiError;
 import com.footballay.core.domain.football.external.fetch.FlexibleErrorDeserializer;
 

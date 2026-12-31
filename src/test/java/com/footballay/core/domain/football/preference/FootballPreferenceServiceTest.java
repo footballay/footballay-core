@@ -16,7 +16,7 @@ import org.junit.jupiter.api.*;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.SpyBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,7 +50,7 @@ class FootballPreferenceServiceTest {
     private static final long PLAYER2_ID = 2L;
     private static final long TEAM1_ID = 100L;
     private static final List<Player> PLAYER_LIST = new ArrayList<>();
-    @SpyBean
+    @MockitoSpyBean
     private PlayerRepository playerRepository;
 
     @BeforeEach

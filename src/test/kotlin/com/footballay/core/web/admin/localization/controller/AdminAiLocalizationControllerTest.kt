@@ -1,6 +1,5 @@
 package com.footballay.core.web.admin.localization.controller
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.footballay.core.common.result.DomainResult
 import com.footballay.core.localization.SupportedLocale
 import com.footballay.core.web.admin.localization.ai.AiLocalizationContract
@@ -25,8 +24,8 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.MediaType
 import org.springframework.security.test.context.support.WithMockUser
 import org.springframework.test.context.ActiveProfiles
@@ -34,6 +33,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.json.JsonCompareMode
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.post
+import tools.jackson.databind.ObjectMapper
 
 /** Admin AI localization Controller의 HTTP 경계를 검증합니다. */
 @SpringBootTest

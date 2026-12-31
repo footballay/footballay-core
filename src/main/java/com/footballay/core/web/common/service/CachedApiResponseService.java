@@ -1,7 +1,7 @@
 package com.footballay.core.web.common.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import java.time.Duration;
@@ -20,7 +20,7 @@ public class CachedApiResponseService {
         return Optional.ofNullable(cachedResponse);
     }
 
-    public void cacheResponse(String requestUrl, Map<String, ? extends String> parameters, Object response) throws JsonProcessingException {
+    public void cacheResponse(String requestUrl, Map<String, ? extends String> parameters, Object response) throws JacksonException {
         String key = generateKey(requestUrl, parameters);
         stringRedisTemplate.opsForValue().set(key, OBJECT_MAPPER.writeValueAsString(new Object[] {response}), Duration.ofSeconds(10));
         log.info("Cached response for key: {}", key);

@@ -53,9 +53,9 @@ class PrecheckQualityTest {
         assertThat(json["matchCount"].asInt()).isEqualTo(2)
         assertThat(json["excluded"]["NOT_PLAYED"].asInt()).isEqualTo(1)
         val lineup = json["lineupLeadMinutes"]
-        assertThat(lineup.map { it["targetId"].asLong() }).containsExactly(1L, 2L)
+        assertThat(lineup.values().map { it["targetId"].asLong() }).containsExactly(1L, 2L)
         assertThat(
-            lineup[0].fieldNames().asSequence().toList(),
+            lineup[0].propertyNames(),
         ).containsExactlyInAnyOrder("targetId", "kickoffAt", "label", "sm", "as")
         assertThat(lineup[0]["label"].asText()).isEqualTo("Hull City–Tottenham")
         assertThat(lineup[0]["kickoffAt"].asText()).isEqualTo("2026-12-14T20:00:00Z")
@@ -67,7 +67,7 @@ class PrecheckQualityTest {
         assertThat(json["api"][1]["smMinRateLimit"].asInt()).isEqualTo(150)
 
         // 시작 스코어(0-0)는 골이 아니므로 빠지고, 1-0 골 하나만 남습니다.
-        assertThat(json["liveDiffSeconds"][0]["goals"].map { it.asLong() }).containsExactly(90L)
+        assertThat(json["liveDiffSeconds"][0]["goals"].values().map { it.asLong() }).containsExactly(90L)
 
         val availability = data.statAvailability.associateBy { it.stat }
         assertThat(availability.keys).containsExactlyElementsOf(CanonicalMetric.entries.map { it.name })

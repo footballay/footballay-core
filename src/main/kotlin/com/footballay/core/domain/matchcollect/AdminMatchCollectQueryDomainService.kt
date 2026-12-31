@@ -78,7 +78,7 @@ class AdminMatchCollectQueryDomainService(
             pageable = pageable,
         ).map(mapper::toStateModel)
 
-    private fun <T> emptyPage(pageable: Pageable): Page<T> = PageImpl(emptyList(), pageable, 0)
+    private fun <T : Any> emptyPage(pageable: Pageable): Page<T> = PageImpl(emptyList(), pageable, 0)
 
     private fun pageSingleState(
         state: FixtureMatchCollectState?,

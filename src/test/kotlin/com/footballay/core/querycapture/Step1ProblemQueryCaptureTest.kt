@@ -1,6 +1,5 @@
 package com.footballay.core.querycapture
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.footballay.core.domain.league.MatchCollect
 import com.footballay.core.domain.matchcollect.MatchCollectStatus
 import com.footballay.core.infra.persistence.core.repository.FixtureCoreRepository
@@ -15,6 +14,7 @@ import org.springframework.data.domain.PageRequest
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
+import tools.jackson.databind.ObjectMapper
 import java.time.Instant
 
 /** 1단계의 문제 대상 조회가 현재 Hibernate에서 실행하는 SQL을 보존합니다. */

@@ -1,7 +1,7 @@
 package com.footballay.core.web.admin.football.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.footballay.core.domain.football.FootballRoot;
 import com.footballay.core.domain.football.constant.FixtureId;
 import com.footballay.core.domain.football.constant.LeagueId;
@@ -67,7 +67,7 @@ class AdminFootballDataWebServiceTest {
 
     @DisplayName("이용가능 리그 명단 조회 성공")
     @Test
-    void success_getAvailableLeagues() throws JsonProcessingException {
+    void success_getAvailableLeagues() throws JacksonException {
         // given
         // "dev" profile 의 runner 에 의해서 자동으로 기본 데이터가 삽입됩니다.
         List<League> availableLeagues = footballAvailableService.getAvailableLeagues();
@@ -96,7 +96,7 @@ class AdminFootballDataWebServiceTest {
 
     @DisplayName("이용가능 리그 추가 성공")
     @Test
-    void success_addAvailableLeague() throws JsonProcessingException {
+    void success_addAvailableLeague() throws JacksonException {
         // given
         long leagueId = LeagueId.EURO; // 예시 리그 ID
         // when
@@ -113,7 +113,7 @@ class AdminFootballDataWebServiceTest {
 
     @DisplayName("이용가능 리그 삭제 성공")
     @Test
-    void success_deleteAvailableLeague() throws JsonProcessingException {
+    void success_deleteAvailableLeague() throws JacksonException {
         // given
         long leagueId = LeagueId.EURO; // 예시 리그 ID
         // when
@@ -128,7 +128,7 @@ class AdminFootballDataWebServiceTest {
 
     @DisplayName("이용가능 경기 명단 조회 성공")
     @Test
-    void success_getAvailableFixtures() throws JsonProcessingException {
+    void success_getAvailableFixtures() throws JacksonException {
         // given
         long leagueId = LeagueId.EURO; // 예시 리그 ID
         ZonedDateTime date = ZonedDateTime.now(); // 현재 날짜
@@ -144,7 +144,7 @@ class AdminFootballDataWebServiceTest {
 
     @DisplayName("이미 이용가능 경기인 경우 이용가능 중복 추가시 실패")
     @Test
-    void fail_addAvailableFixture() throws JsonProcessingException {
+    void fail_addAvailableFixture() throws JacksonException {
         // given
         long fixtureId = FixtureId.FIXTURE_EURO2024_1; // 예시 경기 ID
         // when
@@ -158,7 +158,7 @@ class AdminFootballDataWebServiceTest {
 
     @DisplayName("이용가능 경기 추가 성공")
     @Test
-    void success_addAvailableFixture() throws JsonProcessingException {
+    void success_addAvailableFixture() throws JacksonException {
         // given
         long fixtureId = FixtureId.FIXTURE_EURO2024_SPAIN_CROATIA; // 예시 경기 ID
         // InitData 에서 available 로 설정해뒀으므로 제거
@@ -177,7 +177,7 @@ class AdminFootballDataWebServiceTest {
 
     @DisplayName("이용가능 경기 삭제 성공")
     @Test
-    void success_deleteAvailableFixture() throws JsonProcessingException {
+    void success_deleteAvailableFixture() throws JacksonException {
         // given
         long fixtureId = FixtureId.FIXTURE_EURO2024_1; // 예시 경기 ID
         // when

@@ -8,15 +8,22 @@
             </auth>
         </http>
 
-        <batchMaxItems>100</batchMaxItems>
-        <batchTimeoutMs>2000</batchTimeoutMs>
+        <labels>
+            application=footballay
+            service_name=footballay
+            environment=prod
+        </labels>
 
-        <format class="com.github.loki4j.logback.JsonEncoder">
-            <label>
-                <pattern>application=footballay,service_name=footballay,environment=prod</pattern>
-            </label>
-            <staticLabels>true</staticLabels>
-        </format>
+        <!-- loki4j 2.x 는 메타데이터와 메시지 형식의 기본값이 달라져 기존과 같게 명시합니다. -->
+        <structuredMetadata>off</structuredMetadata>
+        <message>
+            <pattern>l=%level c=%logger{20} t=%thread | %msg %ex</pattern>
+        </message>
+
+        <batch>
+            <maxItems>100</maxItems>
+            <timeoutMs>2000</timeoutMs>
+        </batch>
     </appender>
 
     <root level="INFO">

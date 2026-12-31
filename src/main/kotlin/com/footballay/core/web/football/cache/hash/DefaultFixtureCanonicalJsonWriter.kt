@@ -1,11 +1,11 @@
 package com.footballay.core.web.football.cache.hash
 
 import com.fasterxml.jackson.annotation.JsonInclude
-import com.fasterxml.jackson.databind.MapperFeature
-import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.databind.ObjectWriter
-import com.fasterxml.jackson.databind.SerializationFeature
 import org.springframework.stereotype.Component
+import tools.jackson.databind.MapperFeature
+import tools.jackson.databind.ObjectWriter
+import tools.jackson.databind.SerializationFeature
+import tools.jackson.databind.json.JsonMapper
 
 /**
  * 해시 입력 안정성을 위해 전용 Jackson writer 설정을 고정합니다.
@@ -17,18 +17,20 @@ import org.springframework.stereotype.Component
  */
 @Component
 class DefaultFixtureCanonicalJsonWriter(
-    objectMapper: ObjectMapper,
+    objectMapper: JsonMapper,
 ) : FixtureCanonicalJsonWriter {
     @Suppress("DEPRECATION")
     private val canonicalObjectWriter: ObjectWriter =
         objectMapper
-            .copy()
-            .apply {
-                setSerializationInclusion(JsonInclude.Include.ALWAYS)
-                configure(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY, true)
-                configure(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS, true)
-                configure(SerializationFeature.INDENT_OUTPUT, false)
-            }.writer()
+            .rebuild()
+            .changeDefaultPropertyInclusion { it.withValueInclusion(JsonInclude.Include.ALWAYS) }
+            .configure(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY, true)
+            // Jackson 3은 생성자 프로퍼티를 선언 순서로 먼저 쓰므로 전체를 알파벳순으로 고정합니다.
+            .configure(MapperFeature.SORT_CREATOR_PROPERTIES_FIRST, false)
+            .configure(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS, true)
+            .configure(SerializationFeature.INDENT_OUTPUT, false)
+            .build()
+            .writer()
 
     override fun writeAsBytes(response: Any): ByteArray = canonicalObjectWriter.writeValueAsBytes(response)
 

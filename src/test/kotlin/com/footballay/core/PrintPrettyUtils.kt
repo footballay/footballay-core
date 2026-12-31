@@ -1,6 +1,6 @@
 package com.footballay.core
 
-import com.fasterxml.jackson.databind.ObjectMapper
+import tools.jackson.databind.ObjectMapper
 
 fun prettyPrintJson(
     objectMapper: ObjectMapper,

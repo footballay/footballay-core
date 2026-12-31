@@ -1,6 +1,5 @@
 package com.footballay.core.infra.precheck.source.apisports
 
-import com.fasterxml.jackson.databind.node.ObjectNode
 import com.footballay.core.infra.precheck.model.PrecheckProvider
 import com.footballay.core.infra.precheck.observation.CanonicalMetric
 import com.footballay.core.infra.precheck.observation.EventKind
@@ -12,6 +11,7 @@ import com.footballay.core.infra.precheck.source.PrecheckTestJson
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Test
+import tools.jackson.databind.node.ObjectNode
 import java.time.Instant
 
 /** 실측 응답(2026-12-13 Werder Bremen vs Leverkusen 종료, ApiSports fixture 1575255)으로 검증합니다. */

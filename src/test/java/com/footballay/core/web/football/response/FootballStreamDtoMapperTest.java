@@ -1,7 +1,7 @@
 package com.footballay.core.web.football.response;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.footballay.core.domain.football.FootballRoot;
 import com.footballay.core.domain.football.constant.FixtureId;
 import com.footballay.core.domain.football.constant.LeagueId;
@@ -57,7 +57,7 @@ class FootballStreamDtoMapperTest {
 
     @DisplayName("Fixture 정보를 제공하는 응답을 생성합니다")
     @Test
-    void FixtureInfoResponse() throws JsonProcessingException {
+    void FixtureInfoResponse() throws JacksonException {
         // given
         final long fixtureId = FixtureId.FIXTURE_EURO2024_SPAIN_CROATIA;
         FixtureInfoDto fixture = footballRoot.getFixtureInfo(fixtureId).orElseThrow();
@@ -75,7 +75,7 @@ class FootballStreamDtoMapperTest {
 
     @DisplayName("Fixture 이벤트 정보를 제공하는 응답을 생성합니다")
     @Test
-    void FixtureEventsResponse() throws JsonProcessingException {
+    void FixtureEventsResponse() throws JacksonException {
         // given
         final long fixtureId = FixtureId.FIXTURE_EURO2024_SPAIN_CROATIA;
         List<FixtureEventWithPlayerDto> events = footballRoot.getFixtureEvents(fixtureId);

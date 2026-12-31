@@ -1,8 +1,8 @@
 package com.footballay.core.infra.apisports.shared.fetch.response
 
-import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import tools.jackson.module.kotlin.jacksonObjectMapper
 
 class ApiSportsTeamResponseTest {
     private val objectMapper = jacksonObjectMapper()

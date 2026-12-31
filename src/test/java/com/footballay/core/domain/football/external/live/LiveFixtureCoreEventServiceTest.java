@@ -1,6 +1,6 @@
 package com.footballay.core.domain.football.external.live;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.footballay.core.domain.football.constant.FixtureId;
 import com.footballay.core.domain.football.external.FootballApiCacheService;
 import com.footballay.core.domain.football.external.fetch.ApiCallService;

@@ -2,7 +2,7 @@ package com.footballay.core.infra.precheck.source.sportmonks
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import com.fasterxml.jackson.annotation.JsonProperty
-import com.fasterxml.jackson.databind.JsonNode
+import tools.jackson.databind.JsonNode
 
 /**
  * Sportmonks `GET /football/fixtures/{id}` 응답 중 pre-check가 읽는 부분입니다.

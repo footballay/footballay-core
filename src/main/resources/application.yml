@@ -25,7 +25,14 @@ spring:
     schemas: public
 
 server:
-  forward-headers-strategy: framework
+  request:
+    header:
+      forwarded:
+        strategy: framework
+  tomcat:
+    servlet:
+      # 리다이렉트 주소를 절대 URL(302)로 유지합니다. 켜면 상대 경로와 303으로 응답합니다.
+      use-relative-redirects: false
   compression:
     enabled: true
     mime-types: text/html,text/xml,text/plain,text/css,text/javascript,application/javascript,application/json

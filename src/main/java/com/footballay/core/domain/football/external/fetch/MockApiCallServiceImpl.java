@@ -1,10 +1,11 @@
 package com.footballay.core.domain.football.external.fetch;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.footballay.core.domain.football.external.fetch.response.*;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
+import tools.jackson.core.JacksonException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -25,7 +26,7 @@ public class MockApiCallServiceImpl implements ApiCallService {
         String rawString = readFile(resourcePath);
         try {
             return objectMapper.readValue(rawString, LeagueInfoResponse.class);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new RuntimeException("Mock data parsing error : " + resourcePath, e);
         }
     }
@@ -36,7 +37,7 @@ public class MockApiCallServiceImpl implements ApiCallService {
         String rawString = readFile(resourcePath);
         try {
             return objectMapper.readValue(rawString, LeagueInfoResponse.class);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new RuntimeException("Mock data parsing error : " + resourcePath, e);
         }
     }
@@ -47,7 +48,7 @@ public class MockApiCallServiceImpl implements ApiCallService {
         String rawString = readFile(resourcePath);
         try {
             return objectMapper.readValue(rawString, TeamInfoResponse.class);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new RuntimeException("Mock data parsing error : " + resourcePath, e);
         }
     }
@@ -58,7 +59,7 @@ public class MockApiCallServiceImpl implements ApiCallService {
         String rawString = readFile(resourcePath);
         try {
             return objectMapper.readValue(rawString, TeamInfoResponse.class);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new RuntimeException("Mock data parsing error : " + resourcePath, e);
         }
     }
@@ -69,7 +70,7 @@ public class MockApiCallServiceImpl implements ApiCallService {
         String rawString = readFile(resourcePath);
         try {
             return objectMapper.readValue(rawString, PlayerSquadResponse.class);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new RuntimeException("Mock data parsing error : " + resourcePath, e);
         }
     }
@@ -80,7 +81,7 @@ public class MockApiCallServiceImpl implements ApiCallService {
         String rawString = readFile(resourcePath);
         try {
             return objectMapper.readValue(rawString, LeagueInfoResponse.class);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new RuntimeException("Mock data parsing error : " + resourcePath, e);
         }
     }
@@ -91,7 +92,7 @@ public class MockApiCallServiceImpl implements ApiCallService {
         String rawString = readFile(resourcePath);
         try {
             return objectMapper.readValue(rawString, FixtureResponse.class);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new RuntimeException("Mock data parsing error : " + resourcePath, e);
         }
     }
@@ -102,7 +103,7 @@ public class MockApiCallServiceImpl implements ApiCallService {
         String rawString = readFile(resourcePath);
         try {
             return objectMapper.readValue(rawString, FixtureSingleResponse.class);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             throw new RuntimeException("Mock data parsing error : " + resourcePath, e);
         }
     }

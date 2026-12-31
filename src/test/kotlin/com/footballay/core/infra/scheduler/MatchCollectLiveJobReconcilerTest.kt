@@ -220,7 +220,7 @@ class MatchCollectLiveJobReconcilerTest {
     @Test
     fun `not played fixture는 NOT_PLAYED state를 저장하고 existing matchcollect jobs를 삭제한다`() {
         val fixture = fixture(kickoff = now.plusSeconds(60), statusCode = FixtureStatusCode.CANC)
-        whenever(stateRepository.save(any())).thenAnswer { it.arguments[0] }
+        whenever(stateRepository.save(any<FixtureMatchCollectState>())).thenAnswer { it.arguments[0] }
         whenever(jobSchedulerService.jobExists(any())).thenReturn(true)
         whenever(jobSchedulerService.removeJob(any())).thenReturn(true)
 

@@ -1,7 +1,7 @@
 package com.footballay.core.web.admin.football.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.footballay.core.domain.football.FootballRoot;
 import com.footballay.core.domain.football.constant.LeagueId;
 import com.footballay.core.web.common.dto.ApiResponse;
@@ -37,7 +37,7 @@ class AdminFootballCacheWebServiceTest {
 
     @DisplayName("리그 캐싱 성공")
     @Test
-    void 리그캐싱성공() throws JsonProcessingException {
+    void 리그캐싱성공() throws JacksonException {
         // given
         final Long leagueId = LeagueId.EURO;
         when(footballRoot.cacheLeagueById(leagueId)).thenReturn(true);
@@ -55,7 +55,7 @@ class AdminFootballCacheWebServiceTest {
 
     @DisplayName("리그 캐싱 실패")
     @Test
-    void 리그캐싱실패() throws JsonProcessingException {
+    void 리그캐싱실패() throws JacksonException {
         // given
         final Long leagueId = LeagueId.EURO;
         when(footballRoot.cacheLeagueById(leagueId)).thenReturn(false);
@@ -73,7 +73,7 @@ class AdminFootballCacheWebServiceTest {
 
     @DisplayName("모든 현재 리그 캐싱 성공")
     @Test
-    void 모든현재리그캐싱성공() throws JsonProcessingException {
+    void 모든현재리그캐싱성공() throws JacksonException {
         // given
         when(footballRoot.cacheAllCurrentLeagues()).thenReturn(true);
         // when
@@ -90,7 +90,7 @@ class AdminFootballCacheWebServiceTest {
 
     @DisplayName("모든 현재 리그 캐싱 실패")
     @Test
-    void 모든현재리그캐싱실패() throws JsonProcessingException {
+    void 모든현재리그캐싱실패() throws JacksonException {
         // given
         when(footballRoot.cacheAllCurrentLeagues()).thenReturn(false);
         // when
@@ -107,7 +107,7 @@ class AdminFootballCacheWebServiceTest {
 
     @DisplayName("팀 및 현재 리그 캐싱 성공")
     @Test
-    void 팀및현재리그캐싱성공() throws JsonProcessingException {
+    void 팀및현재리그캐싱성공() throws JacksonException {
         // given
         final Long teamId = 1L;
         when(footballRoot.cacheTeamAndCurrentLeagues(teamId)).thenReturn(true);
@@ -125,7 +125,7 @@ class AdminFootballCacheWebServiceTest {
 
     @DisplayName("팀 및 현재 리그 캐싱 실패")
     @Test
-    void 팀및현재리그캐싱실패() throws JsonProcessingException {
+    void 팀및현재리그캐싱실패() throws JacksonException {
         // given
         final Long teamId = 1L;
         when(footballRoot.cacheTeamAndCurrentLeagues(teamId)).thenReturn(false);
@@ -143,7 +143,7 @@ class AdminFootballCacheWebServiceTest {
 
     @DisplayName("팀 캐싱 성공")
     @Test
-    void 팀캐싱성공() throws JsonProcessingException {
+    void 팀캐싱성공() throws JacksonException {
         // given
         final Long teamId = 1L;
         when(footballRoot.cacheTeamAndCurrentLeagues(teamId)).thenReturn(true);
@@ -161,7 +161,7 @@ class AdminFootballCacheWebServiceTest {
 
     @DisplayName("팀 캐싱 실패")
     @Test
-    void 팀캐싱실패() throws JsonProcessingException {
+    void 팀캐싱실패() throws JacksonException {
         // given
         final Long teamId = 1L;
         when(footballRoot.cacheTeamAndCurrentLeagues(teamId)).thenReturn(false);
@@ -179,7 +179,7 @@ class AdminFootballCacheWebServiceTest {
 
     @DisplayName("리그에 속한 팀 캐싱 성공")
     @Test
-    void 리그에속한팀캐싱성공() throws JsonProcessingException {
+    void 리그에속한팀캐싱성공() throws JacksonException {
         // given
         final Long leagueId = 1L;
         when(footballRoot.cacheTeamsOfLeague(leagueId)).thenReturn(true);
@@ -197,7 +197,7 @@ class AdminFootballCacheWebServiceTest {
 
     @DisplayName("리그에 속한 팀 캐싱 실패")
     @Test
-    void 리그에속한팀캐싱실패() throws JsonProcessingException {
+    void 리그에속한팀캐싱실패() throws JacksonException {
         // given
         final Long leagueId = 1L;
         when(footballRoot.cacheTeamsOfLeague(leagueId)).thenReturn(false);
@@ -215,7 +215,7 @@ class AdminFootballCacheWebServiceTest {
 
     @DisplayName("팀 선수단 캐싱 성공")
     @Test
-    void 팀선수단캐싱성공() throws JsonProcessingException {
+    void 팀선수단캐싱성공() throws JacksonException {
         // given
         final Long teamId = 1L;
         when(footballRoot.cacheSquadOfTeam(teamId)).thenReturn(true);
@@ -233,7 +233,7 @@ class AdminFootballCacheWebServiceTest {
 
     @DisplayName("팀 선수단 캐싱 실패")
     @Test
-    void 팀선수단캐싱실패() throws JsonProcessingException {
+    void 팀선수단캐싱실패() throws JacksonException {
         // given
         final Long teamId = 1L;
         when(footballRoot.cacheSquadOfTeam(teamId)).thenReturn(false);
@@ -251,7 +251,7 @@ class AdminFootballCacheWebServiceTest {
 
     @DisplayName("리그 일정 캐싱 성공")
     @Test
-    void 리그일정캐싱성공() throws JsonProcessingException {
+    void 리그일정캐싱성공() throws JacksonException {
         // given
         final Long leagueId = 1L;
         when(footballRoot.cacheAllFixturesOfLeague(leagueId)).thenReturn(true);
@@ -269,7 +269,7 @@ class AdminFootballCacheWebServiceTest {
 
     @DisplayName("리그 일정 캐싱 실패")
     @Test
-    void 리그일정캐싱실패() throws JsonProcessingException {
+    void 리그일정캐싱실패() throws JacksonException {
         // given
         final Long leagueId = 1L;
         when(footballRoot.cacheAllFixturesOfLeague(leagueId)).thenReturn(false);

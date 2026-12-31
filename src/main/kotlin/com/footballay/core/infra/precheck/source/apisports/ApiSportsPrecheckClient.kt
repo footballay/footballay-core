@@ -1,8 +1,8 @@
 package com.footballay.core.infra.precheck.source.apisports
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.footballay.core.logger
 import org.springframework.web.client.RestClient
+import tools.jackson.databind.ObjectMapper
 import java.time.Clock
 import java.time.Instant
 

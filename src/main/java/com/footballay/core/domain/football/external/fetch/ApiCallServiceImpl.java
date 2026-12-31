@@ -1,6 +1,6 @@
 package com.footballay.core.domain.football.external.fetch;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.footballay.core.domain.football.external.fetch.response.*;
 import okhttp3.*;
 import org.jetbrains.annotations.NotNull;
@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import java.io.IOException;
+import tools.jackson.core.JacksonException;
 
 @Profile("api & !mockapi")
 @Service
@@ -29,7 +30,7 @@ public class ApiCallServiceImpl implements ApiCallService {
                 throw new IllegalArgumentException("Api Status body is null");
             }
             return mapToStatusResponse(responseBody, headers);
-        } catch (IOException exception) {
+        } catch (IOException | JacksonException exception) {
             log.error("Api-Football call error :: api status ", exception);
             throw new RuntimeException("Api-Football call error :: api status", exception);
         }
@@ -45,7 +46,7 @@ public class ApiCallServiceImpl implements ApiCallService {
                 throw new IllegalArgumentException("_FixtureSingle body is null for league ID " + leagueId);
             }
             return objectMapper.readValue(responseBody.string(), LeagueInfoResponse.class);
-        } catch (IOException exception) {
+        } catch (IOException | JacksonException exception) {
             log.error("Api-Football call error :: leagueId={} ", leagueId, exception);
             throw new RuntimeException("Api-Football call error :: leagueId=" + leagueId, exception);
         }
@@ -61,7 +62,7 @@ public class ApiCallServiceImpl implements ApiCallService {
                 throw new IllegalArgumentException("_FixtureSingle body is null for league ID " + teamId);
             }
             return objectMapper.readValue(responseBody.string(), LeagueInfoResponse.class);
-        } catch (IOException exception) {
+        } catch (IOException | JacksonException exception) {
             log.error("Api-Football call error :: teamId={} ", teamId, exception);
             throw new RuntimeException("Api-Football call error :: teamId=" + teamId, exception);
         }
@@ -77,7 +78,7 @@ public class ApiCallServiceImpl implements ApiCallService {
                 throw new IllegalArgumentException("_FixtureSingle body is null for league ID " + leagueId);
             }
             return objectMapper.readValue(responseBody.string(), TeamInfoResponse.class);
-        } catch (IOException exception) {
+        } catch (IOException | JacksonException exception) {
             log.error("Api-Football call error :: leagueId={} ", leagueId, exception);
             throw new RuntimeException("Api-Football call error :: leagueId=" + leagueId, exception);
         }
@@ -93,7 +94,7 @@ public class ApiCallServiceImpl implements ApiCallService {
                 throw new IllegalArgumentException("_FixtureSingle body is null for team ID " + teamId);
             }
             return objectMapper.readValue(responseBody.string(), TeamInfoResponse.class);
-        } catch (IOException exception) {
+        } catch (IOException | JacksonException exception) {
             log.error("Api-Football call error :: teamId={} ", teamId, exception);
             throw new RuntimeException("Api-Football call error :: teamId=" + teamId, exception);
         }
@@ -109,7 +110,7 @@ public class ApiCallServiceImpl implements ApiCallService {
                 throw new IllegalArgumentException("_FixtureSingle body is null for team ID " + teamId);
             }
             return objectMapper.readValue(responseBody.string(), PlayerSquadResponse.class);
-        } catch (IOException exception) {
+        } catch (IOException | JacksonException exception) {
             log.error("Api-Football call error :: teamId={} ", teamId, exception);
             throw new RuntimeException("Api-Football call error :: teamId=" + teamId, exception);
         }
@@ -125,7 +126,7 @@ public class ApiCallServiceImpl implements ApiCallService {
                 throw new IllegalArgumentException("unExpected Error when cache All Current Leagues");
             }
             return objectMapper.readValue(responseBody.string(), LeagueInfoResponse.class);
-        } catch (IOException exception) {
+        } catch (IOException | JacksonException exception) {
             throw new RuntimeException("Api-Football call error :: current true call", exception);
         }
     }
@@ -142,7 +143,7 @@ public class ApiCallServiceImpl implements ApiCallService {
                 throw new IllegalArgumentException("_FixtureSingle body is null for league ID " + leagueId);
             }
             return objectMapper.readValue(responseBody.string(), FixtureResponse.class);
-        } catch (IOException exception) {
+        } catch (IOException | JacksonException exception) {
             log.error("Api-Football call error :: leagueId={} ", leagueId, exception);
             throw new RuntimeException("Api-Football call error :: leagueId=" + leagueId, exception);
         }
@@ -169,7 +170,7 @@ public class ApiCallServiceImpl implements ApiCallService {
                 updatePlayerStatisticsIdToNull(fixtureSingleResponse, chelseaJacksonId);
             }
             return fixtureSingleResponse;
-        } catch (IOException exception) {
+        } catch (IOException | JacksonException exception) {
             log.error("Api-Football call error :: fixtureId={} ", fixtureId, exception);
             throw new RuntimeException("Api-Football call error :: fixtureId=" + fixtureId, exception);
         }
@@ -186,7 +187,7 @@ public class ApiCallServiceImpl implements ApiCallService {
                 throw new IllegalArgumentException("player single body is null for player ID " + playerId);
             }
             return objectMapper.readValue(responseBody.string(), PlayerInfoResponse.class);
-        } catch (IOException exception) {
+        } catch (IOException | JacksonException exception) {
             log.error("Api-Football call error :: playerId={},leagueId={},season={} ", playerId, leagueId, season, exception);
             throw new RuntimeException("Api-Football call error :: playerId=" + playerId + ",leagueId=" + leagueId + ",season=" + season, exception);
         }

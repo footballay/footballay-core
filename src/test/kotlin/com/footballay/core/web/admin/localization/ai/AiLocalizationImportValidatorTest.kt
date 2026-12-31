@@ -1,6 +1,5 @@
 package com.footballay.core.web.admin.localization.ai
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.footballay.core.common.result.DomainFail
 import com.footballay.core.common.result.DomainResult
 import com.footballay.core.domain.facade.LeagueFacade
@@ -14,6 +13,7 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.Mock
 import org.mockito.junit.jupiter.MockitoExtension
 import org.mockito.kotlin.whenever
+import tools.jackson.databind.ObjectMapper
 
 /** AI import payload 검증과 내부 전달 모델 생성을 확인합니다. */
 @ExtendWith(MockitoExtension::class)
@@ -111,6 +111,14 @@ class AiLocalizationImportValidatorTest {
         val result = validator().validate(json("[]"))
 
         assertThat(result.failure?.errors).extracting("code").containsExactly("INVALID_FIELD_TYPE")
+    }
+
+    @Test
+    @DisplayName("int 범위를 넘는 version은 예외 대신 INVALID_FIELD_TYPE으로 거부한다")
+    fun validate_rejectsVersionOutOfIntRange() {
+        val result = validator().validate(json("""{"version": 9999999999, "items": []}"""))
+
+        assertThat(result.failure?.errors?.first { it.field == "version" }?.code).isEqualTo("INVALID_FIELD_TYPE")
     }
 
     private fun json(value: String) = objectMapper.readTree(value)

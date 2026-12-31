@@ -1,6 +1,5 @@
 package com.footballay.core.infra.apisports.shared.fetch.impl
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.footballay.core.infra.apisports.shared.config.ApiSportsProperties
 import com.footballay.core.infra.apisports.shared.fetch.ApiSportsV3Fetcher
 import com.footballay.core.infra.apisports.shared.fetch.response.*
@@ -14,6 +13,7 @@ import org.springframework.context.annotation.Profile
 import org.springframework.stereotype.Component
 import org.springframework.web.client.RestClient
 import org.springframework.web.util.UriComponentsBuilder
+import tools.jackson.databind.ObjectMapper
 import java.net.URI
 import java.time.Clock
 import java.time.Instant
@@ -149,7 +149,7 @@ class ApiSportsV3FetchImpl(
             .body(String::class.java)
             ?: throw IllegalStateException(nullBodyMessage)
 
-    private inline fun <reified T> mapRawJson(rawJson: String): T =
+    private inline fun <reified T : Any> mapRawJson(rawJson: String): T =
         objectMapper.readValue(
             rawJson,
             objectMapper.typeFactory.constructType(parameterizedTypeReference<T>().type),

@@ -1,7 +1,5 @@
 package com.footballay.core.infra.apisports.backbone.extractor
 
-import com.fasterxml.jackson.databind.node.ObjectNode
-import com.fasterxml.jackson.module.kotlin.readValue
 import com.footballay.core.config.JacksonConfig
 import com.footballay.core.infra.apisports.match.ApiSportsFixtureSingle
 import com.footballay.core.infra.apisports.shared.fetch.impl.ApiSportsV3MockFetcher
@@ -9,6 +7,8 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import tools.jackson.databind.node.ObjectNode
+import tools.jackson.module.kotlin.readValue
 
 class ApiSportsFixturePlayerCollectorTest {
     private val objectMapper = JacksonConfig().objectMapper()

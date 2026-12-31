@@ -2,8 +2,10 @@ package com.footballay.core.domain.football.scheduler.lineup;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.quartz.*;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
@@ -13,6 +15,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ActiveProfiles("test")
+@ExtendWith(MockitoExtension.class)
 @SpringBootTest
 class MatchLineupJobSchedulerServiceTest {
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(MatchLineupJobSchedulerServiceTest.class);

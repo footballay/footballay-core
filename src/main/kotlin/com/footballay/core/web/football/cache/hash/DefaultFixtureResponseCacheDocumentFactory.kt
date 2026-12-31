@@ -1,11 +1,11 @@
 package com.footballay.core.web.football.cache.hash
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.footballay.core.web.football.dto.FixtureEventsResponse
 import com.footballay.core.web.football.dto.FixtureLineupResponse
 import com.footballay.core.web.football.dto.FixtureLiveStatusResponse
 import com.footballay.core.web.football.dto.FixtureStatisticsResponse
 import org.springframework.stereotype.Component
+import tools.jackson.databind.ObjectMapper
 
 /**
  * [FixtureResponseCacheDocumentFactory]의 기본 구현입니다.

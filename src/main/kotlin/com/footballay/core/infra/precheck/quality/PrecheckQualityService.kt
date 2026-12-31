@@ -1,7 +1,5 @@
 package com.footballay.core.infra.precheck.quality
 
-import com.fasterxml.jackson.databind.DeserializationFeature
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.footballay.core.infra.precheck.evaluate.PrecheckReport
 import com.footballay.core.infra.precheck.model.PrecheckTargetStatus
 import com.footballay.core.infra.precheck.persistence.entity.FixturePrecheckTarget
@@ -10,6 +8,8 @@ import com.footballay.core.infra.precheck.register.TargetRegistrationService
 import com.footballay.core.logger
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import tools.jackson.databind.DeserializationFeature
+import tools.jackson.databind.ObjectMapper
 import java.time.Instant
 
 @Service

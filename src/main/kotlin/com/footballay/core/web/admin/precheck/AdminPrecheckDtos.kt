@@ -1,6 +1,5 @@
 package com.footballay.core.web.admin.precheck
 
-import com.fasterxml.jackson.databind.JsonNode
 import com.footballay.core.infra.precheck.model.PrecheckPhase
 import com.footballay.core.infra.precheck.model.PrecheckProvider
 import com.footballay.core.infra.precheck.model.PrecheckTargetStatus
@@ -9,6 +8,7 @@ import com.footballay.core.infra.precheck.persistence.entity.FixturePrecheckTarg
 import com.footballay.core.infra.precheck.persistence.entity.LeaguePrecheck
 import com.footballay.core.infra.precheck.persistence.repository.PrecheckPollRow
 import com.footballay.core.infra.precheck.quality.ReportHeadline
+import tools.jackson.databind.JsonNode
 import java.time.Instant
 
 data class PrecheckLeagueResponse(

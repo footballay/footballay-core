@@ -1,7 +1,7 @@
 package com.footballay.core.domain.football.external.fetch;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.footballay.core.domain.football.constant.FixtureId;
 import com.footballay.core.domain.football.constant.LeagueId;
 import com.footballay.core.domain.football.constant.TeamId;
@@ -101,7 +101,7 @@ class MockApiCallServiceImplTest {
 
     @DisplayName("단일 fixture 조회")
     @Test
-    void success_fixtureSingle() throws JsonProcessingException {
+    void success_fixtureSingle() throws JacksonException {
         // given
         long fixtureId = FixtureId.FIXTURE_SINGLE_1145526;
         // when

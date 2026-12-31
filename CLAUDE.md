@@ -523,7 +523,7 @@ The system is designed to separate API and Admin SPA via subdomains:
 ## Technology Stack
 
 -   **Language**: Kotlin 2.1.21 (migrating from Java), Java 17
--   **Framework**: Spring Boot 3.4.6
+-   **Framework**: Spring Boot 4.2.1
 -   **Database**: PostgreSQL (prod/dev), H2 (tests)
 -   **Cache**: Redis
 -   **ORM**: Spring Data JPA with Hibernate

@@ -1,11 +1,11 @@
 package com.footballay.core.infra.dataquality.result.model
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.footballay.core.config.JacksonConfig
 import com.footballay.core.infra.dataquality.raw.model.FootballDataProvider
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.data.mongodb.core.mapping.Document
+import tools.jackson.databind.ObjectMapper
 import java.time.Instant
 
 class QualityResultDocumentModelsTest {

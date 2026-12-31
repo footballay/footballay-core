@@ -14,7 +14,7 @@ import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.StringHttpMessageConverter
-import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter
 import org.springframework.security.access.AccessDeniedException
 import org.springframework.security.authentication.AnonymousAuthenticationToken
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
@@ -59,7 +59,7 @@ class GlobalExceptionAdviceTest {
                 .setControllerAdvice(GlobalExceptionAdvice(), AdminValidationExceptionHandler())
                 .setMessageConverters(
                     StringHttpMessageConverter(StandardCharsets.UTF_8),
-                    MappingJackson2HttpMessageConverter(JacksonConfig().objectMapper()),
+                    JacksonJsonHttpMessageConverter(JacksonConfig().objectMapper()),
                 )
                 .build()
     }

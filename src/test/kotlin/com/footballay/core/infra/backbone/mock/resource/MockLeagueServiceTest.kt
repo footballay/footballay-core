@@ -48,8 +48,8 @@ class MockLeagueServiceTest {
     @Test
     @DisplayName("UTC 생성 연도의 임시 기본 시즌을 하나 만든다")
     fun createDefaultSeasonUsingUtcCreationYear() {
-        whenever(leagues.save(any())).thenAnswer { (it.arguments[0] as LeagueCore).apply { id = 1L } }
-        whenever(markers.save(any())).thenAnswer { it.arguments[0] }
+        whenever(leagues.save(any<LeagueCore>())).thenAnswer { (it.arguments[0] as LeagueCore).apply { id = 1L } }
+        whenever(markers.save(any<MockBackboneLeague>())).thenAnswer { it.arguments[0] }
 
         assertThat(service().createLeague(MockLeagueCreateCommand(name = "Mock")))
             .isInstanceOf(DomainResult.Success::class.java)

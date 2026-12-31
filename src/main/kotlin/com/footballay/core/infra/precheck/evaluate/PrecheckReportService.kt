@@ -1,6 +1,5 @@
 package com.footballay.core.infra.precheck.evaluate
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.footballay.core.infra.precheck.model.PrecheckProvider
 import com.footballay.core.infra.precheck.observation.FixtureObservation
 import com.footballay.core.infra.precheck.persistence.repository.FixturePrecheckPollRepository
@@ -15,6 +14,7 @@ import com.footballay.core.infra.precheck.source.sportmonks.SmObservationMapper
 import com.footballay.core.infra.precheck.source.sportmonks.SportmonksObservationSource
 import com.footballay.core.logger
 import org.springframework.stereotype.Service
+import tools.jackson.databind.ObjectMapper
 import java.time.Clock
 import java.time.Instant
 

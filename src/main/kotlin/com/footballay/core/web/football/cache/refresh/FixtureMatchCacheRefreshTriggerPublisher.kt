@@ -1,9 +1,9 @@
 package com.footballay.core.web.football.cache.refresh
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.footballay.core.logger
 import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.stereotype.Component
+import tools.jackson.databind.ObjectMapper
 
 interface FixtureMatchCacheRefreshTriggerPublisher {
     fun publish(trigger: FixtureMatchCacheRefreshTrigger)

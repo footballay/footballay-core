@@ -12,16 +12,16 @@ import java.util.Properties
 class MongoDbProfileConfigurationTest {
     @Test
     fun `live profile requires the shared MongoDB URI environment variable`() {
-        assertThat(properties("application-live.yml").getProperty("spring.data.mongodb.uri"))
+        assertThat(properties("application-live.yml").getProperty("spring.mongodb.uri"))
             .isEqualTo("\${FOOTBALLAY_MONGODB_URI}")
     }
 
     @Test
     fun `live profile fails clearly when the shared MongoDB URI environment variable is missing`() {
-        val uri = properties("application-live.yml").getProperty("spring.data.mongodb.uri")
+        val uri = properties("application-live.yml").getProperty("spring.mongodb.uri")
 
         assertThatThrownBy {
-            PropertyPlaceholderHelper("\${", "}", null, false)
+            PropertyPlaceholderHelper("\${", "}", null, null, false)
                 .replacePlaceholders(uri) { null }
         }
             .isInstanceOf(IllegalArgumentException::class.java)
@@ -30,13 +30,13 @@ class MongoDbProfileConfigurationTest {
 
     @Test
     fun `local profile selects the footballay database`() {
-        assertThat(properties("application-local.yml").getProperty("spring.data.mongodb.uri"))
+        assertThat(properties("application-local.yml").getProperty("spring.mongodb.uri"))
             .isEqualTo("mongodb://localhost:27017/footballay")
     }
 
     @Test
     fun `dev profile selects the footballay database`() {
-        assertThat(properties("application-dev.yml").getProperty("spring.data.mongodb.uri"))
+        assertThat(properties("application-dev.yml").getProperty("spring.mongodb.uri"))
             .isEqualTo("mongodb://localhost:27017/footballay")
     }
 

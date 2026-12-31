@@ -69,7 +69,7 @@ class DataQualityCollectorConfigTest {
                 "footballay.data-quality.raw-collection.enabled=true",
             ).run { context ->
                 assertThat(context.startupFailure).isNotNull()
-                assertThatThrownBy { throw context.startupFailure }
+                assertThatThrownBy { throw requireNotNull(context.startupFailure) }
                     .hasMessageContaining("requires enabled S3 storage")
             }
     }

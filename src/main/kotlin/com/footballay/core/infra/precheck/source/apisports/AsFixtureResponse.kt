@@ -1,7 +1,7 @@
 package com.footballay.core.infra.precheck.source.apisports
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
-import com.fasterxml.jackson.databind.JsonNode
+import tools.jackson.databind.JsonNode
 
 /**
  * ApiSports `GET /fixtures?id=` 응답 중 pre-check가 읽는 부분입니다.

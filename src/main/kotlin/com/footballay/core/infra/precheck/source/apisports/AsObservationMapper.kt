@@ -182,7 +182,7 @@ object AsObservationMapper {
                 val value =
                     when {
                         node.isNumber -> node.doubleValue()
-                        node.isTextual -> node.asText().removeSuffix("%").trim().toDoubleOrNull()
+                        node.isString -> node.asString().removeSuffix("%").trim().toDoubleOrNull()
                         else -> null
                     } ?: return@forEach
                 result.getValue(side)[metric] = MetricValue(value)

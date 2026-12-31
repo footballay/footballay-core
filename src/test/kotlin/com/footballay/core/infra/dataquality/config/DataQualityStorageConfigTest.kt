@@ -1,6 +1,5 @@
 package com.footballay.core.infra.dataquality.config
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.footballay.core.config.JacksonConfig
 import com.footballay.core.infra.dataquality.raw.KafkaRawResponsePublisher
 import com.footballay.core.infra.dataquality.raw.NoopRawResponseStorage
@@ -14,6 +13,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.test.context.runner.ApplicationContextRunner
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import tools.jackson.databind.ObjectMapper
 
 /**
  * 설정에 따라 [DataQualityStorageConfig] 가 특정 구현체 빈 등록 및 설정값 등을 올바르게 처리하는지 테스트합니다.

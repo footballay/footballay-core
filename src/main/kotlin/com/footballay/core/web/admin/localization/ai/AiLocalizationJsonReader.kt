@@ -1,7 +1,7 @@
 package com.footballay.core.web.admin.localization.ai
 
-import com.fasterxml.jackson.databind.JsonNode
 import com.footballay.core.web.admin.localization.dto.AiLocalizationImportValidationError
+import tools.jackson.databind.JsonNode
 
 internal fun JsonNode.requiredText(
     field: String,
@@ -21,7 +21,7 @@ internal fun JsonNode.requiredText(
             )
         return null
     }
-    if (!value.isTextual) {
+    if (!value.isString) {
         errors +=
             AiLocalizationImportValidationError(
                 "INVALID_FIELD_TYPE",
@@ -32,7 +32,7 @@ internal fun JsonNode.requiredText(
             )
         return null
     }
-    return value.textValue()
+    return value.stringValue()
 }
 
 internal fun JsonNode.optionalText(
@@ -44,7 +44,7 @@ internal fun JsonNode.optionalText(
 ): String? {
     val value = get(field) ?: return null
     if (value.isNull) return null
-    if (!value.isTextual) {
+    if (!value.isString) {
         errors +=
             AiLocalizationImportValidationError(
                 "INVALID_FIELD_TYPE",
@@ -56,7 +56,7 @@ internal fun JsonNode.optionalText(
             )
         return null
     }
-    return value.textValue()
+    return value.stringValue()
 }
 
 internal fun JsonNode.requiredInt(
@@ -68,7 +68,7 @@ internal fun JsonNode.requiredInt(
         errors += AiLocalizationImportValidationError("MISSING_REQUIRED_FIELD", "${field}는 필수입니다.", field = field)
         return null
     }
-    if (!value.isIntegralNumber) {
+    if (!value.isIntegralNumber || !value.canConvertToInt()) {
         errors += AiLocalizationImportValidationError("INVALID_FIELD_TYPE", "${field}는 integer여야 합니다.", field = field)
         return null
     }

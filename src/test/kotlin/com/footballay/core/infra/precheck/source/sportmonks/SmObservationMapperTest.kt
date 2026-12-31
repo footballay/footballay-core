@@ -50,6 +50,40 @@ class SmObservationMapperTest {
     }
 
     @Test
+    @DisplayName("소수로 온 선수 통계와 null 포메이션을 예외 없이 읽는다")
+    fun mapsFractionalPlayerStatsAndNullFormation() {
+        val response =
+            PrecheckTestJson.objectMapper.readValue(
+                """
+                {"data": {
+                  "id": 1, "state_id": 2,
+                  "participants": [
+                    {"id": 10, "name": "H", "meta": {"location": "home"}},
+                    {"id": 20, "name": "A", "meta": {"location": "away"}}
+                  ],
+                  "metadata": [{"type_id": 159, "values": {"home": null, "away": "4-3-3"}}],
+                  "lineups": [
+                    {"id": 1, "team_id": 10, "player_id": 100, "type_id": 11, "player_name": "P",
+                     "details": [{"type_id": 119, "data": {"value": 45.5}}]},
+                    {"id": 2, "team_id": 20, "player_id": 200, "type_id": 11, "player_name": "Q"}
+                  ]
+                }}
+                """.trimIndent(),
+                SmFixtureResponse::class.java,
+            )
+
+        val obs =
+            SmObservationMapper.map(
+                requireNotNull(response.data),
+                observedAt,
+                SportmonksObservationSource.INCLUDE_FULL,
+            )
+
+        assertThat(obs.playerStats?.single()?.minutes).isEqualTo(45)
+        assertThat(obs.lineups?.map { it.formation }).containsExactly(null, "4-3-3")
+    }
+
+    @Test
     @DisplayName("이벤트는 id를 유지하고, 교체는 player=IN, related=OUT 그대로 옮긴다")
     fun mapsEvents() {
         val obs =

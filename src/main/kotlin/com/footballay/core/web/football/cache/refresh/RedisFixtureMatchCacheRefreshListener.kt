@@ -1,10 +1,10 @@
 package com.footballay.core.web.football.cache.refresh
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.footballay.core.logger
 import org.springframework.data.redis.connection.Message
 import org.springframework.data.redis.connection.MessageListener
 import org.springframework.stereotype.Component
+import tools.jackson.databind.ObjectMapper
 
 /**
  * Redis Pub/Sub을 통해 fixture/match 캐시 갱신 이벤트를 수신한다.

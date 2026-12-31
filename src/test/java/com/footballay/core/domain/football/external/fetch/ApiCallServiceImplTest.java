@@ -10,8 +10,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
-import org.testcontainers.shaded.com.fasterxml.jackson.core.JsonProcessingException;
-import org.testcontainers.shaded.com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -97,7 +97,7 @@ class ApiCallServiceImplTest {
 
     @DisplayName("실제 API : teamId 로 해당 팀이 현재 참여중인 _League 정보들을 가져옵니다")
     @Test
-    void success_currentTeamLeaguesInfo() throws JsonProcessingException {
+    void success_currentTeamLeaguesInfo() throws JacksonException {
         // given
         long manutd = TeamId.MANUTD;
         // when
@@ -110,7 +110,7 @@ class ApiCallServiceImplTest {
 
     @DisplayName("실제 API : leagueId, season 으로 해당 리그의 일정을 가져옵니다")
     @Test
-    void success_fixturesOfLeagueSeason() throws JsonProcessingException {
+    void success_fixturesOfLeagueSeason() throws JacksonException {
         // given
         long euro = LeagueId.EURO;
         int season = 2024;
@@ -123,7 +123,7 @@ class ApiCallServiceImplTest {
 
     @DisplayName("실제 API : 선수 한 명의 정보를 가져오기 위해 playerId, leagueId, season 으로 선수 정보를 가져옵니다")
     @Test
-    void success_playerSingle() throws JsonProcessingException {
+    void success_playerSingle() throws JacksonException {
         // given
         // id: "629"
         // league: "39"

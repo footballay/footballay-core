@@ -1,8 +1,5 @@
 package com.footballay.core.web.football.cache.refresh
 
-import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
-import com.fasterxml.jackson.module.kotlin.KotlinModule
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
@@ -11,6 +8,9 @@ import io.mockk.verify
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.data.redis.connection.DefaultMessage
+import tools.jackson.databind.ObjectMapper
+import tools.jackson.databind.json.JsonMapper
+import tools.jackson.module.kotlin.KotlinModule
 import java.time.Instant
 
 class RedisFixtureMatchCacheRefreshListenerTest {
@@ -21,9 +21,10 @@ class RedisFixtureMatchCacheRefreshListenerTest {
     @BeforeEach
     fun setUp() {
         objectMapper =
-            ObjectMapper()
-                .registerModule(KotlinModule.Builder().build())
-                .registerModule(JavaTimeModule())
+            JsonMapper
+                .builderWithJackson2Defaults()
+                .addModule(KotlinModule.Builder().build())
+                .build()
 
         refreshUseCase = mockk()
         listener = RedisFixtureMatchCacheRefreshListener(objectMapper, refreshUseCase)

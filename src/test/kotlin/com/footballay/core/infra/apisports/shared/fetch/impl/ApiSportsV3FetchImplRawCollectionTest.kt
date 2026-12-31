@@ -4,7 +4,6 @@ import ch.qos.logback.classic.Level
 import ch.qos.logback.classic.Logger
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.footballay.core.config.JacksonConfig
 import com.footballay.core.infra.apisports.shared.config.ApiSportsHeaders
 import com.footballay.core.infra.apisports.shared.config.ApiSportsProperties
@@ -31,7 +30,7 @@ import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.slf4j.LoggerFactory
 import org.springframework.http.MediaType
-import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor
 import org.springframework.test.web.client.MockRestServiceServer
 import org.springframework.test.web.client.match.MockRestRequestMatchers.header
@@ -39,12 +38,13 @@ import org.springframework.test.web.client.match.MockRestRequestMatchers.method
 import org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo
 import org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess
 import org.springframework.web.client.RestClient
+import tools.jackson.databind.json.JsonMapper
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
 
 class ApiSportsV3FetchImplRawCollectionTest {
-    private val objectMapper: ObjectMapper = JacksonConfig().objectMapper()
+    private val objectMapper: JsonMapper = JacksonConfig().objectMapper()
     private val properties = ApiSportsProperties()
 
     @Test
@@ -216,7 +216,7 @@ class ApiSportsV3FetchImplRawCollectionTest {
             RestClient
                 .builder()
                 .messageConverters {
-                    it.add(MappingJackson2HttpMessageConverter(objectMapper))
+                    it.add(JacksonJsonHttpMessageConverter(objectMapper))
                 }
         val server = MockRestServiceServer.bindTo(restClientBuilder).build()
         val fetcher =

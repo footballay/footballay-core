@@ -173,7 +173,12 @@ object SmObservationMapper {
                 TeamLineupObs(
                     side = side,
                     teamId = teamId,
-                    formation = side?.let { formations?.get(it.name.lowercase())?.asText() },
+                    formation =
+                        side?.let {
+                            formations?.get(it.name.lowercase())?.takeIf { node ->
+                                node.isString
+                            }?.stringValue()
+                        },
                     starters = players.filter { it.typeId == LINEUP_STARTER }.map { lineupPlayer(it) },
                     bench = players.filter { it.typeId == LINEUP_BENCH }.map { lineupPlayer(it) },
                 )
@@ -215,17 +220,18 @@ object SmObservationMapper {
             .map { lineup ->
                 val byType = lineup.details.orEmpty().associateBy({ it.typeId }, { it.data?.value })
 
-                fun number(typeId: Int) = byType[typeId]?.takeIf { it.isNumber }
+                // Jackson 3의 intValue()는 소수값에 예외를 던지므로 Number로 바꿔 읽습니다.
+                fun number(typeId: Int): Number? = byType[typeId]?.takeIf { it.isNumber }?.numberValue()
                 PlayerStatObs(
                     side = lineup.teamId?.let { sideByTeamId[it] },
                     playerId = lineup.playerId,
                     name = lineup.playerName,
-                    minutes = number(DETAIL_MINUTES)?.intValue(),
-                    rating = number(DETAIL_RATING)?.doubleValue(),
-                    passesTotal = number(DETAIL_PASSES)?.intValue(),
-                    passesAccurate = number(DETAIL_ACCURATE_PASSES)?.intValue(),
-                    goals = number(DETAIL_GOALS)?.intValue(),
-                    assists = number(DETAIL_ASSISTS)?.intValue(),
+                    minutes = number(DETAIL_MINUTES)?.toInt(),
+                    rating = number(DETAIL_RATING)?.toDouble(),
+                    passesTotal = number(DETAIL_PASSES)?.toInt(),
+                    passesAccurate = number(DETAIL_ACCURATE_PASSES)?.toInt(),
+                    goals = number(DETAIL_GOALS)?.toInt(),
+                    assists = number(DETAIL_ASSISTS)?.toInt(),
                 )
             }
 

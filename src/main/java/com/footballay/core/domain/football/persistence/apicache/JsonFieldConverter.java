@@ -1,9 +1,8 @@
 package com.footballay.core.domain.football.persistence.apicache;
 
-import com.fasterxml.jackson.core.JacksonException;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import com.footballay.core.config.JacksonConfig;
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Converter;
@@ -35,7 +34,7 @@ public class JsonFieldConverter implements AttributeConverter<Map<String, Object
     public String convertToDatabaseColumn(Map<String, Object> attribute) {
         try {
             return objectMapper.writeValueAsString(attribute);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new RuntimeException("JSON writing error", e);
         }
     }

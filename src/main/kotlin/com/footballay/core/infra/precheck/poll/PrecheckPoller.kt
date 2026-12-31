@@ -1,6 +1,5 @@
 package com.footballay.core.infra.precheck.poll
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.footballay.core.infra.precheck.config.PrecheckProperties
 import com.footballay.core.infra.precheck.evaluate.PrecheckReportService
 import com.footballay.core.infra.precheck.model.PrecheckPhase
@@ -23,6 +22,7 @@ import com.footballay.core.infra.precheck.source.apisports.ApiSportsObservationS
 import com.footballay.core.infra.precheck.source.sportmonks.SportmonksObservationSource
 import com.footballay.core.logger
 import org.springframework.stereotype.Component
+import tools.jackson.databind.ObjectMapper
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant

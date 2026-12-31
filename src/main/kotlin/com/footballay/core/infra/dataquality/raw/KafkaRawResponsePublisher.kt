@@ -1,9 +1,9 @@
 package com.footballay.core.infra.dataquality.raw
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.footballay.core.infra.dataquality.raw.model.RawResponseCollectedEvent
 import com.footballay.core.logger
 import org.springframework.kafka.core.KafkaTemplate
+import tools.jackson.databind.ObjectMapper
 
 class KafkaRawResponsePublisher(
     private val kafkaTemplate: KafkaTemplate<String, String>,

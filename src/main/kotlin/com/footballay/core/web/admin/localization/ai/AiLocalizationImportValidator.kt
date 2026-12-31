@@ -1,12 +1,12 @@
 package com.footballay.core.web.admin.localization.ai
 
-import com.fasterxml.jackson.databind.JsonNode
 import com.footballay.core.common.result.DomainResult
 import com.footballay.core.domain.facade.LeagueFacade
 import com.footballay.core.localization.SupportedLocale
 import com.footballay.core.web.admin.localization.dto.AiLocalizationImportValidationError
 import com.footballay.core.web.admin.localization.dto.AiLocalizationImportValidationFailureResponse
 import org.springframework.stereotype.Component
+import tools.jackson.databind.JsonNode
 
 /** AI import payload의 형식과 Core UID를 검증합니다. */
 @Component

@@ -1,7 +1,7 @@
 package com.footballay.core.web.common.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.footballay.core.web.common.dto.ApiResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -20,7 +20,7 @@ class ApiV1CommonResponseServiceTest {
 
     @DisplayName("createSuccessResponse 메서드 테스트")
     @Test
-    void createSuccessResponse() throws JsonProcessingException {
+    void createSuccessResponse() throws JacksonException {
         // given
         String requestUrl = "/api/test/success";
         String[] response = {"data1", "data2"};
@@ -39,7 +39,7 @@ class ApiV1CommonResponseServiceTest {
 
     @DisplayName("createFailureResponse 메서드 테스트")
     @Test
-    void createFailureResponse() throws JsonProcessingException {
+    void createFailureResponse() throws JacksonException {
         // given
         String requestUrl = "/api/test/failure";
         String errorMessage = "Something went wrong";

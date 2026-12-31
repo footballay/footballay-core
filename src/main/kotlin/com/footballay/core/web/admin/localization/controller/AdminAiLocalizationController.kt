@@ -1,7 +1,5 @@
 package com.footballay.core.web.admin.localization.controller
 
-import com.fasterxml.jackson.core.JsonProcessingException
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.footballay.core.common.result.toResponseEntity
 import com.footballay.core.web.admin.localization.dto.AiLocalizationExportRequest
 import com.footballay.core.web.admin.localization.dto.AiLocalizationExportResponse
@@ -15,6 +13,8 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
+import tools.jackson.core.JacksonException
+import tools.jackson.databind.ObjectMapper
 
 /** Admin AI localization export/import HTTP endpoint입니다. */
 @RestController
@@ -43,7 +43,7 @@ class AdminAiLocalizationController(
             } else {
                 ResponseEntity.badRequest().body(requireNotNull(result.failure))
             }
-        } catch (_: JsonProcessingException) {
+        } catch (_: JacksonException) {
             malformedJsonResponse()
         }
     }

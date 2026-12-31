@@ -1,14 +1,13 @@
 package com.footballay.core.web.football.cache.hash
 
-import com.fasterxml.jackson.databind.json.JsonMapper
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
-import com.fasterxml.jackson.module.kotlin.KotlinModule
 import com.footballay.core.web.football.dto.FixtureEventsResponse
 import com.footballay.core.web.football.dto.FixtureLineupResponse
 import com.footballay.core.web.football.dto.FixtureStatisticsResponse
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import tools.jackson.databind.json.JsonMapper
+import tools.jackson.module.kotlin.KotlinModule
 import java.nio.charset.StandardCharsets
 
 class FixtureCanonicalJsonPipelineTest {
@@ -21,9 +20,8 @@ class FixtureCanonicalJsonPipelineTest {
         writer =
             DefaultFixtureCanonicalJsonWriter(
                 JsonMapper
-                    .builder()
+                    .builderWithJackson2Defaults()
                     .addModule(KotlinModule.Builder().build())
-                    .addModule(JavaTimeModule())
                     .build(),
             )
     }

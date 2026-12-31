@@ -1,6 +1,5 @@
 package com.footballay.core.infra.dataquality.raw
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.footballay.core.config.JacksonConfig
 import com.footballay.core.infra.dataquality.raw.model.FootballDataProvider
 import com.footballay.core.infra.dataquality.raw.model.RawResponseCollectedEvent
@@ -15,6 +14,7 @@ import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.springframework.kafka.core.KafkaTemplate
 import org.springframework.kafka.support.SendResult
+import tools.jackson.databind.ObjectMapper
 import java.time.Instant
 import java.util.concurrent.CompletableFuture
 

@@ -1,6 +1,5 @@
 package com.footballay.core.web.admin.localization.service
 
-import com.fasterxml.jackson.databind.JsonNode
 import com.footballay.core.common.result.DomainFail
 import com.footballay.core.common.result.DomainResult
 import com.footballay.core.localization.AiLocalizationUpdate
@@ -16,6 +15,7 @@ import com.footballay.core.web.admin.localization.dto.AiLocalizationExportRespon
 import com.footballay.core.web.admin.localization.dto.AiLocalizationImportResponse
 import com.footballay.core.web.admin.localization.mapper.AdminAiLocalizationMapper
 import org.springframework.stereotype.Service
+import tools.jackson.databind.JsonNode
 
 /** Admin AI localization export와 import 적용을 조합합니다. */
 @Service

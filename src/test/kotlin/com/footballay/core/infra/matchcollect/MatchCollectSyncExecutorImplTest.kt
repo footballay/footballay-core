@@ -54,7 +54,7 @@ class MatchCollectSyncExecutorImplTest {
         val now = kickoff.plusSeconds(3 * 60 * 60)
         whenever(fixtureCoreRepository.findNullableByUid(fixture.uid)).thenReturn(fixture)
         whenever(stateRepository.findByFixture_Uid(fixture.uid)).thenReturn(null)
-        whenever(stateRepository.save(any())).thenAnswer { it.arguments[0] }
+        whenever(stateRepository.save(any<FixtureMatchCollectState>())).thenAnswer { it.arguments[0] }
         whenever(dispatcher.syncByFixtureUid(fixture.uid))
             .thenReturn(MatchDataSyncResult.PostMatch(kickoff, shouldStopPolling = false, minutesSinceFinish = 20))
 
@@ -80,7 +80,7 @@ class MatchCollectSyncExecutorImplTest {
         val now = kickoff.plusSeconds(12 * 60 * 60)
         whenever(fixtureCoreRepository.findNullableByUid(fixture.uid)).thenReturn(fixture)
         whenever(stateRepository.findByFixture_Uid(fixture.uid)).thenReturn(null)
-        whenever(stateRepository.save(any())).thenAnswer { it.arguments[0] }
+        whenever(stateRepository.save(any<FixtureMatchCollectState>())).thenAnswer { it.arguments[0] }
         whenever(dispatcher.syncByFixtureUid(fixture.uid))
             .thenReturn(MatchDataSyncResult.PostMatch(kickoff, shouldStopPolling = true, minutesSinceFinish = 120))
 
@@ -96,7 +96,7 @@ class MatchCollectSyncExecutorImplTest {
         val now = kickoff.plusSeconds(5 * 60 * 60)
         whenever(fixtureCoreRepository.findNullableByUid(fixture.uid)).thenReturn(fixture)
         whenever(stateRepository.findByFixture_Uid(fixture.uid)).thenReturn(null)
-        whenever(stateRepository.save(any())).thenAnswer { it.arguments[0] }
+        whenever(stateRepository.save(any<FixtureMatchCollectState>())).thenAnswer { it.arguments[0] }
         whenever(dispatcher.syncByFixtureUid(fixture.uid))
             .thenReturn(MatchDataSyncResult.NotPlayed(FixtureStatusCode.CANC, kickoff))
 
@@ -157,7 +157,7 @@ class MatchCollectSyncExecutorImplTest {
         val now = kickoff.plusSeconds(12 * 60 * 60)
         whenever(fixtureCoreRepository.findNullableByUid(fixture.uid)).thenReturn(fixture)
         whenever(stateRepository.findByFixture_Uid(fixture.uid)).thenReturn(null)
-        whenever(stateRepository.save(any())).thenAnswer { it.arguments[0] }
+        whenever(stateRepository.save(any<FixtureMatchCollectState>())).thenAnswer { it.arguments[0] }
         whenever(dispatcher.syncByFixtureUid(fixture.uid))
             .thenReturn(MatchDataSyncResult.Error("provider failed", kickoff))
 
@@ -293,7 +293,7 @@ class MatchCollectSyncExecutorImplTest {
         val now = kickoff.plusSeconds(60 * 60)
         whenever(fixtureCoreRepository.findNullableByUid(fixture.uid)).thenReturn(fixture)
         whenever(stateRepository.findByFixture_Uid(fixture.uid)).thenReturn(null)
-        whenever(stateRepository.save(any())).thenAnswer { it.arguments[0] }
+        whenever(stateRepository.save(any<FixtureMatchCollectState>())).thenAnswer { it.arguments[0] }
         whenever(dispatcher.syncByFixtureUid(fixture.uid))
             .thenReturn(
                 MatchDataSyncResult.PostMatch(kickoffTime = kickoff, shouldStopPolling = false, minutesSinceFinish = 0),
@@ -312,7 +312,7 @@ class MatchCollectSyncExecutorImplTest {
         val now = kickoff.plusSeconds(12 * 60 * 60)
         whenever(fixtureCoreRepository.findNullableByUid(fixture.uid)).thenReturn(fixture)
         whenever(stateRepository.findByFixture_Uid(fixture.uid)).thenReturn(null)
-        whenever(stateRepository.save(any())).thenAnswer { it.arguments[0] }
+        whenever(stateRepository.save(any<FixtureMatchCollectState>())).thenAnswer { it.arguments[0] }
         whenever(dispatcher.syncByFixtureUid(fixture.uid))
             .thenReturn(
                 MatchDataSyncResult.PostMatch(
@@ -391,7 +391,7 @@ class MatchCollectSyncExecutorImplTest {
         val now = kickoff.plusSeconds(12 * 60 * 60)
         whenever(fixtureCoreRepository.findNullableByUid(fixture.uid)).thenReturn(fixture)
         whenever(stateRepository.findByFixture_Uid(fixture.uid)).thenReturn(null)
-        whenever(stateRepository.save(any())).thenAnswer { it.arguments[0] }
+        whenever(stateRepository.save(any<FixtureMatchCollectState>())).thenAnswer { it.arguments[0] }
         whenever(dispatcher.syncByFixtureUid(fixture.uid))
             .thenReturn(MatchDataSyncResult.Error("provider failed", kickoff))
 
@@ -413,7 +413,7 @@ class MatchCollectSyncExecutorImplTest {
         val now = kickoff.minusSeconds(30 * 60)
         whenever(fixtureCoreRepository.findNullableByUid(fixture.uid)).thenReturn(fixture)
         whenever(stateRepository.findByFixture_Uid(fixture.uid)).thenReturn(null)
-        whenever(stateRepository.save(any())).thenAnswer { it.arguments[0] }
+        whenever(stateRepository.save(any<FixtureMatchCollectState>())).thenAnswer { it.arguments[0] }
         whenever(dispatcher.syncByFixtureUid(fixture.uid))
             .thenReturn(
                 MatchDataSyncResult.PreMatch(
@@ -443,7 +443,7 @@ class MatchCollectSyncExecutorImplTest {
         val now = kickoff.plusSeconds(30 * 60)
         whenever(fixtureCoreRepository.findNullableByUid(fixture.uid)).thenReturn(fixture)
         whenever(stateRepository.findByFixture_Uid(fixture.uid)).thenReturn(null)
-        whenever(stateRepository.save(any())).thenAnswer { it.arguments[0] }
+        whenever(stateRepository.save(any<FixtureMatchCollectState>())).thenAnswer { it.arguments[0] }
         whenever(dispatcher.syncByFixtureUid(fixture.uid))
             .thenReturn(
                 MatchDataSyncResult.Live(
@@ -466,7 +466,7 @@ class MatchCollectSyncExecutorImplTest {
         val now = kickoff.plusSeconds(5 * 60 * 60)
         whenever(fixtureCoreRepository.findNullableByUid(fixture.uid)).thenReturn(fixture)
         whenever(stateRepository.findByFixture_Uid(fixture.uid)).thenReturn(null)
-        whenever(stateRepository.save(any())).thenAnswer { it.arguments[0] }
+        whenever(stateRepository.save(any<FixtureMatchCollectState>())).thenAnswer { it.arguments[0] }
         whenever(dispatcher.syncByFixtureUid(fixture.uid))
             .thenReturn(
                 MatchDataSyncResult.PostMatch(kickoffTime = kickoff, shouldStopPolling = true, minutesSinceFinish = 90),
@@ -485,7 +485,7 @@ class MatchCollectSyncExecutorImplTest {
         val now = kickoff.plusSeconds(4 * 60 * 60)
         whenever(fixtureCoreRepository.findNullableByUid(fixture.uid)).thenReturn(fixture)
         whenever(stateRepository.findByFixture_Uid(fixture.uid)).thenReturn(null)
-        whenever(stateRepository.save(any())).thenAnswer { it.arguments[0] }
+        whenever(stateRepository.save(any<FixtureMatchCollectState>())).thenAnswer { it.arguments[0] }
         whenever(dispatcher.syncByFixtureUid(fixture.uid))
             .thenReturn(
                 MatchDataSyncResult.PostMatch(
@@ -507,7 +507,7 @@ class MatchCollectSyncExecutorImplTest {
         val now = kickoff.plusSeconds(60 * 60)
         whenever(fixtureCoreRepository.findNullableByUid(fixture.uid)).thenReturn(fixture)
         whenever(stateRepository.findByFixture_Uid(fixture.uid)).thenReturn(null)
-        whenever(stateRepository.save(any())).thenAnswer { it.arguments[0] }
+        whenever(stateRepository.save(any<FixtureMatchCollectState>())).thenAnswer { it.arguments[0] }
         whenever(dispatcher.syncByFixtureUid(fixture.uid))
             .thenReturn(MatchDataSyncResult.NotPlayed(FixtureStatusCode.CANC, kickoff))
 

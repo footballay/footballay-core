@@ -1,8 +1,5 @@
 package com.footballay.core.infra.apisports.match
 
-import com.fasterxml.jackson.databind.node.ArrayNode
-import com.fasterxml.jackson.databind.node.ObjectNode
-import com.fasterxml.jackson.module.kotlin.readValue
 import com.footballay.core.MatchConfig
 import com.footballay.core.MatchEntityGenerator
 import com.footballay.core.TeamStatisticsConfig
@@ -26,6 +23,9 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
+import tools.jackson.databind.node.ArrayNode
+import tools.jackson.databind.node.ObjectNode
+import tools.jackson.module.kotlin.readValue
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
@@ -677,7 +677,7 @@ class MatchSyncSnapshotContractTest {
             (get("away") as ObjectNode).put("id", AWAY)
         }
 
-        fixtureResponse.set<ArrayNode>(
+        fixtureResponse.set(
             "events",
             objectMapper.createArrayNode().addAll(
                 snapshot.events.map {
@@ -685,11 +685,11 @@ class MatchSyncSnapshotContractTest {
                 },
             ),
         )
-        fixtureResponse.set<ArrayNode>(
+        fixtureResponse.set(
             "lineups",
             objectMapper.createArrayNode().add(lineupNode(HOME, snapshot.home)).add(lineupNode(AWAY, snapshot.away)),
         )
-        fixtureResponse.set<ArrayNode>(
+        fixtureResponse.set(
             "players",
             objectMapper.createArrayNode().add(
                 teamPlayersNode(HOME, snapshot.home),
@@ -700,6 +700,7 @@ class MatchSyncSnapshotContractTest {
         ((teamStatistics[0] as ObjectNode)["team"] as ObjectNode).put("id", HOME)
         ((teamStatistics[1] as ObjectNode)["team"] as ObjectNode).put("id", AWAY)
         (teamStatistics[0]["statistics"] as ArrayNode)
+            .values()
             .map { it as ObjectNode }
             .single { it["type"].asText() == "Ball Possession" }
             .put("value", snapshot.homeBallPossession)
@@ -724,7 +725,7 @@ class MatchSyncSnapshotContractTest {
     ): ObjectNode {
         val lineup = (template["response"][0]["lineups"][0] as ObjectNode).deepCopy()
         (lineup["team"] as ObjectNode).put("id", teamId).put("name", teamName(teamId))
-        lineup.set<ArrayNode>(
+        lineup.set(
             "startXI",
             objectMapper.createArrayNode().addAll(
                 players.filter {
@@ -732,7 +733,7 @@ class MatchSyncSnapshotContractTest {
                 }.map { lineupPlayerNode(it, "1:1") },
             ),
         )
-        lineup.set<ArrayNode>(
+        lineup.set(
             "substitutes",
             objectMapper.createArrayNode().addAll(
                 players.filterNot {
@@ -773,7 +774,7 @@ class MatchSyncSnapshotContractTest {
                     games.put("substitute", !player.starter)
                 }
             }
-        teamPlayers.set<ArrayNode>("players", objectMapper.createArrayNode().addAll(nodes))
+        teamPlayers.set("players", objectMapper.createArrayNode().addAll(nodes))
         return teamPlayers
     }
 

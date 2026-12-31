@@ -91,8 +91,8 @@ class MockFixtureServiceTest {
         whenever(mockTeamRepository.findByTeamCoreUid("away-1")).thenReturn(mockTeam(away))
         whenever(leagueTeamCoreRepository.existsByLeagueIdAndTeamId(1L, 10L)).thenReturn(false)
         whenever(leagueTeamCoreRepository.existsByLeagueIdAndTeamId(1L, 11L)).thenReturn(false)
-        whenever(fixtureCoreRepository.save(any())).thenAnswer { it.arguments[0] }
-        whenever(mockFixtureRepository.save(any())).thenAnswer { it.arguments[0] }
+        whenever(fixtureCoreRepository.save(any<FixtureCore>())).thenAnswer { it.arguments[0] }
+        whenever(mockFixtureRepository.save(any<MockBackboneFixture>())).thenAnswer { it.arguments[0] }
 
         val result =
             service.createFixture(
@@ -158,8 +158,8 @@ class MockFixtureServiceTest {
         val season = LeagueSeasonCore(id = 20L, league = league, seasonYear = 2025, current = true)
         whenever(mockLeagueRepository.findByLeagueCoreUid("league-1")).thenReturn(mockLeague(league))
         whenever(leagueSeasonCoreRepository.findByLeagueAndCurrentTrue(league)).thenReturn(listOf(season))
-        whenever(fixtureCoreRepository.save(any())).thenAnswer { it.arguments[0] }
-        whenever(mockFixtureRepository.save(any())).thenAnswer { it.arguments[0] }
+        whenever(fixtureCoreRepository.save(any<FixtureCore>())).thenAnswer { it.arguments[0] }
+        whenever(mockFixtureRepository.save(any<MockBackboneFixture>())).thenAnswer { it.arguments[0] }
 
         assertThat(
             service.createFixture(

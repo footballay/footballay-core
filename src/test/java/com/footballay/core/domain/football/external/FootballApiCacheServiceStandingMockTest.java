@@ -1,9 +1,9 @@
 package com.footballay.core.domain.football.external;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.cfg.DateTimeFeature;
+import tools.jackson.databind.json.JsonMapper;
 import com.footballay.core.domain.football.external.FootballApiCacheService;
 import com.footballay.core.domain.football.external.fetch.ApiCallService;
 import com.footballay.core.domain.football.external.fetch.response.StandingsResponse;
@@ -20,7 +20,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -44,17 +44,9 @@ public class FootballApiCacheServiceStandingMockTest {
     final int LEAGUE_CURRENT_SEASON = 2025;
     final long[] TEAM_IDS = new long[]{11,12,13};
 
-    static private final ObjectMapper objectMapper = new ObjectMapper();
-
-    /**
-     * jackson 이 기본적으로 Java 8 의 날짜/시간 API 를 지원하지 않기 때문에,
-     * OffsetDateTime 을 write 시 에러가 발생합니다.
-     * 따라서 JavaTimeModule 을 등록하고 WRITE_DATES_AS_TIMESTAMPS 를 비활성화해서 해결합니다.
-     */
-    static {
-        objectMapper.registerModule(new JavaTimeModule());
-        objectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-    }
+    static private final ObjectMapper objectMapper = JsonMapper.builderWithJackson2Defaults()
+            .disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
+            .build();
 
     @Autowired
     private StandingsRepository standingsRepository;
@@ -63,12 +55,12 @@ public class FootballApiCacheServiceStandingMockTest {
     @Autowired
     private TeamRepository teamRepository;
 
-    @MockBean
+    @MockitoBean
     private ApiCallService apiCallService;
 
     @DisplayName("mock 응답을 사용해 Standing Cache 성공")
     @Test
-    void successCacheStandingWithMockResponse() throws JsonProcessingException {
+    void successCacheStandingWithMockResponse() throws JacksonException {
         // given
         MockLeagueTeam mockLeagueTeam = createMockLeagueTeam();
         League league = mockLeagueTeam.league;

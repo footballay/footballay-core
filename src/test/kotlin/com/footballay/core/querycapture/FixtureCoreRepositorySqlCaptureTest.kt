@@ -1,6 +1,5 @@
 package com.footballay.core.querycapture
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.footballay.core.domain.fixture.FixtureStatusCode
 import com.footballay.core.domain.league.MatchCollect
 import com.footballay.core.domain.matchcollect.AdminMatchCollectQueryModelMapper
@@ -21,6 +20,7 @@ import org.springframework.context.annotation.Import
 import org.springframework.data.domain.PageRequest
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.transaction.annotation.Transactional
+import tools.jackson.databind.ObjectMapper
 import java.io.File
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files

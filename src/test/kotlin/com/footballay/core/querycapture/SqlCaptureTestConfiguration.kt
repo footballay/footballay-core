@@ -2,7 +2,7 @@ package com.footballay.core.querycapture
 
 import org.hibernate.cfg.AvailableSettings
 import org.hibernate.resource.jdbc.spi.StatementInspector
-import org.springframework.boot.autoconfigure.orm.jpa.HibernatePropertiesCustomizer
+import org.springframework.boot.hibernate.autoconfigure.HibernatePropertiesCustomizer
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.context.annotation.Bean
 

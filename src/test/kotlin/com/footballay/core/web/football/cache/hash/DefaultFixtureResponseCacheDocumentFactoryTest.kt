@@ -1,13 +1,12 @@
 package com.footballay.core.web.football.cache.hash
 
-import com.fasterxml.jackson.databind.json.JsonMapper
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
-import com.fasterxml.jackson.module.kotlin.KotlinModule
 import com.footballay.core.web.football.dto.FixtureEventsResponse
 import com.footballay.core.web.football.dto.FixtureLiveStatusResponse
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import tools.jackson.databind.json.JsonMapper
+import tools.jackson.module.kotlin.KotlinModule
 
 class DefaultFixtureResponseCacheDocumentFactoryTest {
     private lateinit var factory: FixtureResponseCacheDocumentFactory
@@ -17,9 +16,8 @@ class DefaultFixtureResponseCacheDocumentFactoryTest {
     fun setUp() {
         val objectMapper =
             JsonMapper
-                .builder()
+                .builderWithJackson2Defaults()
                 .addModule(KotlinModule.Builder().build())
-                .addModule(JavaTimeModule())
                 .build()
 
         etagHasher = DefaultFixtureEtagHasher()

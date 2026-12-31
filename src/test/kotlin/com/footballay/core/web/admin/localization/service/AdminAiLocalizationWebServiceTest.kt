@@ -1,6 +1,5 @@
 package com.footballay.core.web.admin.localization.service
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.footballay.core.common.result.DomainFail
 import com.footballay.core.common.result.DomainResult
 import com.footballay.core.domain.model.LeagueModel
@@ -34,6 +33,7 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.whenever
+import tools.jackson.databind.ObjectMapper
 
 /** AI localization export/import orchestration 계약을 확인합니다. */
 @ExtendWith(MockitoExtension::class)

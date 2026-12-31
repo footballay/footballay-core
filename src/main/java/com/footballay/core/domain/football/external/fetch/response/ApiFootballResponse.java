@@ -1,6 +1,6 @@
 package com.footballay.core.domain.football.external.fetch.response;
 
-import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+import tools.jackson.databind.annotation.JsonDeserialize;
 import com.footballay.core.domain.football.external.fetch.ApiError;
 import com.footballay.core.domain.football.external.fetch.FlexibleErrorDeserializer;
 

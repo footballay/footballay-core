@@ -1,6 +1,5 @@
 package com.footballay.core.querycapture
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.footballay.core.common.result.DomainResult
 import com.footballay.core.domain.league.MatchCollect
 import com.footballay.core.domain.matchcollect.AdminMatchCollectQueryFacade
@@ -25,6 +24,7 @@ import org.springframework.data.repository.Repository
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
+import tools.jackson.databind.ObjectMapper
 import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
 import java.lang.reflect.ParameterizedType

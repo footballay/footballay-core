@@ -1,6 +1,5 @@
 package com.footballay.core.infra.apisports.shared.fetch.apisports
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import com.footballay.core.infra.apisports.APISPORTS_FIXTURE_ID_MAU_FUL
 import com.footballay.core.infra.apisports.shared.fetch.impl.ApiSportsV3FetchImpl
 import com.footballay.core.logger
@@ -10,6 +9,7 @@ import org.junit.jupiter.api.Disabled
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.test.context.ActiveProfiles
+import tools.jackson.databind.ObjectMapper
 import kotlin.test.Test
 
 @SpringBootTest

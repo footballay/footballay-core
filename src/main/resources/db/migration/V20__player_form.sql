@@ -4,7 +4,8 @@
 -- 경기·팀 조회는 team_core_id 로 시작해 PK 로 찾는다. 선수 조회는 player_form 을 전체 훑지만 선수당 몇 행뿐인
 -- 작은 테이블이라 PK 말고 다른 인덱스는 두지 않는다.
 
--- 한 행 = 한 팀 소속으로 뛴 한 선수의 한 대회 폼 평가. 점수는 같은 대회 선수끼리 비교한다. form_score 는 노출 기준(eligible) 미달이면 NULL 이다.
+-- 한 행 = 한 팀 소속으로 뛴 한 선수의 한 대회 폼 평가. 점수는 같은 대회 선수끼리 비교한다.
+-- 출전이 부족한 선수이거나 선수 간 차이를 운과 구분할 수 없는 대회면 eligible 이 false 이고 form_score 는 NULL 이다.
 CREATE TABLE player_form
 (
     team_core_id     BIGINT        NOT NULL,

@@ -111,10 +111,11 @@ class PlayerFormRefresher(
                     result.priors.map { (leagueId, it) ->
                         PriorSummary(
                             leagueId = leagueId,
+                            scored = it.spread != null,
+                            pValue = it.pValue,
                             mean = it.mean,
-                            k = it.k,
-                            tau = it.tau,
-                            source = it.source.name,
+                            k = it.spread?.k,
+                            tau = it.spread?.tau,
                             players = it.players,
                         )
                     },

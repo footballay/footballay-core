@@ -99,9 +99,11 @@ fun Iterable<Observation>.total(): Observation = fold(Observation.EMPTY, Observa
 /**
  * 한 팀에서 뛴 한 선수의 한 대회 계산 결과입니다. `player_form` 한 행과 `player_recent_match_stats` 여러 행이 됩니다.
  *
- * @property formScore 같은 대회, 같은 포지션 안 상대 점수(평균 50). [eligible] 이 아니면 null 입니다. 표본이 부족하다는 뜻이지 0 점이 아닙니다.
+ * @property formScore 같은 대회, 같은 포지션 안 상대 점수(평균 50). [eligible] 이 아니면 null 입니다. 비교할 근거가 부족하다는 뜻이지 0 점이 아닙니다.
  * @property avgRating 최근 경기의 출전 시간 가중 평균 평점
  * @property adjustedRating [avgRating] 을 표본이 적을수록 그 대회 평균 쪽으로 당긴 값. [formScore] 의 바로 앞 단계입니다.
+ *   대회 전체가 선수끼리 비교할 수 없는 상태면 null
+ * @property eligible 선수의 출전이 노출 기준을 넘고, 그 대회가 F 검정을 통과했는지
  * @property matches 계산에 쓴 그 대회 최근 경기. 최신순
  */
 data class PlayerForm(
@@ -128,6 +130,7 @@ data class PlayerForm(
  * @property minMinutes 노출 기준: 이 시간 이상 뛰고 평점이 있는 경기만 센다
  * @property minGames 노출 기준: [minMinutes] 이상 뛴 경기가 이만큼 있어야 한다
  * @property provisionalHours 킥오프 후 이 시간이 지나지 않은 경기는 가채점이라 뺀다
+ * @property significance F 검정 유의수준. 선수 간 평점 차이가 운만으로 나올 확률이 이보다 작은 대회만 점수를 냅니다.
  */
 data class PlayerFormSettings(
     val window: Int = 5,
@@ -135,10 +138,8 @@ data class PlayerFormSettings(
     val minMinutes: Int = 20,
     val minGames: Int = 2,
     val provisionalHours: Long = 24,
-    val kMin: Double = 1.0,
-    val kMax: Double = 40.0,
+    val significance: Double = 0.05,
     val zClamp: Double = 2.5,
-    val minPlayersForPrior: Int = 10,
 )
 
 /**
@@ -172,11 +173,16 @@ data class FormChanges(
     val matchesDeleted: Int,
 )
 
+/**
+ * @property scored 선수 간 차이가 운만으로 설명되지 않아 점수를 낸 대회인지. false 면 [k], [tau] 는 null
+ * @property pValue 실력이 모두 같은데도 이만큼 벌어질 확률. 기록이 부족해 검정하지 못했으면 null
+ */
 data class PriorSummary(
     val leagueId: Long,
+    val scored: Boolean,
+    val pValue: Double?,
     val mean: Double,
-    val k: Double,
-    val tau: Double,
-    val source: String,
+    val k: Double?,
+    val tau: Double?,
     val players: Int,
 )

@@ -183,7 +183,8 @@ class PlayerFormPersistenceIntegrationTest {
         assertThat(detail.team.name).isEqualTo("Brighton")
         assertThat(detail.league.name).isEqualTo("EPL")
         assertThat(detail.form.avgRating).isEqualTo(7.4)
-        assertThat(detail.form.formScore).isNotNull()
+        // 모두 한 경기뿐인 대회라 선수끼리 비교할 수 없어 점수 없이 기록만 저장된다
+        assertThat(detail.form.formScore).isNull()
         val match = detail.matches.single()
         assertThat(match.fixture!!.fixtureUid).isEqualTo("fx1")
         assertThat(match.fixture!!.awayTeamName).isEqualTo("Chelsea")

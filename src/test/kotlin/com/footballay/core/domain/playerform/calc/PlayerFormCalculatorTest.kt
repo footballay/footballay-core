@@ -10,7 +10,7 @@ import java.time.Instant
 import java.time.temporal.ChronoUnit
 
 class PlayerFormCalculatorTest {
-    private val calculator = PlayerFormCalculator(PlayerFormSettings(minPlayersForPrior = 3))
+    private val calculator = PlayerFormCalculator(PlayerFormSettings())
     private val base = Instant.parse("2026-09-01T15:00:00Z")
 
     private fun app(
@@ -32,11 +32,21 @@ class PlayerFormCalculatorTest {
         rating = rating,
     )
 
-    /** 팀 1 의 6경기 내내 뛰는 미드필더 세 명. 평점만 다르다. */
+    /** 팀 1 의 6경기 내내 뛰는 미드필더 세 명. 평균 평점이 다르고, 경기마다 조금씩 흔들린다. */
     private fun regulars(): List<FormAppearance> =
         (1L..6L).flatMap { f ->
-            listOf(app(f, 1, 101, rating = 7.6), app(f, 1, 102, rating = 6.8), app(f, 1, 103, rating = 6.2))
+            listOf(101L to 7.6, 102L to 6.8, 103L to 6.2).map { (player, rating) ->
+                app(
+                    f,
+                    1,
+                    player,
+                    rating =
+                        rating + wobble(f),
+                )
+            }
         }
+
+    private fun wobble(fixture: Long) = if (fixture % 2 == 0L) 0.5 else -0.5
 
     private fun formsOf(rows: List<FormAppearance>) =
         calculator.calculate(rows).forms.associateBy { it.teamId to it.playerId }
@@ -109,6 +119,33 @@ class PlayerFormCalculatorTest {
     }
 
     @Test
+    @DisplayName("선수 간 차이를 운과 구분할 수 없는 대회는 점수만 null 이고 평점과 경기 기록은 남는다")
+    fun leagueWithoutDistinguishablePlayersHasNoScore() {
+        // 컵 2경기: 세 선수 모두 한 번은 잘하고 한 번은 못했다
+        val cup =
+            listOf(101L to 0.2, 102L to 0.0, 103L to -0.1).flatMap { (player, level) ->
+                listOf(
+                    app(11, 1, player, rating = 9.0 + level, league = 2),
+                    app(12, 1, player, rating = 6.0 + level, league = 2),
+                )
+            }
+
+        val result = calculator.calculate(regulars() + cup)
+
+        val (league, cupForms) = result.forms.partition { it.leagueId == 1L }
+        assertThat(league.map { it.formScore }).doesNotContainNull()
+        assertThat(result.priors.getValue(2).spread).isNull()
+        assertThat(cupForms).hasSize(3).allSatisfy {
+            assertThat(it.formScore).isNull()
+            assertThat(it.adjustedRating).isNull()
+            assertThat(it.eligible).isFalse()
+            assertThat(it.avgRating).isBetween(7.3, 7.8)
+            assertThat(it.qualifyingGames).isEqualTo(2)
+            assertThat(it.matches).hasSize(2)
+        }
+    }
+
+    @Test
     @DisplayName("표본이 부족한 선수는 점수가 0 이 아니라 null 이고, 짧은 출전의 고평점은 평균 쪽으로 당겨진다")
     fun cameoHasNoScore() {
         val forms = formsOf(regulars() + app(6, 1, 104, minutes = 10, rating = 10.0))
@@ -145,8 +182,8 @@ class PlayerFormCalculatorTest {
         val forwards =
             (1L..6L).flatMap { f ->
                 listOf(
-                    app(f, 1, 201, position = "F", rating = 8.4),
-                    app(f, 1, 202, position = "F", rating = 8.0),
+                    app(f, 1, 201, position = "F", rating = 8.4 + wobble(f)),
+                    app(f, 1, 202, position = "F", rating = 8.0 + wobble(f)),
                 )
             }
 

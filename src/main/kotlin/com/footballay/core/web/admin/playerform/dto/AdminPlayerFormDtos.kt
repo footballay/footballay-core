@@ -44,7 +44,8 @@ data class OverallRecordResponse(
 }
 
 /**
- * @property form 표본이 부족하면 `eligible=false`, `formScore=null` 입니다.
+ * @property form 선수의 출전이 부족하거나, 경기가 적어 선수 간 차이를 운과 구분할 수 없는 대회면
+ *   `eligible=false`, `formScore=null` 입니다.
  * @property recentFixtureUids 계산에 쓴 그 대회 경기. 최신순이며, 그 뒤 삭제된 경기는 빠집니다.
  */
 data class LeagueFormResponse(

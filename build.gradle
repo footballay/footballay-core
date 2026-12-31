@@ -126,6 +126,9 @@ dependencies {
     implementation 'org.apache.poi:poi:5.2.4'
     implementation 'org.apache.poi:poi-ooxml:5.2.4'
 
+    // Apache Commons Math : F 분포 (선수 폼의 대회별 F 검정). POI 가 이미 가져오는 버전과 같게 둔다
+    implementation 'org.apache.commons:commons-math3:3.6.1'
+
     // Apache Tika : for file type detection and validation
     implementation 'org.apache.tika:tika-core:2.9.2'
     implementation 'org.apache.tika:tika-parsers-standard-package:2.9.2'

@@ -30,7 +30,7 @@ class PlayerFormRefresherTest {
             source = source,
             store = store,
             rules = listOf(ProvisionalMatchRule(), MissingRatingsRule(), BrokenTeamStatsRule()),
-            settings = PlayerFormSettings(minPlayersForPrior = 3),
+            settings = PlayerFormSettings(),
             clock = Clock.fixed(now, ZoneOffset.UTC),
         )
 
@@ -92,6 +92,11 @@ class PlayerFormRefresherTest {
         assertThat(report.players).isEqualTo(2)
         assertThat(report.forms).isEqualTo(3)
         assertThat(report.priors.map { it.leagueId }).containsExactly(1L, 2L)
+        // 모두 한 경기뿐이라 검정할 수 없다
+        assertThat(report.priors).allSatisfy {
+            assertThat(it.scored).isFalse()
+            assertThat(it.pValue).isNull()
+        }
     }
 
     @Test
@@ -136,7 +141,7 @@ class PlayerFormRefresherTest {
         val preview = refresher.preview(FormSettingsOverride(minMinutes = 10, lookbackDays = 30))
 
         assertThat(preview.report.changes).isNull()
-        assertThat(preview.forms.single().eligible).isTrue()
+        assertThat(preview.forms.single().qualifyingGames).isEqualTo(2)
         assertThat(source.range!!.first).isEqualTo(now.minus(30, ChronoUnit.DAYS))
         assertThat(store.saved).isNull()
     }

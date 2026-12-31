@@ -15,6 +15,7 @@ import kotlin.math.sqrt
  *
  * 1. 최근 창: 선수가 그 팀에서 실제로 뛴 그 대회 최근 N경기. 같은 선수라도 팀이 다르면 따로 계산합니다.
  * 2. 당기기: 그 대회 기록 전체로 μ, k 를 추정하고 최근 창 평점을 μ 쪽으로 당깁니다 ([ShrinkageEstimator]).
+ *    선수 간 차이를 운과 구분할 수 없는 대회면 여기서 멈추고 점수 없이 기록만 남깁니다.
  * 3. z = (추정값 − μ) / τ, ±[PlayerFormSettings.zClamp] 로 자릅니다.
  * 4. 같은 포지션의 노출 기준 통과 선수끼리 다시 표준화해 50±10 점으로 바꿉니다. 비교하는 것은 경기별 평점이 아니라
  *    선수별로 당긴 평균입니다.
@@ -44,9 +45,7 @@ class PlayerFormCalculator(
         val prior =
             ShrinkageEstimator.estimate(
                 observationsByPlayer = byTeamPlayer.map { rows -> rows.mapNotNull(::ratingObservation) },
-                kMin = settings.kMin,
-                kMax = settings.kMax,
-                minPlayers = settings.minPlayersForPrior,
+                significance = settings.significance,
             )
         val forms =
             byTeamPlayer
@@ -62,7 +61,7 @@ class PlayerFormCalculator(
         return forms.sortedWith(bestFirst) to prior
     }
 
-    /** @property adjusted 당긴 평균 평점. 평점이 있는 경기가 없으면 null */
+    /** @property adjusted 당긴 평균 평점. 평점이 있는 경기가 없거나 선수끼리 비교할 수 없는 대회면 null */
     private class Candidate(
         val position: String,
         val window: List<FormAppearance>,
@@ -81,7 +80,8 @@ class PlayerFormCalculator(
         val position = mainPosition(rows) ?: return null
         val window = rows.sortedWith(LATEST_FIRST).take(settings.window)
         val rating = window.mapNotNull(::ratingObservation).total()
-        val adjusted = if (rating.exposure > 0) prior.posterior(rating) else null
+        val spread = prior.spread
+        val adjusted = if (rating.exposure > 0) spread?.posterior(rating, prior.mean) else null
         val qualifyingGames = window.count { it.minutes >= settings.minMinutes && it.rating != null }
         return Candidate(
             position = position,
@@ -89,8 +89,11 @@ class PlayerFormCalculator(
             avgRating = rating.rate,
             adjusted = adjusted,
             z =
-                adjusted?.let { ((it - prior.mean) / prior.tau).coerceIn(-settings.zClamp, settings.zClamp) }
-                    ?: 0.0,
+                if (spread != null && adjusted != null) {
+                    ((adjusted - prior.mean) / spread.tau).coerceIn(-settings.zClamp, settings.zClamp)
+                } else {
+                    0.0
+                },
             qualifyingGames = qualifyingGames,
             eligible = adjusted != null && qualifyingGames >= settings.minGames,
         )
